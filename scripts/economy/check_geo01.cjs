@@ -11,7 +11,8 @@ const screenshot = (page, name) => screenshotDirectory
   ? page.screenshot({ path: join(screenshotDirectory, name + '.png') }) : Promise.resolve();
 
 async function run(browser, width, height, rate) {
-  const page = await browser.newPage({ viewport: { width, height }, isMobile: width < 850, hasTouch: width < 850 });
+  const suffix = `${width}x${height}${rate > 1 ? '-slow' : ''}`;
+  const page = await browser.newPage({ viewport: { width, height }, isMobile: width < 850, hasTouch: true });
   const cdp = await page.context().newCDPSession(page);
   if (rate > 1) await cdp.send('Emulation.setCPUThrottlingRate', { rate });
   const errors = [];
@@ -25,9 +26,14 @@ async function run(browser, width, height, rate) {
     window.requestAnimationFrame = callback => observer(time => { draws++; callback(time); });
     window.geoFrames = () => draws;
     window.geoBlends = [];
+    window.projectionSamples = [];
     new MutationObserver(records => {
-      for (const { target } of records) window.geoBlends.push(Number(target.getAttribute('data-flat-blend')));
-    }).observe(document, { subtree: true, attributes: true, attributeFilter: ['data-flat-blend'] });
+      for (const { target } of records) {
+        const blend = Number(target.dataset.flatBlend);
+        window.geoBlends.push(blend);
+        window.projectionSamples.push({ time: performance.now(), projection: target.dataset.projection, blend });
+      }
+    }).observe(document, { subtree: true, attributes: true, attributeFilter: ['data-flat-blend', 'data-projection'] });
   });
   const started = performance.now();
   await page.goto(url);
@@ -44,6 +50,17 @@ async function run(browser, width, height, rate) {
   await page.mouse.up();
   assert.notEqual(Number(await viewport.getAttribute('data-longitude')), firstLon);
   const dragMs = performance.now() - rotated;
+  assert.equal(Number(await viewport.getAttribute('data-bearing')), 0);
+  const limit = await viewport.evaluate(node => {
+    const before = [node.dataset.longitude, node.dataset.latitude, window.scrollY];
+    const events = ['wheel', 'gesturestart', 'gesturechange', 'gestureend', 'touchmove'].map(type => {
+      const e = type === 'wheel' ? new WheelEvent(type, { deltaY: 150, cancelable: true }) : new Event(type, { cancelable: true });
+      return node.dispatchEvent(e);
+    });
+    return {before, after: [node.dataset.longitude, node.dataset.latitude, window.scrollY], events};
+  });
+  assert.deepEqual(limit.before, limit.after);
+  assert.ok(limit.events.every(allowed => !allowed));
   const wheelMs = await viewport.evaluate(node => new Promise(resolve => {
     const rect = node.getBoundingClientRect();
     const start = performance.now();
@@ -74,13 +91,45 @@ async function run(browser, width, height, rate) {
   await wait(page, () => document.querySelector('.atlas-viewport')?.getAttribute('data-flat-blend') === '1');
   await page.locator('[data-geo-counter]').first().waitFor();
   const detailMs = performance.now() - transition;
+  const dissolveMs = await page.evaluate(() => {
+    const first = window.projectionSamples.find(sample => sample.projection === 'flat');
+    const last = window.projectionSamples.find(sample => sample.projection === 'flat' && sample.blend === 1);
+    return first && last ? last.time - first.time : null;
+  });
   const intermediateBlend = await page.evaluate(() => window.geoBlends.some(value => value > 0 && value < 1));
   if (rate === 1) assert.ok(intermediateBlend);
   assert.equal(await page.locator('.europe-provinces path[data-province]').count(), 46);
   assert.equal(await viewport.evaluate((node, initial) => node === initial, globe), true);
   assert.equal(await page.locator('[data-geo-order]').count(), 0);
   assert.equal(await page.locator('[data-geo-counter]').count() > 0, true);
-  await screenshot(page, `geo01-detail-${width}x${height}`);
+  const bounds = await page.evaluate(() => {
+    const rect = selector => document.querySelector(selector).getBoundingClientRect();
+    return { pageHeight: document.documentElement.scrollHeight, height: innerHeight,
+      navEnd: rect('.geographic-game .game-nav').bottom, map: rect('.campaign-atlas .atlas-frame').height,
+      tools: rect('.geo-toolbar').top, mapEnd: rect('.campaign-atlas .atlas-frame').bottom };
+  });
+  assert.ok(bounds.pageHeight <= bounds.height + 1 && bounds.navEnd <= bounds.height + 1);
+  assert.ok(bounds.map > bounds.height * .50 && Math.abs(bounds.tools - bounds.mapEnd) <= 1);
+  assert.ok(await button(page, 'Next week').isVisible());
+  assert.equal(await page.locator('.geo-drawer').count(), 0);
+  const panelStart = performance.now();
+  await button(page, 'Details').click();
+  await page.locator('.geo-drawer').waitFor();
+  const detailsMs = performance.now() - panelStart;
+  await screenshot(page, `geo01-details-${suffix}`);
+  const closeStart = performance.now();
+  await button(page, 'Close panel').click();
+  const dismissMs = performance.now() - closeStart;
+  await button(page, 'Map').click();
+  const layer = page.getByLabel('Territorial control shading');
+  await layer.uncheck();
+  assert.ok(await page.locator('[data-province][fill-opacity="0"]').count() >= 45);
+  await layer.check();
+  await button(page, 'Close panel').click();
+  await button(page, 'Terrain').click();
+  assert.equal(await button(page, 'Terrain').getAttribute('aria-pressed'), 'true');
+  await button(page, 'Terrain').click();
+  await screenshot(page, `geo01-detail-${suffix}`);
 
   const tapped = performance.now();
   await page.locator('[data-geo-counter]').first().click();
@@ -90,13 +139,26 @@ async function run(browser, width, height, rate) {
   for (const entry of (await roster.all()).slice(0, 2)) if (await entry.getAttribute('aria-pressed') === 'false') await entry.click();
   const selected = await page.locator('.geo-counter-detail li button[aria-pressed=true]').count();
   assert.ok(selected >= 1);
-  await screenshot(page, `geo01-selection-${width}x${height}`);
+  await screenshot(page, `geo01-selection-${suffix}`);
   await button(page, 'Close formations').click();
+  const firstGroup = page.locator('[data-geo-counter]').first();
+  const firstIds = (await firstGroup.getAttribute('data-members')).split(' ');
+  const other = page.locator('[data-geo-counter]').nth(1);
+  await other.click();
+  const another = page.locator('.geo-counter-detail li button').first();
+  if (await another.getAttribute('aria-pressed') === 'false') await another.click();
+  const selectedInOther = await other.getAttribute('data-representative');
+  assert.ok(!firstIds.includes(selectedInOther));
+  await button(page, 'Close formations').click();
+  await screenshot(page, `geo01-selected-flags-${suffix}`);
+  await button(page, 'Home territory').click();
+  assert.ok(await page.locator('[data-geo-counter][aria-pressed=true]').count() >= 2);
+  const expectedIds = [...firstIds.slice(0, 2), selectedInOther];
   await button(page, 'Show orders').click();
   assert.ok(await page.locator('[data-geo-order=reinforce]').count());
   assert.ok(await page.locator('[data-geo-order=retreat]').count());
   assert.ok(await page.locator('[data-geo-counter]').count());
-  await screenshot(page, `geo01-orders-${width}x${height}`);
+  await screenshot(page, `geo01-orders-${suffix}`);
   await button(page, 'Hide orders').click();
   assert.equal(await page.locator('[data-geo-order]').count(), 0);
 
@@ -110,21 +172,28 @@ async function run(browser, width, height, rate) {
   const zoomOutMs = performance.now() - beforeZoom;
   assert.equal(await page.locator('[data-geo-counter]').count(), 0);
   assert.equal(await button(page, 'Show orders').count(), 0);
-  await screenshot(page, `geo01-globe-near-${width}x${height}`);
+  await screenshot(page, `geo01-globe-near-${suffix}`);
   await button(page, 'Reset atlas view').click();
   await wait(page, () => document.querySelector('.atlas-viewport')?.getAttribute('data-zoom') === '1');
-  await screenshot(page, `geo01-globe-${width}x${height}`);
+  await screenshot(page, `geo01-globe-${suffix}`);
 
   await button(page, 'Military').click();
   const selectedBefore = await page.locator('.geo-military-selection summary').textContent();
   assert.match(selectedBefore, /[1-9]/);
   await page.locator('.geo-military-selection summary').click();
   const checked = page.locator('.geo-military-selection input:checked');
-  assert.ok(await checked.count());
-  await page.locator('.geo-military-selection li button').first().click();
+  assert.equal(await checked.count(), expectedIds.length);
+  const actualIds = await checked.evaluateAll(inputs => inputs.map(input => input.value).sort());
+  assert.deepEqual(actualIds, expectedIds.sort());
+  await screenshot(page, `geo01-military-${suffix}`);
+  const toLocate = page.locator('.geo-military-selection li').filter({ has: page.locator(`input[value="${selectedInOther}"]`) });
+  await toLocate.getByRole('button').click();
   await wait(page, () => document.querySelector('.atlas-viewport')?.getAttribute('data-flat-blend') === '1');
   await page.locator('[data-geo-counter]').first().waitFor();
+  await button(page, 'Details').click();
+  assert.equal(await page.locator('[data-located=true]').getAttribute('data-representative'), selectedInOther);
   const currentProvince = await page.getByLabel('Province', { exact: true }).inputValue();
+  assert.equal(currentProvince, selectedInOther.split('-division-')[0]);
   const oldWidth = (await viewport.boundingBox()).width;
   const resized = performance.now();
   await page.setViewportSize({ width: height, height: width });
@@ -134,9 +203,29 @@ async function run(browser, width, height, rate) {
   }, oldWidth);
   const resizeMs = performance.now() - resized;
   assert.equal(await page.getByLabel('Province', { exact: true }).inputValue(), currentProvince);
+  await button(page, 'Close panel').click();
+  await button(page, 'Military').click();
+  assert.equal(await checked.count(), expectedIds.length);
+  await checked.first().uncheck();
+  assert.equal(await checked.count(), expectedIds.length - 1);
+  await button(page, 'Clear selection').click();
+  assert.equal(await checked.count(), 0);
+  await button(page, 'Return to map').click();
+  assert.equal(await page.locator('[data-geo-counter][aria-pressed=true]').count(), 0);
+  await button(page, 'Details').click();
+  await page.getByRole('button', { name: /Select available divisions/ }).click();
+  await button(page, 'Close panel').click();
+  assert.ok(await page.locator('[data-geo-counter][aria-pressed=true]').count() >= 1);
+  while (Number(await viewport.getAttribute('data-zoom')) < 24) await button(page, 'Zoom in atlas').click();
+  const separated = page.locator(`[data-geo-counter][data-members="${selectedInOther}"]`);
+  await separated.waitFor();
+  assert.equal(await separated.locator('.flag-counter small').count(), 0);
+  assert.match(await separated.locator('.flag-counter b').innerText(), /^\d+$/);
+  assert.equal(await separated.getAttribute('aria-pressed'), 'true');
+  await screenshot(page, `geo01-individual-${suffix}`);
   assert.deepEqual(errors, []);
   const memory = await cdp.send('Runtime.getHeapUsage');
-  console.log(JSON.stringify({ width, height, rate, initialMs, dragMs, wheelMs, detailMs, selectionMs, zoomOutMs, resizeMs, idleFrames,
+  console.log(JSON.stringify({ width, height, rate, initialMs, dragMs, wheelMs, detailMs, dissolveMs, selectionMs, detailsMs, dismissMs, zoomOutMs, resizeMs, idleFrames,
     intermediateBlend, heapMiB: memory.usedSize / 1048576 }));
   await page.close();
 }
@@ -147,6 +236,7 @@ async function run(browser, width, height, rate) {
   try {
     await run(browser, 375, 667, 1);
     await run(browser, 667, 375, 1);
+    await run(browser, 1280, 800, 1);
     if (process.argv.includes('--throttled')) await run(browser, 375, 667, 6);
     const page = await browser.newPage({ viewport: { width: 375, height: 667 }, isMobile: true, hasTouch: true });
     await page.goto(url + '?marker-stress=90');
@@ -156,8 +246,14 @@ async function run(browser, width, height, rate) {
     await button(page, 'Start local scenario').click();
     const counters = page.locator('.geo-counters[data-marker-roster="90"]');
     await counters.waitFor();
-    await page.waitForFunction(() => Number(document.querySelector('[data-marker-roster="90"]')?.getAttribute('data-marker-visible')) > 0);
-    console.log(JSON.stringify({ stress: 'synthetic 90 markers', detailMs: performance.now() - markerStart,
+    await page.waitForFunction(() => Number(document.querySelector('[data-marker-roster="90"]')?.getAttribute('data-marker-visible')) === 90);
+    const detailMs = performance.now() - markerStart;
+    const markerFramesMs = await counters.evaluate(() => new Promise(resolve => {
+      const started = performance.now();
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve(performance.now() - started)));
+    }));
+    await screenshot(page, 'geo01-marker-stress');
+    console.log(JSON.stringify({ stress: 'synthetic 90 markers', detailMs, markerFramesMs,
       visible: Number(await counters.getAttribute('data-marker-visible')) }));
     await page.close();
   } finally { await browser.close(); }

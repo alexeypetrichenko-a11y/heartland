@@ -19,6 +19,7 @@ import { AtlasCountryPanel, AtlasRegionPanel } from './AtlasCountryPanel';
 import { AtlasRegions } from './AtlasRegions';
 import { useAtlasRegions } from './useAtlasRegions';
 import { CampaignMarkers, CampaignUnitList, OrdersKey, ProvinceDetails, ProvincePaths, provinceAnchor, useEuropeMap, type Campaign } from './EuropeMap';
+import { campaignUnits, selectedFormations } from './formationSelection';
 import type { EuropeScenario } from '../game/europeScenario';
 
 const WORLD_SIZE: AtlasSize = { width: 360, height: 180 };
@@ -70,6 +71,12 @@ export default function AtlasMap({ active, onSettled, campaign, setup, terrainSt
   const [provinceId, setProvinceId] = useState('');
   const [orderOverlay, setOrderOverlay] = useState(false);
   const [openUnits, setOpenUnits] = useState<string[]>([]);
+  const [drawer, setDrawer] = useState<'layers' | 'details' | null>(null);
+  const [context, setContext] = useState<'country' | 'province' | 'division'>('country');
+  const [showLabels, setShowLabels] = useState(true);
+  const [controlFills, setControlFills] = useState(true);
+  const roster = useMemo(() => campaign ? campaignUnits(campaign.state) : [], [campaign?.state]);
+  const selection = selectedFormations(roster, campaign?.selectedUnits ?? []);
   const campaignAnchors = useMemo(() => new Map([...campaignMap?.regions ?? []].map(([id, shape]) => [id, provinceAnchor(shape)])), [campaignMap]);
   const provinceShapes = useMemo(() => [...campaignMap?.regions ?? []].map(([id, shape]) => ({
     id: `ne:admin1:${id}` as GeographicRegionId, parts: shape.parts,
@@ -170,6 +177,7 @@ export default function AtlasMap({ active, onSettled, campaign, setup, terrainSt
   function centerCountry(id: string) {
     const geo = geographicCountry(id);
     if (!geo) return;
+    setContext('country');
     setSelectedId(geo);
     setSelectedRegion(null);
     const country = data.catalog?.countries.find(country => country.id === geo);
@@ -187,6 +195,7 @@ export default function AtlasMap({ active, onSettled, campaign, setup, terrainSt
     initialized.current = campaign.matchKey;
     setProvinceId(campaign.scenario.provinces.find(province => province.ownerId === player)?.id ?? '');
     setOpenUnits([]);
+    setDrawer(null);
     setOrderOverlay(false);
     centerCountry(player);
   });
@@ -198,10 +207,12 @@ export default function AtlasMap({ active, onSettled, campaign, setup, terrainSt
   }, [setup?.choice, setup?.scenario]);
 
   const lastLocate = useRef<Campaign['locate']>(null);
-  function selectProvince(id: string, center = false) {
+  function selectProvince(id: string, center = false, inspectFormation = false) {
     if (!campaign) return;
     const province = campaign.scenario.provinces.find(province => province.id === id);
     if (!province) return;
+    setContext(inspectFormation ? 'division' : 'province');
+    if (!inspectFormation) setOpenUnits([]);
     setProvinceId(id);
     setSelectedId(geographicCountry(province.ownerId));
     if (center) {
@@ -215,6 +226,11 @@ export default function AtlasMap({ active, onSettled, campaign, setup, terrainSt
     lastLocate.current = campaign.locate;
     setOpenUnits([]);
     selectProvince(campaign.locate.id, true);
+    if (campaign.locate.unitId) {
+      setContext('division');
+      setOpenUnits([campaign.locate.unitId]);
+    }
+    setDrawer(null);
   });
 
   const containsPart: ContainsAtlasPart = useCallback((part, point) => {
@@ -319,6 +335,7 @@ export default function AtlasMap({ active, onSettled, campaign, setup, terrainSt
     const country = directCountry ?? (touch ? pickAtlasCountry(camera, size, point, shapes, containsPart, true) : null);
     if (country) {
       if (country !== selectedId) setRegionShortcut(null);
+      setContext('country');
       setSelectedId(country);
       setSelectedRegion(null);
       const playable = setup?.scenario.countries.find(entry => geographicCountry(entry.id) === country);
@@ -327,6 +344,8 @@ export default function AtlasMap({ active, onSettled, campaign, setup, terrainSt
   }
 
   function clearSelection() {
+    setOpenUnits([]);
+    setContext('country');
     if (!inspectedRegion) {
       navigation.stopFlight();
       setRegionShortcut(null);
@@ -338,7 +357,7 @@ export default function AtlasMap({ active, onSettled, campaign, setup, terrainSt
 
   function pointerUp(event: PointerEvent<HTMLDivElement>) {
     const tap = navigation.events.onPointerUp(event);
-    if (tap) inspect(tap, event.pointerType === 'touch');
+    if (tap && !(event.target as Element).closest('[data-geo-counter]')) inspect(tap, event.pointerType === 'touch');
   }
 
   function keyDown(event: KeyboardEvent<HTMLDivElement>) {
@@ -358,7 +377,7 @@ export default function AtlasMap({ active, onSettled, campaign, setup, terrainSt
   }
 
   return <section className={campaign ? "atlas-view campaign-atlas" : "atlas-view"} aria-label="World atlas">
-    <div className="atlas-heading" hidden={showHelp}>
+    <div className="atlas-heading" hidden={showHelp || Boolean(campaign)}>
       <div><h2>{campaign ? "Campaign map" : "World atlas"}</h2><p>{campaign ? "Europe 2023" : "Geographic reference"}</p></div>
       <button type="button" ref={helpButton} onClick={() => setShowHelp(true)} aria-label="About the world atlas">ⓘ</button>
     </div>
@@ -387,11 +406,11 @@ export default function AtlasMap({ active, onSettled, campaign, setup, terrainSt
             {!flying && needsFlat && flatRegionParent && regional && regional.entries.length > 0 && <AtlasRegions entries={regional.entries} parent={flatRegionParent}
               bounds={layout.bounds} offsets={layout.offsets} selectedId={inspectedRegion?.id} />}
             {needsFlat && <AtlasPolitical phase="borders" layers={layers} offsets={layout.offsets} detail={detailAmount} selectedId={inspectedRegion ? null : selectedId} {...borders} />}
-            {detailVisible && campaignMap && <ProvincePaths shapes={campaignMap.regions} state={campaign!.state} selected={provinceId} />}
+            {detailVisible && campaignMap && <ProvincePaths fills={controlFills} terrain={terrainVisible} shapes={campaignMap.regions} state={campaign!.state} selected={provinceId} />}
           </g>
           <g className="atlas-labels" pointerEvents="none">
             {!detailVisible && countryLabels.map(c => <text key={c.id} x={c.x} y={c.y} textAnchor="middle">{c.name}</text>)}
-            {detailVisible && flatBlend >= .5 && view.zoom >= transitionZoom(view, size) * 1.45 &&
+            {detailVisible && showLabels && flatBlend >= .5 && view.zoom >= transitionZoom(view, size) * 1.45 &&
               campaign!.scenario.provinces.map(province => {
                 const anchor = campaignAnchors.get(province.id);
                 if (!anchor) return null;
@@ -402,16 +421,16 @@ export default function AtlasMap({ active, onSettled, campaign, setup, terrainSt
           </g>
         </svg>
         {markersVisible && <CampaignMarkers campaign={campaign!} view={view} size={size} anchors={campaignAnchors}
-          orders={orderOverlay} onInspect={selectProvince} onOpen={setOpenUnits} />}
+          orders={orderOverlay} locatedId={context === 'division' && openUnits.length === 1 ? openUnits[0] : undefined} onInspect={selectProvince} onOpen={ids => { setOpenUnits(ids); setContext('division'); setDrawer('details'); }} />}
       </div>
-      {markersVisible && <CampaignUnitList campaign={campaign!} open={openUnits} onClose={() => setOpenUnits([])} />}
+
       <div className="map-controls atlas-controls" role="group" aria-label="Atlas view controls">
         <button type="button" aria-label="Zoom in atlas" onClick={() => navigation.zoomBy(1.5)} disabled={view.zoom >= ATLAS_MAX_ZOOM}>+</button>
         <button type="button" aria-label="Zoom out atlas" onClick={() => navigation.zoomBy(1 / 1.5)} disabled={view.zoom <= 1}>−</button>
         <button type="button" aria-label="Reset atlas view" onClick={navigation.reset}>↺</button>
       </div>
       <output className="atlas-zoom" aria-live="polite" aria-atomic="true">{view.zoom.toFixed(1)}×</output>
-      <div className="atlas-layer-controls" role="group" aria-label="Atlas layers">
+      <div hidden={Boolean(campaign)} className="atlas-layer-controls" role="group" aria-label="Atlas layers">
         <button type="button" className="atlas-terrain-control" aria-label="Physical terrain" aria-pressed={terrainVisible} onClick={() => setTerrainVisible(value => !value)}>
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="m2 20 8-15 5 9 3-6 4 12ZM7 11l3 3 3-3" /></svg>Terrain
         </button>
@@ -421,41 +440,62 @@ export default function AtlasMap({ active, onSettled, campaign, setup, terrainSt
         }}>Regions</button>}
         {regionalCountry && regionStatus === 'error' && <button type="button" aria-label="Retry region data" onClick={() => setRevision(n => n + 1)}>Retry</button>}
       </div>
-      {selectedCountry && !markersVisible && (inspectedRegion ? <AtlasRegionPanel region={inspectedRegion} country={selectedCountry} onClear={clearSelection} /> :
+      {!campaign && selectedCountry && !markersVisible && (inspectedRegion ? <AtlasRegionPanel region={inspectedRegion} country={selectedCountry} onClear={clearSelection} /> :
         <AtlasCountryPanel country={selectedCountry} geography={selectedGeography} onClear={clearSelection}
           onRegions={campaign ? inspectedCampaignCountry && (() => centerCountry(inspectedCampaignCountry.id)) : openRegions}
           regionUnavailable={campaign ? undefined : regionUnavailable} regionLabel={campaign ? "Provinces" : "Regions"}
           playability={campaign || setup ? inspectedCampaignCountry ? 'playable' : 'unavailable' : undefined} />)}
       <p className="sr-only" role="status">{inspectedRegion ? `${regionName(inspectedRegion)}, ${selectedCountry?.name} selected` : selectedCountry ? `${selectedCountry.name} selected` : ''}</p>
     </div>
-    {markersVisible && <div className="geo-map-actions">
-      <button type="button" aria-pressed={orderOverlay} onClick={() => setOrderOverlay(value => !value)}>{orderOverlay ? 'Hide orders' : 'Show orders'}</button>
-      <button type="button" onClick={() => campaign!.state.playerCountryId && centerCountry(campaign!.state.playerCountryId)}>Home territory</button>
-      {campaign!.markerStress && <p>Synthetic marker stress fixture · 90 formations</p>}
-      {orderOverlay && <OrdersKey fixtures={campaign!.fixtures} />}
-    </div>}
-    {campaign && campaignError && <p role="alert">{campaignError} <button type="button" onClick={retryCampaign}>Retry provinces</button></p>}
-    {markersVisible && !campaignMap && !campaignError && <p role="status">Loading province boundaries…</p>}
-    {campaign && view.projection === 'globe' && <div className="geo-map-actions">
-      <button type="button" onClick={() => campaign.state.playerCountryId && centerCountry(campaign.state.playerCountryId)}>Home territory</button>
-      {inspectedCampaignCountry && <span>{inspectedCampaignCountry.name} · {
-        campaign.scenario.provinces.filter(province => campaign.state.regions.some(region =>
-          region.id === province.id && region.ownerId === inspectedCampaignCountry.id)).length
-      } playable provinces controlled</span>}
-    </div>}
-    {campaign && <ProvinceDetails campaign={campaign} selected={provinceId} onProvince={id => selectProvince(id, true)} onCountry={centerCountry} />}
-    <div className={regionCaption ? 'atlas-caption atlas-region-caption' : 'atlas-caption'} hidden={showHelp}>
+    {campaign && !showHelp && <>
+      <nav className="geo-toolbar" aria-label="Map tools">
+        <button aria-expanded={drawer === 'layers'} onClick={() => setDrawer(drawer === 'layers' ? null : 'layers')}><span aria-hidden="true">▱</span>Map</button>
+        <button aria-pressed={terrainVisible} onClick={() => setTerrainVisible(value => !value)}><span aria-hidden="true">△</span>Terrain</button>
+        {markersVisible && <button aria-label={orderOverlay ? 'Hide orders' : 'Show orders'} aria-pressed={orderOverlay} onClick={() => setOrderOverlay(value => !value)}><span aria-hidden="true">⇢</span>Orders</button>}
+        <button aria-label="Home territory" onClick={() => campaign.state.playerCountryId && centerCountry(campaign.state.playerCountryId)}><span aria-hidden="true">⌂</span>Home</button>
+        <button aria-expanded={drawer === 'details'} onClick={() => setDrawer(drawer === 'details' ? null : 'details')}><span aria-hidden="true">ⓘ</span>Details</button>
+      </nav>
+      {drawer && <aside className="geo-drawer" aria-label={drawer === 'layers' ? 'Map layers' : 'Campaign details'}
+        onKeyDown={event => { if (event.key === 'Escape') setDrawer(null); }}>
+        <header><strong>{drawer === 'layers' ? 'Map layers' : 'Details'}</strong><button aria-label="Close panel" onClick={() => setDrawer(null)}>×</button></header>
+        {drawer === 'layers' ? <>
+          <label><input type="checkbox" checked={controlFills} onChange={event => setControlFills(event.target.checked)}/> Territorial control shading</label>
+          <label><input type="checkbox" checked={showLabels} onChange={event => setShowLabels(event.target.checked)}/> Province names at close zoom</label>
+          <p>{projectionLabel} · Natural Earth</p>
+          <button onClick={() => { setDrawer(null); setShowHelp(true); }}>About the world atlas</button>
+        </> : <>
+          {context === 'division' && <CampaignUnitList campaign={campaign} open={openUnits} onProvince={id => selectProvince(id, false, true)} onClose={() => setDrawer(null)}/>}
+          {context === 'country' && selectedCountry && <section><h3>{selectedCountry.name}</h3>
+            <p>{selectedGeography?.subregion || selectedGeography?.continent} · {inspectedCampaignCountry ? 'Playable' : 'Unavailable for play'}</p>
+            {inspectedCampaignCountry && <p>{campaign.state.regions.filter(region => region.ownerId === inspectedCampaignCountry.id).length} controlled provinces</p>}
+            <details><summary>Advanced information</summary><code>{selectedCountry.id}</code></details>
+            <button onClick={clearSelection}>Clear country selection</button>
+          </section>}
+          <ProvinceDetails campaign={campaign} selected={context === 'country' ? '' : provinceId} onProvince={id => selectProvince(id, true)} onCountry={centerCountry} />
+          <p className="geo-selection-total">{selection.count} selected · {selection.strength.toLocaleString()} strength</p>
+          {selection.count > 0 && <button onClick={campaign.clearSelection}>Clear selection</button>}
+          <p>Europe 2023 · {campaign.scenario.identity.version}</p>
+          {campaign.markerStress && <p>Synthetic marker stress fixture · 90 formations</p>}
+          {orderOverlay && <OrdersKey fixtures={campaign.fixtures}/>}
+        </>}
+      </aside>}
+      {markersVisible && orderOverlay && campaign.fixtures && <span className="geo-fixture-note">Reinforcement &amp; retreat · review fixtures</span>}
+      {campaign.markerStress && <span className="geo-stress-note">Synthetic · 90 formations</span>}
+      {campaignError && <p role="alert">{campaignError} <button onClick={retryCampaign}>Retry provinces</button></p>}
+      {markersVisible && !campaignMap && !campaignError && <p role="status">Loading province boundaries…</p>}
+    </>}
+    <div className={regionCaption ? 'atlas-caption atlas-region-caption' : 'atlas-caption'} hidden={showHelp || Boolean(campaign && !data.error && !terrainStatus)}>
       <p id="atlas-status" role="status">{flying ? 'Opening regions…' : regionCaption ? `${projectionLabel} · ${regionCaption}` :
         data.error || terrainStatus || (data.loading ? 'Loading map detail…' : `${projectionLabel} · Natural Earth · ${terrainVisible ? 'Physical reference' : 'Country colors'}`)}</p>
       {(data.error || terrainStatus) && <button type="button" onClick={() => setRevision(n => n + 1)}>Retry map data</button>}
       <p id="atlas-help" className="sr-only">Tap a country or a visible administrative region to inspect it. The country card has a Regions button that fits the main territory and shows its regions. The Regions layer control switches between region and country selection. Drag to move the map, or pinch or use the wheel to zoom. Keyboard arrows navigate, Enter or Space inspects the center, Escape clears selection, plus and minus zoom, and 0 or Home resets the view.</p>
     </div>
     <DetailPanel id="atlas-information" title="About the world atlas" open={showHelp} onClose={() => {
-      setShowHelp(false); requestAnimationFrame(() => helpButton.current?.focus());
+      setShowHelp(false); requestAnimationFrame(() => (campaign ? viewport.current : helpButton.current)?.focus({ preventScroll: true }));
     }}>
-      <p>This is a geographic reference alongside the fictional scenario. Country colors identify Natural Earth geographic entities, not military ownership or alliances. These entities are not automatically playable sovereign countries.</p>
+      {campaign ? <p>Europe 2023 uses the atlas for country inspection and its 46 playable provinces. Province shading follows current control. Use Details for country, province and formation information, including geographic identifiers.</p> : <><p>This is a geographic reference alongside the fictional scenario. Country colors identify Natural Earth geographic entities, not military ownership or alliances. These entities are not automatically playable sovereign countries.</p>
       <p>Tap or click a country to inspect its name, Natural Earth ID and geography. Use the panel's close button or Escape to clear it. With keyboard focus on the map, Enter or Space inspects the center. Zoom in to see smaller countries and islands. The playable roster will be chosen later.</p>
-      <p>Choose Regions in the country card to fit its main territory and show mapped regions on the globe or flat map. Tap a region to inspect it. Pan or zoom to load more detail when coverage is partial. Turn the Regions layer off to pick countries at the same zoom. Some places have no usable region boundaries in the source.</p>
+      <p>Choose Regions in the country card to fit its main territory and show mapped regions on the globe or flat map. Tap a region to inspect it. Pan or zoom to load more detail when coverage is partial. Turn the Regions layer off to pick countries at the same zoom. Some places have no usable region boundaries in the source.</p></>}
       <p>Drag east/west along parallels or north/south along meridians. Both views stay north-up. Latitude stops just short of each pole to prevent inversion; longitude wraps freely. Pinch or use the wheel to zoom. + and − zoom, arrows navigate (Shift for larger steps), and 0 or Home resets. Terrain preference is preserved between views.</p>
       <p>A brief fade connects the globe to the detailed map, keeping the same geographic focus, local scale and orientation. It is not a fully animated projection morph; features near the edges can change shape. The handoff adapts to screen shape and latitude. Near the poles, the globe remains active to avoid gaps in a flat polar cap.</p>
       <p>Borders use the same fine vector stroke on the globe and flat map. More source detail fades in as it loads; country-detail geometry appears after the projection handoff. The flat view uses local east/west scale correction and date-line wrapping. Zoom ranges from 1× to 128×; finite source detail cannot provide ground precision. Devices without usable 3D rendering fall back to the flat atlas.</p>

@@ -47,6 +47,14 @@ export function desiredProjection(camera: WorldCamera, size: AtlasSize): WorldCa
   if (latitude + size.height / (2 * northScale(camera, size)) >= 89.5) return 'globe';
   return camera.zoom >= transitionZoom(camera, size) * (camera.projection === 'flat' ? .82 : 1) ? 'flat' : 'globe';
 }
+/** Keep a detailed selection inspectable when a wider viewport raises the handoff threshold. */
+export function resizeWorldCamera(camera: WorldCamera, size: AtlasSize): WorldCamera {
+  const projection = desiredProjection(camera, size);
+  if (!camera.flatOnly && camera.projection === 'flat' && projection === 'globe' && Math.abs(camera.focus[1]) < 80) {
+    return positionWorldCamera(camera, size, camera.focus, Math.max(camera.zoom, transitionZoom(camera, size) * 1.02));
+  }
+  return { ...camera, projection };
+}
 export function projectWorld(camera: WorldCamera, size: AtlasSize, point: GeographicPosition, projection = camera.projection): AtlasPoint | null {
   if (projection === 'globe') {
     const v = rotateVector(cameraRotation(camera), geographicVector(point));
@@ -112,6 +120,7 @@ export function placeWorldPoint(camera: WorldCamera, size: AtlasSize, anchor: Ge
 }
 
 export function moveWorldCamera(camera: WorldCamera, size: AtlasSize, from: AtlasPoint, to: AtlasPoint, zoom = camera.zoom): WorldCamera {
+  if ((zoom > ATLAS_MAX_ZOOM && camera.zoom === ATLAS_MAX_ZOOM) || (zoom < 1 && camera.zoom === 1)) return camera;
   let anchor = unprojectWorld(camera, size, from);
   if (!anchor) { anchor = camera.focus; to = { x: size.width / 2, y: size.height / 2 }; }
   let next: WorldCamera = { ...camera, zoom: clamp(zoom, 1, ATLAS_MAX_ZOOM) };
@@ -126,7 +135,10 @@ export function moveWorldCamera(camera: WorldCamera, size: AtlasSize, from: Atla
 }
 export function dragWorldCamera(camera: WorldCamera, size: AtlasSize, from: AtlasPoint, to: AtlasPoint): WorldCamera {
   const scale = northScale(camera, size), [lon, lat] = camera.focus;
-  const focus = geographicFocus([lon - (to.x - from.x) / (scale * longitudeFactor(camera, lat)), lat + (to.y - from.y) / scale]);
+  // Limit yaw sensitivity near the poles, where parallels converge.
+  const gain = camera.projection === 'globe' ? .8 : 1;
+  const parallel = camera.projection === 'globe' ? Math.max(.6, longitudeFactor(camera, lat)) : longitudeFactor(camera, lat);
+  const focus = geographicFocus([lon - gain * (to.x - from.x) / (scale * parallel), lat + gain * (to.y - from.y) / scale]);
   const next = { ...camera, focus };
   return boundedFallback({ ...next, projection: desiredProjection(next, size) }, size);
 }

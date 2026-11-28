@@ -5,7 +5,7 @@ import { projectPolygonParts } from './atlas.ts';
 import { createGlobeMesh, globeRenderSize, globeRotationMatrix } from './globeMesh.ts';
 import { cameraFocus, cameraRotation, MAX_FOCUS_LATITUDE, desiredProjection, dragWorldCamera, flatFallback, geographicVector,
   globeRadius, globeViewportBounds, initialWorldCamera, moveWorldCamera, projectWorld, rotateVector, transitionZoom, unprojectWorld,
-  vectorGeography, worldLayout, wrapLongitude, northScale, type WorldCamera } from './worldCamera.ts';
+  resizeWorldCamera, vectorGeography, worldLayout, wrapLongitude, northScale, type WorldCamera } from './worldCamera.ts';
 import type { GeographicFeature, GeographicPosition } from './types';
 
 const size = { width: 356, height: 610 };
@@ -260,4 +260,28 @@ test('real date-line/polar multipolygons retain fills and holes without artifici
       }
     }
   }
+});
+
+test('outward pinches at either hard limit consume translation without moving the focus', () => {
+  for (const [zoom, request] of [[1, .8], [128, 170]]) {
+    const view = camera([18, 67], zoom, zoom === 1 ? 'globe' : 'flat');
+    assert.equal(moveWorldCamera(view, size, center, { x: center.x + 40, y: center.y + 20 }, request), view);
+  }
+});
+
+test('repeated diagonal drags keep north up with bounded polar yaw', () => {
+  let view = camera([32, 78], 1);
+  for (let i = 0; i < 1000; i++) {
+    const before = view;
+    view = dragWorldCamera(view, size, center, { x: center.x + 8, y: center.y + Math.sin(i) * 4 });
+    northUp(view);
+    assert.ok(Math.abs(wrapLongitude(view.focus[0] - before.focus[0])) <= 8 / (.6 * northScale(view, size)) + 1e-8);
+  }
+});
+
+test('resizing a detailed province to a short landscape viewport preserves focus and detail', () => {
+  const start = camera([2, 46], 8, 'flat');
+  const resized = resizeWorldCamera(start, { width: 667, height: 220 });
+  assert.equal(resized.projection, 'flat');
+  samePlace(resized.focus, start.focus);
 });

@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState, type RefCallback } from 'react';
 import type { CountryId, GameState, RegionId, TurnCommand } from '../game/models';
 import type { EconomyCommand, EconomySnapshot } from '../game/economyBridge';
 import { EUROPE_MILITARY_NOTICE, type EuropeScenario } from '../game/europeScenario';
-import { campaignUnits } from './EuropeMap';
+import { campaignUnits, selectedFormations } from './formationSelection';
+import { NationalFlag } from './NationalFlag';
 import { createInitialState } from '../game/initialState';
 import type { SaveStatus } from '../game/localSaves';
 import type { PlayerDrafts } from '../game/playerDrafts';
@@ -33,7 +34,8 @@ type PrototypePageProps = {
   onSave?: () => void;
   atlasSlot?: RefCallback<HTMLDivElement>;
   onAtlasVisible: (visible: boolean) => void;
-  onLocate: (id: RegionId) => void;
+  onClearSelection: () => void;
+  onLocate: (id: RegionId, unitId?: string) => void;
   selectedUnits: readonly string[];
   onToggleUnit: (id: string) => void;
 };
@@ -97,7 +99,10 @@ const sections = [
 type Section = typeof sections[number]['id'];
 const RECENT_REPORT_LIMIT = 4;
 
-export function PrototypePage({ active, europe, state, drafts, onChangeDrafts, onAdvanceTurn, turnError, onBack, economy, fiscalApi, saveStatus, lastSaved, onSave, atlasSlot, onAtlasVisible, onLocate, selectedUnits, onToggleUnit }: PrototypePageProps) {
+export function PrototypePage({ active, europe, state, drafts, onChangeDrafts, onAdvanceTurn, turnError, onBack, economy, fiscalApi, saveStatus, lastSaved, onSave, atlasSlot, onAtlasVisible, onLocate, selectedUnits, onToggleUnit, onClearSelection }: PrototypePageProps) {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const roster = useMemo(() => europe ? campaignUnits(state) : [], [state, europe]);
+  const selection = selectedFormations(roster, selectedUnits);
   const [showScenario, setShowScenario] = useState(false);
   const [activeSection, setActiveSection] = useState<Section>('world');
   const [reportWeek, setReportWeek] = useState<number | 'latest' | null>(null);
@@ -152,11 +157,11 @@ export function PrototypePage({ active, europe, state, drafts, onChangeDrafts, o
   if (!country || !fiscal) throw new Error('The game has no matching player economy.');
 
   return (
-    <div className="game-shell">
+    <div className={europe ? "game-shell geographic-game" : "game-shell"}>
       <header className="game-topbar">
         <div className="game-title">
-          <p className="brand"><span className="brand-name">Heartland · </span>{country.name}</p>
-          <h1 id="view-title" ref={dashboardRef} tabIndex={-1}>{sections.find(section => section.id === activeSection)!.label}</h1>
+          <p className="brand">{europe ? <NationalFlag country={country.id}/> : <span className="brand-name">Heartland · </span>}{country.name}</p>
+          <h1 className={europe ? "sr-only" : undefined} id="view-title" ref={dashboardRef} tabIndex={-1}>{sections.find(section => section.id === activeSection)!.label}</h1>
         </div>
         <dl className="game-meta" aria-label={`${country.name} status`}>
           <div><dt className="sr-only">Week</dt><dd aria-live="polite" aria-atomic="true">Week {state.week}</dd></div>
@@ -164,10 +169,19 @@ export function PrototypePage({ active, europe, state, drafts, onChangeDrafts, o
         </dl>
         <button className="next-week" type="button" onClick={advanceWeek} disabled={defeated}
           title={defeated ? 'The game is over' : undefined}>Next week</button>
-        <button className="icon-button" type="button" onClick={() => { setReportWeek(null); setShowScenario(value => !value); }}
+        <button className="icon-button" type="button" onClick={() => { setMenuOpen(false); setReportWeek(null); setShowScenario(value => !value); }}
           aria-label="Scenario menu" aria-controls="scenario-details" aria-expanded={showScenario}>
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
+          {europe ? <span aria-hidden="true">ⓘ</span> : <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>}
         </button>
+        {europe && <button className="icon-button" aria-label="Main menu" aria-expanded={menuOpen} onClick={() => setMenuOpen(value => !value)}>☰</button>}
+        {menuOpen && <div className="campaign-menu">
+          <strong>{country.name} · Week {state.week}</strong>
+          <p>Treasury · {formatMoney(economy.player.treasury)}</p>
+          {latestReport && <button onClick={() => { setMenuOpen(false); openLatestReport(); }}>Weekly report</button>}
+          {onSave && <button onClick={() => { setMenuOpen(false); onSave(); }}>Save now</button>}
+          <button onClick={() => { setMenuOpen(false); onBack(); }}>Return to globe</button>
+          <button onClick={() => setMenuOpen(false)}>Close menu</button>
+        </div>}
       </header>
 
       <div className="save-indicator" role="status" aria-atomic="true">
@@ -213,17 +227,20 @@ export function PrototypePage({ active, europe, state, drafts, onChangeDrafts, o
             <DiplomacyPanel europe={Boolean(europe)} state={state} pendingAction={diplomacy} onStageAction={action => onChangeDrafts({ ...drafts, diplomacy: action })} />
           </div>
           <div id="section-military" className="section-view" hidden={activeSection !== 'military'}>
-            {europe && <details className="card geo-military-selection">
-              <summary>Map selection · {selectedUnits.length}</summary>
-              <ul>{campaignUnits(state).map(unit => {
-                const division = state.divisions.find(division => division.id === unit.id)!;
-                return <li key={unit.id}>
-                  <label><input type="checkbox" checked={selectedUnits.includes(unit.id)} onChange={() => onToggleUnit(unit.id)} /> {division.name}</label>
-                  {unit.regionId && <button type="button" onClick={() => { onLocate(unit.regionId!); setActiveSection('world'); }}>Locate {division.name}</button>}
-                </li>;
-              })}</ul>
-            </details>}
-            <MilitaryPanel state={state} pendingOrders={military} forceNote={europe ? EUROPE_MILITARY_NOTICE : undefined}
+            <MilitaryPanel mapSelection={europe && (
+              <details className="card geo-military-selection">
+                <summary>Map selection · {selection.count} selected · {selection.strength.toLocaleString()} strength</summary>
+                <ul>{[...selection.roster, ...roster.filter(unit => !selectedUnits.includes(unit.id))].map(unit => {
+                  const division = state.divisions.find(division => division.id === unit.id)!;
+                  return <li key={unit.id}>
+                    <label><input type="checkbox" value={unit.id} checked={selectedUnits.includes(unit.id)} onChange={() => onToggleUnit(unit.id)} /> {division.name}</label>
+                    {unit.regionId && <button type="button" onClick={() => { onLocate(unit.regionId!, unit.id); setActiveSection('world'); }}>Locate {division.name}</button>}
+                  </li>;
+                })}</ul>
+                <button type="button" onClick={onClearSelection} disabled={!selection.count}>Clear selection</button>
+                <button type="button" onClick={() => setActiveSection('world')}>Return to map</button>
+              </details>
+            )} state={state} pendingOrders={military} forceNote={europe ? EUROPE_MILITARY_NOTICE : undefined}
               onStageOrder={command => onChangeDrafts({ ...drafts, military: [...military.filter(order => order.divisionId !== command.divisionId), command] })}
               onRemoveOrder={id => onChangeDrafts({ ...drafts, military: military.filter(order => order.divisionId !== id) })}
               onDiscardOrders={() => onChangeDrafts({ ...drafts, military: [] })} />
@@ -256,7 +273,7 @@ export function PrototypePage({ active, europe, state, drafts, onChangeDrafts, o
             </details>
           </>}
           <p>Next week resolves diplomacy and military orders, then applies fiscal drafts and advances the economy for the same week. Captured regions enter economic occupation and retain their legal owner. An invalid order rejects the entire week and retains every draft.</p>
-          <p>Heartland saves this game and its drafts in this browser. Clearing website data or Safari removing stored data can erase the save.</p>
+          <p>{onSave ? "Heartland saves this game and its drafts in this browser. Clearing website data or Safari removing stored data can erase the save." : "Owner review · Local saves disabled."}</p>
           <h3>Country control</h3>
           <ul>{state.countries.map(country => <li key={country.id}>{country.name}: {country.controller === 'player' ? 'Player-controlled (you)' : europe ? 'AI-controlled' : `AI-controlled — ${AI_PRIORITIES[country.id].label}`}</li>)}</ul>
           <h3>Your regions</h3><ul>{regions.map(region => <li key={region.id}>{region.name}</li>)}</ul>
@@ -269,7 +286,7 @@ export function PrototypePage({ active, europe, state, drafts, onChangeDrafts, o
 
       <nav className="game-nav" aria-label="Game sections">
         {sections.map(section => <button key={section.id} type="button" aria-current={activeSection === section.id ? 'page' : undefined}
-          aria-controls={`section-${section.id}`} onClick={() => { setActiveSection(section.id); setShowScenario(false); setReportWeek(null); }}>
+          aria-controls={`section-${section.id}`} onClick={() => { setMenuOpen(false); setActiveSection(section.id); setShowScenario(false); setReportWeek(null); }}>
           <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={section.icon} /></svg>
           <span className="nav-label">{section.label}</span>
         </button>)}

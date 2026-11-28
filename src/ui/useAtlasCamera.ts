@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as Pointer, type KeyboardEvent as Key } from 'react';
 import type { AtlasPoint, AtlasSize } from '../geography/atlas';
 import { smoothDetail } from '../geography/borderRendering';
-import { desiredProjection, dragWorldCamera, flatFallback, initialWorldCamera, moveWorldCamera, positionWorldCamera, worldLayout,
+import { resizeWorldCamera, dragWorldCamera, flatFallback, initialWorldCamera, moveWorldCamera, positionWorldCamera, worldLayout,
   wrapLongitude, type WorldCamera } from '../geography/worldCamera';
 
 /** Atlas-only input; the fictional map and division gestures are independent. */
@@ -15,6 +15,7 @@ export function useAtlasCamera(active: boolean, onManualNavigation: () => void) 
   const [flying, setFlying] = useState(false);
   const contacts = useRef(new Map<number, { start: AtlasPoint; point: AtlasPoint }>());
   const pinch = useRef<{ view: WorldCamera; points: AtlasPoint[] } | null>(null);
+  const finishingPinch = useRef(false);
   const moved = useRef(false);
   const commit = useCallback((next: WorldCamera) => {
     camera.current.view = next;
@@ -29,7 +30,7 @@ export function useAtlasCamera(active: boolean, onManualNavigation: () => void) 
   useEffect(() => { if (!active) stopFlight(); }, [active, stopFlight]);
   const cancel = useCallback(() => {
     for (const id of contacts.current.keys()) if (ref.current?.hasPointerCapture(id)) ref.current.releasePointerCapture(id);
-    contacts.current.clear(); pinch.current = null; moved.current = false;
+    contacts.current.clear(); finishingPinch.current = false; pinch.current = null; moved.current = false;
   }, []);
   function point(x: number, y: number) {
     const rect = ref.current!.getBoundingClientRect();
@@ -44,7 +45,7 @@ export function useAtlasCamera(active: boolean, onManualNavigation: () => void) 
       if (width !== camera.current.size.width || height !== camera.current.size.height) stopFlight();
       const next = { width, height };
       camera.current.size = next; setSize(next);
-      commit({ ...camera.current.view, projection: desiredProjection(camera.current.view, next) });
+      commit(resizeWorldCamera(camera.current.view, next));
     });
     observer.observe(element);
     const wheel = (event: WheelEvent) => {
@@ -57,9 +58,14 @@ export function useAtlasCamera(active: boolean, onManualNavigation: () => void) 
       const p = point(event.clientX, event.clientY);
       commit(moveWorldCamera(view, size, p, p, view.zoom * Math.exp(-Math.max(-160, Math.min(160, delta)) * .003)));
     };
+    // Safari also emits native gesture events. Keep cancellation on the map surface.
+    const consume = (event: Event) => { if (event.cancelable) event.preventDefault(); };
+    const nativeGestures = ['gesturestart', 'gesturechange', 'gestureend', 'touchmove'];
+    for (const name of nativeGestures) element.addEventListener(name, consume, { passive: false });
     element.addEventListener('wheel', wheel, { passive: false });
     window.addEventListener('blur', cancel);
     return () => {
+      for (const name of nativeGestures) element.removeEventListener(name, consume);
       observer.disconnect(); element.removeEventListener('wheel', wheel); window.removeEventListener('blur', cancel);
       cancel(); cancelAnimationFrame(frame.current); frame.current = 0;
       cancelAnimationFrame(flight.current); flight.current = 0;
@@ -69,9 +75,10 @@ export function useAtlasCamera(active: boolean, onManualNavigation: () => void) 
     if (event.button !== 0 || contacts.current.size >= 2) return;
     stopFlight();
     const p = point(event.clientX, event.clientY);
-    if (!contacts.current.size) moved.current = false;
+    if (!contacts.current.size) { moved.current = false; finishingPinch.current = false; }
     contacts.current.set(event.pointerId, { start: p, point: p });
-    event.currentTarget.setPointerCapture(event.pointerId);
+    const marker = (event.target as Element).closest<HTMLElement>('[data-geo-counter]');
+    (marker ?? event.currentTarget).setPointerCapture(event.pointerId);
     if (contacts.current.size === 2) {
       moved.current = true;
       onManualNavigation();
@@ -80,7 +87,7 @@ export function useAtlasCamera(active: boolean, onManualNavigation: () => void) 
   }
   function pointerMove(event: Pointer<HTMLDivElement>) {
     const contact = contacts.current.get(event.pointerId);
-    if (!contact) return;
+    if (!contact || (finishingPinch.current && contacts.current.size === 1)) return;
     const previous = contact.point;
     contact.point = point(event.clientX, event.clientY);
     if (!moved.current && Math.hypot(contact.point.x - contact.start.x, contact.point.y - contact.start.y) < 6) return;
@@ -100,6 +107,7 @@ export function useAtlasCamera(active: boolean, onManualNavigation: () => void) 
     if (!contact) return null;
     if (event.type === 'pointerup') pointerMove(event);
     const tap = event.type === 'pointerup' && !moved.current && contacts.current.size === 1 ? contact.point : null;
+    if (contacts.current.size === 2) finishingPinch.current = true;
     contacts.current.delete(event.pointerId); pinch.current = null;
     for (const c of contacts.current.values()) c.start = c.point;
     return tap;
@@ -163,6 +171,8 @@ export function useAtlasCamera(active: boolean, onManualNavigation: () => void) 
   }
   const layout = useMemo(() => worldLayout(view, size), [view, size]);
   return { ref, view, size, layout, flying, flyTo, stopFlight, zoomBy, reset, fallbackToFlat,
-    events: { onPointerDown: pointerDown, onPointerMove: pointerMove, onPointerUp: pointerUp,
+    events: { onClickCapture: (event: React.MouseEvent<HTMLDivElement>) => {
+      if (moved.current && event.detail > 0) { event.preventDefault(); event.stopPropagation(); }
+    }, onPointerDown: pointerDown, onPointerMove: pointerMove, onPointerUp: pointerUp,
       onPointerCancel: pointerUp, onLostPointerCapture: pointerUp, onKeyDown: keyDown } };
 }

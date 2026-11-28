@@ -36,9 +36,9 @@ export function App() {
   const [gameAtlasVisible, setGameAtlasVisible] = useState(false);
   const [europeChoice, setEuropeChoice] = useState('');
   const [selectedUnits, setSelectedUnits] = useState<string[]>([]);
-  const [locate, setLocate] = useState<{ id: string } | null>(null);
+  const [locate, setLocate] = useState<{ id: string; unitId?: string } | null>(null);
   const toggleUnit = useCallback((id: string) => setSelectedUnits(ids => ids.includes(id) ? ids.filter(item => item !== id) : [...ids, id]), []);
-  const requestLocate = useCallback((id: string) => setLocate({ id }), []);
+  const requestLocate = useCallback((id: string, unitId?: string) => setLocate({ id, unitId }), []);
   const [view, setView] = useState<'atlas' | 'setup' | 'game'>('atlas');
   const [setupEurope, setSetupEurope] = useState<EuropeScenario | null>(null);
   const [scenarioChoice, setScenarioChoice] = useState<'fictional' | 'europe-2023'>('fictional');
@@ -255,7 +255,7 @@ export function App() {
   const campaign = view === 'game' && playing && runtime?.europe ? {
     scenario: runtime.europe, state: playing.game, drafts: playing.drafts, selectedUnits, toggleUnit,
     selectUnits: (ids: string[]) => setSelectedUnits(current => [...new Set([...current, ...ids])]),
-    locate, matchKey: gameKey, fixtures: isolatedReview,
+    clearSelection: () => setSelectedUnits([]), locate, matchKey: gameKey, fixtures: isolatedReview,
     markerStress: isolatedReview && new URLSearchParams(window.location.search).get('marker-stress') === '90',
   } : undefined;
   return (
@@ -275,7 +275,7 @@ export function App() {
           </button>
         </header>
         <div className="game-main">
-      {isolatedReview && <p className="geo-review-build">GEO-01 owner review · {import.meta.env.VITE_GEO_REVIEW_COMMIT ?? 'local build'} · Saves disabled</p>}
+      {isolatedReview && <p className="geo-review-build">GEO-01-FINAL owner review · {import.meta.env.VITE_GEO_REVIEW_COMMIT ?? 'local build'} · Saves disabled</p>}
           {atlasError && <p className="turn-error" role="alert">{atlasError}</p>}
           <div className="atlas-slot" ref={view === 'atlas' ? atlasSlot : undefined} />
         </div>
@@ -301,7 +301,7 @@ export function App() {
           lastSaved={lastSaved}
           onSave={isolatedReview ? undefined : () => { if (sessionRef.current) save(sessionRef.current); }}
           atlasSlot={atlasSlot} onAtlasVisible={setGameAtlasVisible} onLocate={requestLocate}
-          selectedUnits={selectedUnits} onToggleUnit={toggleUnit}
+          selectedUnits={selectedUnits} onToggleUnit={toggleUnit} onClearSelection={() => setSelectedUnits([])}
           onBack={returnToGlobe}
         /></Suspense></ScreenBoundary>
       </div>}
