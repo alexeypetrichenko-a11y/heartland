@@ -266,16 +266,15 @@ export function App() {
       className="prototype"
     >
       {/* One atlas stays mounted across game navigation, retaining its camera. */}
-      <div className="game-shell atlas-home" hidden={view !== 'atlas'}>
+      <div className="game-shell geographic-game atlas-home" hidden={view !== 'atlas'}>
         <header className="game-topbar">
-          <div className="game-title"><p className="brand">Heartland</p><h1 id="atlas-home-title">World</h1></div>
+          <div className="game-title"><p className="brand">Heartland</p><h1 className="sr-only" id="atlas-home-title">World</h1>{isolatedReview && <small>Owner review · Saves disabled</small>}</div>
           {canResume && <button type="button" disabled={busy} onClick={() => void resumeGame()}>{busy ? 'Resuming…' : 'Resume game'}</button>}
           <button type="button" disabled={busy} onClick={() => void openSetup()}>
             {europeEnabled || canResume || availability?.kind === 'unreadable' ? 'New game' : 'Fictional game'}
           </button>
         </header>
         <div className="game-main">
-      {isolatedReview && <p className="geo-review-build">GEO-01-FINAL owner review · {import.meta.env.VITE_GEO_REVIEW_COMMIT ?? 'local build'} · Saves disabled</p>}
           {atlasError && <p className="turn-error" role="alert">{atlasError}</p>}
           <div className="atlas-slot" ref={view === 'atlas' ? atlasSlot : undefined} />
         </div>
@@ -306,7 +305,8 @@ export function App() {
         /></Suspense></ScreenBoundary>
       </div>}
       {createPortal(<ScreenBoundary><Suspense fallback={<div className="atlas-startup" role="status">Loading Earth…</div>}>
-        <AtlasMap active={view === 'atlas' || Boolean(setupAtlas) || Boolean(campaign && gameAtlasVisible)}
+        <AtlasMap active={view === 'atlas' || (view === 'setup' && scenarioChoice === 'europe-2023') || Boolean(campaign && gameAtlasVisible)}
+          reviewCommit={isolatedReview ? import.meta.env.VITE_GEO_REVIEW_COMMIT ?? 'local build' : undefined}
           onSettled={atlasSettled} campaign={campaign} terrainStorage={!isolatedReview}
           setup={setupAtlas ? { scenario: setupAtlas, choice: europeChoice, onChoose: setEuropeChoice } : undefined} />
       </Suspense></ScreenBoundary>, atlasHost)}

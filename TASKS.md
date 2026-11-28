@@ -318,7 +318,7 @@ The owner merged the atlas through MAP-01C. MAP-01D administrative region inspec
 - [x] Record owner approval of Model B and the initial calibration. [Design](docs/military/MIL-00-DESIGN.md)
 - [x] Record owner approval of the MIL-00 safeguards.
 - [x] Accept MIL-00-ENGINE on physical iPhone Safari and merge PR #41. [Measurements and loading anomaly](docs/military/MIL-00-ENGINE.md#benchmark-measurements)
-- [ ] Retest GEO-01-FINAL on physical Safari, especially Military → Map, zoom-limit gestures and the compact campaign interface. Sequence MIL-00-UX and MIL-01A after approval. Retest Continuing attacks during MIL-00-UX. Keep PR #39 separate.
+- [ ] Retest GEO-01-FINAL on physical Safari, especially Military → Map, zoom-limit gestures and toolbar reachability with the Safari address bar expanded and collapsed. Sequence MIL-00-UX and MIL-01A after approval. Retest Continuing attacks during MIL-00-UX. Keep PR #39 separate.
 
 ### MIL-00R — Recovery and replenishment
 

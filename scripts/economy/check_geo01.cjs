@@ -10,6 +10,41 @@ const wait = (page, expression) => page.waitForFunction(expression, null, { time
 const screenshot = (page, name) => screenshotDirectory
   ? page.screenshot({ path: join(screenshotDirectory, name + '.png') }) : Promise.resolve();
 
+async function verifyButtons(bar, labels) {
+  const targets = await bar.getByRole('button').evaluateAll(nodes => nodes.map(node => {
+    const rect = node.getBoundingClientRect();
+    return {
+      label: node.innerText.replace(/^[▱△⇢⌂ⓘ]\s*/, '').trim(),
+      reached: node.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2)),
+      fits: rect.left >= 0 && rect.right <= innerWidth + 1 && rect.top >= 0 && rect.bottom <= innerHeight + 1,
+    };
+  }));
+  assert.deepEqual(targets.map(target => target.label), labels);
+  assert.ok(targets.every(target => target.reached && target.fits), JSON.stringify(targets));
+}
+
+// Check actual hit targets before any Playwright action can scroll them into view.
+async function checkBars(page, campaign, detailed = false) {
+  const map = page.getByRole('navigation', { name: 'Map tools' });
+  const expected = ['Map', 'Terrain', 'Orders', 'Home', 'Details'];
+  await verifyButtons(map, expected);
+  assert.equal(await button(page, 'Show orders').isEnabled(), detailed);
+  assert.equal(await button(page, 'Home territory').isEnabled(), campaign);
+  if (campaign) await verifyButtons(page.getByRole('navigation', { name: 'Game sections' }),
+    ['World', 'Politics', 'Economy', 'Diplomacy', 'Military']);
+  assert.ok(await map.evaluate(node => Math.abs(node.getBoundingClientRect().top -
+    node.parentElement.querySelector('.atlas-frame').getBoundingClientRect().bottom) <= 1));
+  assert.ok(await page.evaluate(() => scrollY === 0 && document.documentElement.scrollHeight <= innerHeight + 1));
+}
+
+async function checkResizedBars(page, width, height, campaign, detailed) {
+  await checkBars(page, campaign, detailed);
+  await page.setViewportSize({ width, height: height - 60 });
+  await checkBars(page, campaign, detailed);
+  await page.setViewportSize({ width, height });
+  await checkBars(page, campaign, detailed);
+}
+
 async function run(browser, width, height, rate) {
   const suffix = `${width}x${height}${rate > 1 ? '-slow' : ''}`;
   const page = await browser.newPage({ viewport: { width, height }, isMobile: width < 850, hasTouch: true });
@@ -41,6 +76,22 @@ async function run(browser, width, height, rate) {
   const initialMs = performance.now() - started;
   const viewport = page.locator('.atlas-viewport');
   const globe = await viewport.elementHandle();
+  await checkResizedBars(page, width, height, false, false);
+  await screenshot(page, `geo01-initial-${suffix}`);
+  await button(page, 'Map').click();
+  const names = page.getByLabel('Country names at close zoom');
+  await names.uncheck();
+  await names.check();
+  await button(page, 'Map').click();
+  const terrain = button(page, 'Physical terrain');
+  await terrain.click();
+  assert.equal(await terrain.getAttribute('aria-pressed'), 'true');
+  await terrain.click();
+  await button(page, 'Details').click();
+  assert.ok(await page.getByRole('heading', { name: 'World atlas' }).isVisible());
+  await page.locator('#atlas-information summary').click();
+  assert.match(await page.locator('#atlas-information').innerText(), /not military ownership/);
+  await button(page, 'Close panel').click();
   const firstLon = Number(await viewport.getAttribute('data-longitude'));
   const box = await viewport.boundingBox();
   await page.mouse.move(box.x + box.width * .40, box.y + box.height * .42);
@@ -72,7 +123,7 @@ async function run(browser, width, height, rate) {
   await button(page, 'New game').click();
   const country = page.getByLabel('Player country', { exact: true });
   await country.locator('option[value=fra]').waitFor({ state: 'attached' });
-  await viewport.scrollIntoViewIfNeeded();
+  await checkResizedBars(page, width, height, false, false);
   const hit = await viewport.evaluate(node => {
     const rect = node.getBoundingClientRect();
     const radians = Math.PI / 180;
@@ -110,6 +161,7 @@ async function run(browser, width, height, rate) {
   });
   assert.ok(bounds.pageHeight <= bounds.height + 1 && bounds.navEnd <= bounds.height + 1);
   assert.ok(bounds.map > bounds.height * .50 && Math.abs(bounds.tools - bounds.mapEnd) <= 1);
+  await checkResizedBars(page, width, height, true, true);
   assert.ok(await button(page, 'Next week').isVisible());
   assert.equal(await page.locator('.geo-drawer').count(), 0);
   const panelStart = performance.now();
@@ -171,12 +223,19 @@ async function run(browser, width, height, rate) {
   await wait(page, () => document.querySelector('.atlas-viewport')?.getAttribute('data-flat-blend') === '0');
   const zoomOutMs = performance.now() - beforeZoom;
   assert.equal(await page.locator('[data-geo-counter]').count(), 0);
-  assert.equal(await button(page, 'Show orders').count(), 0);
+  await checkBars(page, true, false);
   await screenshot(page, `geo01-globe-near-${suffix}`);
   await button(page, 'Reset atlas view').click();
   await wait(page, () => document.querySelector('.atlas-viewport')?.getAttribute('data-zoom') === '1');
   await screenshot(page, `geo01-globe-${suffix}`);
 
+  const sections = page.getByRole('navigation', { name: 'Game sections' });
+  const sectionNames = ['World', 'Politics', 'Economy', 'Diplomacy', 'Military'];
+  for (const name of sectionNames.slice(1, 4)) {
+    await button(page, name).click();
+    assert.equal(await button(page, name).getAttribute('aria-current'), 'page');
+    await verifyButtons(sections, sectionNames);
+  }
   await button(page, 'Military').click();
   const selectedBefore = await page.locator('.geo-military-selection summary').textContent();
   assert.match(selectedBefore, /[1-9]/);

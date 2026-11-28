@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type RefCallback } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent, type RefCallback } from 'react';
 import type { CountryId, GameState, RegionId, TurnCommand } from '../game/models';
 import type { EconomyCommand, EconomySnapshot } from '../game/economyBridge';
 import { EUROPE_MILITARY_NOTICE, type EuropeScenario } from '../game/europeScenario';
@@ -54,36 +54,60 @@ export function CountrySetup({ busy, error, onSelectCountry, onBack, europeEnabl
   const choice = isEurope ? europeChoice : fictionalChoice;
   const setChoice = isEurope ? onEuropeChoice : setFictionalChoice;
   const roster = isEurope ? europe?.countries ?? [] : state.countries;
+  const scenarioPicker = europeEnabled && <div>
+    <label htmlFor="scenario-choice">Scenario</label>
+    <select id="scenario-choice" value={scenarioChoice} disabled={busy} onChange={event => {
+      setChoice('');
+      onScenarioChoice(event.target.value === 'europe-2023' ? 'europe-2023' : 'fictional');
+    }}>
+      <option value="fictional">Fictional World</option>
+      <option value="europe-2023">Europe 2023 (experimental)</option>
+    </select>
+  </div>;
+  const countryPicker = <>
+    <label htmlFor="player-country">Player country</label>
+    <select id="player-country" value={choice} onChange={event => setChoice(event.target.value)} disabled={busy} required>
+      <option value="" disabled>Select a country</option>
+      {roster.map(country => <option key={country.id} value={country.id}>{country.name}</option>)}
+    </select>
+  </>;
+  const submit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (choice && !busy) onSelectCountry(choice);
+  };
+
+  if (isEurope) return <div className="game-shell geographic-game atlas-setup">
+    <header className="game-topbar">
+      <div className="game-title"><h1 className="brand" id="country-setup-title">Choose your country</h1></div>
+      <button type="button" aria-label="Back to globe" onClick={onBack}>Back</button>
+      <button type="submit" form="atlas-country-form" aria-label="Start local scenario" disabled={!choice || busy}>Start game</button>
+    </header>
+    <div className="game-main">
+      <form id="atlas-country-form" className="atlas-pickers" onSubmit={submit}>
+        {scenarioPicker}<div>{countryPicker}</div>
+      </form>
+      {busy && <p className="turn-status" role="status">Preparing the economy…</p>}
+      {error && <p className="turn-error" role="alert">{error} {!europe && <button disabled={busy} onClick={() => onScenarioChoice('europe-2023')}>Retry Europe 2023</button>}</p>}
+      <div className="atlas-slot" ref={atlasSlot} />
+    </div>
+  </div>;
+
   return (
     <div className="prototype-content country-setup">
       <h1 id="country-setup-title">Local prototype</h1>
-      {europeEnabled && <div><label htmlFor="scenario-choice">Scenario</label><select id="scenario-choice" value={scenarioChoice} disabled={busy} onChange={event => {
-        setChoice('');
-        onScenarioChoice(event.target.value === 'europe-2023' ? 'europe-2023' : 'fictional');
-      }}>
-        <option value="fictional">Fictional World</option>
-        <option value="europe-2023">Europe 2023 (experimental)</option>
-      </select></div>}
-      <p>{isEurope ? EUROPE_MILITARY_NOTICE : 'Explore a small illustrative, fictional test world in a local single-player scenario.'}</p>
+      {scenarioPicker}
+      <p>Explore a small illustrative, fictional test world in a local single-player scenario.</p>
       <section className="hud" aria-labelledby="country-choice-title">
         <h2 id="country-choice-title">Choose your country</h2>
-        {!isEurope && <p>Choose one country to control. The other two make one autonomous diplomatic decision each week.</p>}
-        <form onSubmit={event => {
-          event.preventDefault();
-          if (choice && !busy) onSelectCountry(choice);
-        }}>
-          <label htmlFor="player-country">Player country</label>
-          <select id="player-country" value={choice} onChange={event => setChoice(event.target.value)} disabled={busy} required>
-            <option value="" disabled>Select a country</option>
-            {roster.map(country => <option key={country.id} value={country.id}>{country.name}</option>)}
-          </select>
+        <p>Choose one country to control. The other two make one autonomous diplomatic decision each week.</p>
+        <form onSubmit={submit}>
+          {countryPicker}
           <button type="submit" disabled={!choice || busy}>Start local scenario</button>
         </form>
         {busy && <p role="status">Preparing the economy…</p>}
         {error && <p className="turn-error" role="alert">{error}</p>}
-        {isEurope && error && !europe && <button type="button" disabled={busy} onClick={() => onScenarioChoice('europe-2023')}>Retry Europe 2023</button>}
       </section>
-      {isEurope ? europe && <div className="atlas-slot setup-atlas-slot" ref={atlasSlot} /> : <RegionMap state={state} />}
+      <RegionMap state={state} />
       <button type="button" onClick={onBack}>Back to globe</button>
     </div>
   );

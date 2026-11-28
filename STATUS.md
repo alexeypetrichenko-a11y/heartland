@@ -496,4 +496,4 @@ Historical first implementation/validation follows. The physical-iPhone-feedback
 
 - Europe uses one interactive atlas across exploration, country selection and the campaign map. Geography review runs use a dedicated no-save build. [GEO-01 review](docs/world/GEO-01.md)
 
-- GEO-01-FINAL incorporates the first physical iPhone review and revises geographic gestures, the campaign layout and shared formation selection. The corrected build awaits owner acceptance. [Review evidence and checklist](docs/world/GEO-01.md)
+- GEO-01-FINAL incorporates the first physical iPhone review and revises geographic gestures, the campaign layout and shared formation selection. The owner approved the map-first layout. The opening globe, Europe setup and campaign now share five persistent geographic controls. Physical Safari confirmation of the revised bars is pending. [Review evidence and checklist](docs/world/GEO-01.md)

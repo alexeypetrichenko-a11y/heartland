@@ -2,6 +2,32 @@
 
 Europe 2023 uses the same mounted atlas, WebGL globe and geographic camera before and after selecting a country. Starting a match animates the existing camera to the selected country. A camera-matched 220 ms dissolve shares the same focus, local scale and orientation across the globe and flat view. The projection exit threshold is 82% of the viewport-adjusted entry threshold. The camera retains its geographic context across panel navigation and resizing, and the map retains its selected province. The existing Windows, Mac and fictional paths continue using their existing geographic and fictional-map controls.
 
+## Persistent control bars
+
+After reviewing `fca779f`, the owner approved the map-first layout and reported missing controls on the opening globe. The toolbar previously mounted only during a campaign. Its Orders button mounted only while the detailed view could draw formations. One toolbar now occupies the same position beneath the map during exploration, Europe country selection and a European match.
+
+| View | Map, Terrain and Details | Orders | Home |
+|---|---|---|---|
+| Opening globe and Europe setup | Available. Map configures geographic layers. Details includes the geographic reference, map sources and full review commit. | Disabled | Disabled |
+| Campaign globe | Available | Disabled | Centers on the player’s country |
+| Detailed campaign map | Available | Toggles routes. Numbered flags stay visible. | Centers on the player’s country |
+
+The header, map frame and toolbar share the available dynamic viewport height. The five campaign sections remain accessible from every gameplay section. The owner review disables browser save storage.
+
+| Chromium viewport | Opening globe | Campaign globe | Detailed campaign |
+|---|---|---|---|
+| Desktop · 1280 × 800 | [Opening](geo01/bars-initial-desktop.png) | [Globe](geo01/bars-globe-desktop.png) | [Detail](geo01/bars-detail-desktop.png) |
+| Phone portrait · 375 × 667 | [Opening](geo01/bars-initial-portrait.png) | [Globe](geo01/bars-globe-portrait.png) | [Detail](geo01/bars-detail-portrait.png) |
+| Phone landscape · 667 × 375 | [Opening](geo01/bars-initial-landscape.png) | [Globe](geo01/bars-globe-landscape.png) | [Detail](geo01/bars-detail-landscape.png) |
+
+The browser checks hit-test the center of each toolbar button before interacting, verify button order and availability, and measure the gap between the frame and toolbar. They also shorten and restore each viewport by 60 CSS pixels during exploration, setup and play. Safari’s live browser chrome and hardware safe areas still require a physical check. The WebKit browser download returned HTTP 403 on the test host.
+
+**Physical Safari check**
+
+1. Open the owner preview and tap **Details** to see the full commit. On the opening globe, try Map, Terrain and Details. Home and Orders should appear dimmed.
+2. Tap **New game**, choose France and start. In detail, toggle Orders twice. The numbered flags should remain visible both times.
+3. Zoom out to the globe. Orders should dim in place. Tap Home to return to France. Repeat in landscape with Safari’s address bar expanded and collapsed. Check the five geographic buttons and all five campaign sections are reachable without scrolling.
+
 ## Owner review of GEO-01-FINAL
 
 On the iPhone SE 2022 with iOS 26.2, the owner confirmed pre-game globe rotation, a continuous France match start, automatic projection changes, detailed-only markers and multi-province selection at `6e8e323`. Military → Map selection failed. The other checks and physical measurements of this revision are pending.
@@ -43,7 +69,7 @@ All captures below are from the Chromium test host. Phone dimensions reproduce C
 
 ## Physical iPhone acceptance
 
-1. Open the private preview in Safari. Verify the build SHA and **Saves disabled**. Drag horizontally, vertically and diagonally on the globe, including near a pole. Repeat a pinch at minimum zoom and check the page stays in place.
+1. Open the private preview in Safari. Open Details to verify the build SHA and **Saves disabled**, then close it. Drag horizontally, vertically and diagonally on the globe, including near a pole. Repeat a pinch at minimum zoom and check the page stays in place.
 2. Start France. Try the same gestures on the detailed map, including at maximum zoom. Rotate the phone. Keep **Next week**, the map toolbar and all five sections in sight.
 3. Tap a numbered flag with an **×N** badge. Select formations from two provinces, close Details, and check the gold frames. In **Military → Map selection**, compare the names, count and strength. Uncheck one and return to World.
 4. Zoom out to the globe. In Military, **Locate** a division. Check its number at the center in detailed view. Zoom closer to distinguish formations sharing its province.
