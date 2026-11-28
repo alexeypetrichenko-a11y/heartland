@@ -73,12 +73,12 @@ export function useAtlasCamera(active: boolean, onManualNavigation: () => void) 
   }, [cancel, commit, stopFlight, onManualNavigation]);
   function pointerDown(event: Pointer<HTMLDivElement>) {
     if (event.button !== 0 || contacts.current.size >= 2) return;
+    if (flight.current) onManualNavigation();
     stopFlight();
     const p = point(event.clientX, event.clientY);
     if (!contacts.current.size) { moved.current = false; finishingPinch.current = false; }
     contacts.current.set(event.pointerId, { start: p, point: p });
-    const marker = (event.target as Element).closest<HTMLElement>('[data-geo-counter]');
-    (marker ?? event.currentTarget).setPointerCapture(event.pointerId);
+    event.currentTarget.setPointerCapture(event.pointerId);
     if (contacts.current.size === 2) {
       moved.current = true;
       onManualNavigation();
@@ -136,19 +136,25 @@ export function useAtlasCamera(active: boolean, onManualNavigation: () => void) 
     cancelAnimationFrame(frame.current);
     frame.current = 0;
     setFlying(true);
-    const started = performance.now();
+    let started: number | undefined;
+    let zoomStarted: number | undefined;
     function draw(now: number) {
+      started ??= now;
       const elapsed = now - started;
-      // The fallback is locked to the whole world at 1×, so start its pan and zoom together.
-      const duration = panTime + zoomTime;
-      const progress = smoothDetail(elapsed / duration);
-      const pan = start.flatOnly && start.zoom === 1 ? progress : panTime ? smoothDetail(elapsed / panTime) : 1;
-      const zoom = start.flatOnly && start.zoom === 1 ? progress : zoomTime ? smoothDetail((elapsed - panTime) / zoomTime) : 1;
-      const next = elapsed >= duration ? target : positionWorldCamera(camera.current.view, size,
+      // Fallback at 1× cannot pan before zooming. On the globe, paint the
+      // destination center before increasing scale even after a delayed frame.
+      const together = start.flatOnly && start.zoom === 1;
+      const pan = together ? smoothDetail(elapsed / (panTime + zoomTime)) :
+        panTime ? smoothDetail(elapsed / panTime) : 1;
+      if (pan === 1) zoomStarted ??= now;
+      const zoom = together ? pan : !zoomTime ? 1 :
+        zoomStarted === undefined ? 0 : smoothDetail((now - zoomStarted) / zoomTime);
+      const settled = pan === 1 && zoom === 1;
+      const next = settled ? target : positionWorldCamera(camera.current.view, size,
         [start.focus[0] + dx * pan, start.focus[1] + dy * pan], start.zoom * (target.zoom / start.zoom) ** zoom);
       camera.current.view = next;
       setView(next);
-      if (elapsed < duration) flight.current = requestAnimationFrame(draw);
+      if (!settled) flight.current = requestAnimationFrame(draw);
       else { flight.current = 0; setFlying(false); }
     }
     flight.current = requestAnimationFrame(draw);

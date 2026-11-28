@@ -2,8 +2,9 @@ import { useEffect, useMemo, useRef, useState, type FormEvent, type RefCallback 
 import type { CountryId, GameState, RegionId, TurnCommand } from '../game/models';
 import type { EconomyCommand, EconomySnapshot } from '../game/economyBridge';
 import { EUROPE_MILITARY_NOTICE, type EuropeScenario } from '../game/europeScenario';
-import { campaignUnits, selectedFormations } from './formationSelection';
+import { campaignUnits, openingNumbers, selectedFormations } from './formationSelection';
 import { NationalFlag } from './NationalFlag';
+import { DivisionFlag } from './EuropeMap';
 import { createInitialState } from '../game/initialState';
 import type { SaveStatus } from '../game/localSaves';
 import type { PlayerDrafts } from '../game/playerDrafts';
@@ -126,6 +127,7 @@ const RECENT_REPORT_LIMIT = 4;
 export function PrototypePage({ active, europe, state, drafts, onChangeDrafts, onAdvanceTurn, turnError, onBack, economy, fiscalApi, saveStatus, lastSaved, onSave, atlasSlot, onAtlasVisible, onLocate, selectedUnits, onToggleUnit, onClearSelection }: PrototypePageProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const roster = useMemo(() => europe ? campaignUnits(state) : [], [state, europe]);
+  const numbers = useMemo(() => europe ? openingNumbers(europe.fixture.divisions) : new Map<string, number>(), [europe]);
   const selection = selectedFormations(roster, selectedUnits);
   const [showScenario, setShowScenario] = useState(false);
   const [activeSection, setActiveSection] = useState<Section>('world');
@@ -179,6 +181,20 @@ export function PrototypePage({ active, europe, state, drafts, onChangeDrafts, o
   useEffect(() => { onAtlasVisible(showAtlas); }, [showAtlas, onAtlasVisible]);
 
   if (!country || !fiscal) throw new Error('The game has no matching player economy.');
+
+  function formationRow(unit: typeof roster[number]) {
+    const division = state.divisions.find(division => division.id === unit.id)!;
+    return <li key={unit.id} data-selected={selectedUnits.includes(unit.id)}>
+      <label><input type="checkbox" value={unit.id} checked={selectedUnits.includes(unit.id)} onChange={() => onToggleUnit(unit.id)}/>
+        <DivisionFlag country={division.ownerId} number={numbers.get(unit.id)}/>
+        <span><strong>Division {numbers.get(unit.id)}</strong><br/>{state.regions.find(region => region.id === unit.regionId)?.name} · {unit.strength.toLocaleString()}</span>
+      </label>
+      {unit.regionId && <button type="button" aria-label={'Locate ' + division.name} onClick={() => {
+        onLocate(unit.regionId!, unit.id);
+        setActiveSection('world');
+      }}>Locate</button>}
+    </li>;
+  }
 
   return (
     <div className={europe ? "game-shell geographic-game" : "game-shell"}>
@@ -251,19 +267,17 @@ export function PrototypePage({ active, europe, state, drafts, onChangeDrafts, o
             <DiplomacyPanel europe={Boolean(europe)} state={state} pendingAction={diplomacy} onStageAction={action => onChangeDrafts({ ...drafts, diplomacy: action })} />
           </div>
           <div id="section-military" className="section-view" hidden={activeSection !== 'military'}>
-            <MilitaryPanel mapSelection={europe && (
-              <details className="card geo-military-selection">
-                <summary>Map selection · {selection.count} selected · {selection.strength.toLocaleString()} strength</summary>
-                <ul>{[...selection.roster, ...roster.filter(unit => !selectedUnits.includes(unit.id))].map(unit => {
-                  const division = state.divisions.find(division => division.id === unit.id)!;
-                  return <li key={unit.id}>
-                    <label><input type="checkbox" value={unit.id} checked={selectedUnits.includes(unit.id)} onChange={() => onToggleUnit(unit.id)} /> {division.name}</label>
-                    {unit.regionId && <button type="button" onClick={() => { onLocate(unit.regionId!, unit.id); setActiveSection('world'); }}>Locate {division.name}</button>}
-                  </li>;
-                })}</ul>
-                <button type="button" onClick={onClearSelection} disabled={!selection.count}>Clear selection</button>
-                <button type="button" onClick={() => setActiveSection('world')}>Return to map</button>
-              </details>
+            <MilitaryPanel showMapSelection={Boolean(europe && activeSection === 'military' && selection.count)} mapSelection={europe && (
+              <section className="card geo-military-selection" aria-label="Map selection">
+                <h3>Map selection</h3>
+                <p role="status">{selection.count} selected · {selection.strength.toLocaleString()} strength</p>
+                <div className="geo-selection-actions">
+                  <button type="button" onClick={() => setActiveSection('world')}>Return to map</button>
+                  <button type="button" onClick={onClearSelection} disabled={!selection.count}>Clear selection</button>
+                </div>
+                <details><summary aria-controls="military-formations">Other divisions ({roster.length - selection.count})</summary></details>
+                <ul id="military-formations">{[...selection.roster, ...roster.filter(unit => !selectedUnits.includes(unit.id))].map(formationRow)}</ul>
+              </section>
             )} state={state} pendingOrders={military} forceNote={europe ? EUROPE_MILITARY_NOTICE : undefined}
               onStageOrder={command => onChangeDrafts({ ...drafts, military: [...military.filter(order => order.divisionId !== command.divisionId), command] })}
               onRemoveOrder={id => onChangeDrafts({ ...drafts, military: military.filter(order => order.divisionId !== id) })}

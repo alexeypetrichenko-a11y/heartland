@@ -135,6 +135,36 @@ export const ProvincePaths = memo(function ProvincePaths({ shapes, state, select
   </>;
 });
 
+// Long source names remain available in Details. Keep the map labels that fit
+// at this scale and reserve space around province pins for numbered flags.
+export function ProvinceLabels({ campaign, anchors, view, size }: {
+  campaign: Campaign; anchors: Map<string, GeographicPosition>; view: WorldCamera; size: AtlasSize;
+}) {
+  const occupied: { x: number; y: number; halfWidth: number; halfHeight: number }[] = [];
+  const pinRegions = useMemo(() => new Set(campaignUnits(campaign.state).map(unit => unit.regionId)), [campaign.state]);
+  for (const id of pinRegions) {
+    const anchor = id && anchors.get(id);
+    const pin = anchor && projectWorld(view, size, anchor, 'flat');
+    if (pin) occupied.push({ ...pin, halfWidth: 34, halfHeight: 27 });
+  }
+  const labels = [];
+  for (const province of campaign.scenario.provinces) {
+    const anchor = anchors.get(province.id);
+    if (!anchor) continue;
+    const point = projectWorld(view, size, anchor, 'flat')!;
+    const text = province.name.split(' (')[0];
+    const halfWidth = text.length * 3.7 + 4;
+    const x = point.x, y = point.y + 38;
+    if (x - halfWidth < 4 || x + halfWidth > size.width - 4 || y < 12 || y > size.height - 6 ||
+      (x + halfWidth > size.width - 56 && y < 148)) continue;
+    if (occupied.some(other => Math.abs(x - other.x) < halfWidth + other.halfWidth &&
+      Math.abs(y - other.y) < 9 + other.halfHeight)) continue;
+    occupied.push({ x, y, halfWidth, halfHeight: 9 });
+    labels.push(<text key={province.id} x={x} y={y} textAnchor="middle">{text}</text>);
+  }
+  return <>{labels}</>;
+}
+
 type Unit = ReturnType<typeof campaignUnits>[number];
 
 export function ProvinceDetails({ campaign, selected, onProvince, onCountry }: {
@@ -225,6 +255,12 @@ function campaignRoutes(campaign: Campaign, units: Unit[]): Route[] {
   return [...new Map(routes.map(route => [JSON.stringify(route), route])).values()];
 }
 
+export function DivisionFlag({ country, number, count = 1 }: { country: string; number?: number; count?: number }) {
+  return <span className="flag-counter"><NationalFlag country={country}/><b>{number}</b>
+    {count > 1 && <small aria-label={count + ' grouped divisions'}>×{count}</small>}
+  </span>;
+}
+
 export function CampaignMarkers({ campaign, view, size, anchors, orders, locatedId, onInspect, onOpen }: {
   campaign: Campaign; view: WorldCamera; size: AtlasSize; anchors: Map<string, GeographicPosition>;
   orders: boolean; locatedId?: string; onInspect: (id: string) => void; onOpen: (ids: string[]) => void;
@@ -241,34 +277,61 @@ export function CampaignMarkers({ campaign, view, size, anchors, orders, located
   };
   const ranks = new Map<string, number>();
   const groups: { x: number; y: number; ids: string[] }[] = [];
-  for (const unit of displayUnits) {
+  const ordered = locatedId ? [...displayUnits].sort((a, b) => Number(b.id === locatedId) - Number(a.id === locatedId)) : displayUnits;
+  const located = units.find(unit => unit.id === locatedId);
+  for (const unit of ordered) {
     if (!unit.regionId) continue;
     const point = at(unit.regionId);
-    if (!point || point.x < 18 || point.y < 20 || point.x > size.width - 18 || point.y > size.height - 20) continue;
+    if (!point || point.x < 0 || point.y < 0 || point.x > size.width || point.y > size.height) continue;
     // In close detail, typeset a compact formation strip around the shared province pin.
     if (view.zoom >= 24 && !campaign.markerStress) {
       const index = ranks.get(unit.regionId) ?? 0;
       ranks.set(unit.regionId, index + 1);
       const count = units.filter(entry => entry.regionId === unit.regionId).length;
-      point.x += (index % 3 - (Math.min(count, 3) - 1) / 2) * 48;
-      point.y += (Math.floor(index / 3) - (Math.ceil(count / 3) - 1) / 2) * 45;
-      point.x = Math.max(23, Math.min(size.width - 23, point.x));
-      point.y = Math.max(22, Math.min(size.height - 22, point.y));
+      if (located && unit.regionId === located.regionId) {
+        // Reserve the province pin for the formation the player asked to locate.
+        if (unit.id !== locatedId) {
+          const slot = index - 1;
+          point.x += ((slot % 2) * 2 - 1) * Math.ceil(index / 2) * 66;
+        }
+      } else {
+        point.x += (index % 3 - (Math.min(count, 3) - 1) / 2) * 66;
+        point.y += (Math.floor(index / 3) - (Math.ceil(count / 3) - 1) / 2) * 56;
+      }
+      point.x = Math.max(32, Math.min(size.width - 32, point.x));
+      point.y = Math.max(28, Math.min(size.height - 28, point.y));
     }
-    const near = groups.find(group => Math.abs(group.x - point.x) < 46 && Math.abs(group.y - point.y) < 44);
+    point.x = Math.max(32, Math.min(size.width - 32, point.x));
+    point.y = Math.max(28, Math.min(size.height - 28, point.y));
+    const near = groups.find(group => Math.abs(group.x - point.x) < 65 && Math.abs(group.y - point.y) < 55);
     if (near) {
       near.ids.push(unit.id);
     } else groups.push({ ...point, ids: [unit.id] });
   }
+  const liveRoutes = routes.filter(route => !route.fixture);
+  const examples = routes.filter(route => route.fixture);
+  const regionName = (id?: string | null) => campaign.state.regions.find(region => region.id === id)?.name;
+  const reportRoute = liveRoutes[0] ?? examples[0];
   return <>
+    {orders && <div className="geo-order-feedback" role="status">
+      <strong>{liveRoutes.length ? `${liveRoutes.length} order route${liveRoutes.length === 1 ? '' : 's'}` : 'No current orders'}</strong>
+      {examples.length > 0 && <span> · {examples.length} review fixtures</span>}
+      {reportRoute && <span className="geo-route-description">{orderStyle[reportRoute.kind].label} · {regionName(reportRoute.origin)} → {regionName(reportRoute.destination)}</span>}
+    </div>}
     {orders && <svg className="geo-orders" viewBox={`0 0 ${size.width} ${size.height}`} aria-hidden="true">
       {routes.map((route, i) => {
         const start = at(route.origin), end = at(route.destination);
         if (!end) return null;
         const style = orderStyle[route.kind];
-        return <g key={i} data-geo-order={route.kind}><title>{style.label}{route.fixture ? ' (fixture)' : ''}</title>
-          {start && <path d={`M${start.x} ${start.y}L${end.x} ${end.y}`} strokeDasharray={style.dash} />}
-          <text x={start ? (start.x + end.x) / 2 : end.x} y={start ? (start.y + end.y) / 2 : end.y} textAnchor="middle">{style.symbol}</text>
+        const dx = end.x - (start?.x ?? end.x), dy = end.y - (start?.y ?? end.y);
+        const length = Math.hypot(dx, dy) || 1;
+        // Opposing routes bend to their own left, separating their symbols.
+        const bend = start ? Math.min(34, Math.max(18, length / 3)) : 0;
+        const midX = end.x - dx / 2 - dy / length * bend;
+        const midY = end.y - dy / 2 + dx / length * bend;
+        return <g key={i} data-geo-order={route.kind} data-fixture={route.fixture || undefined}><title>{style.label}{route.fixture ? ' (fixture)' : ''}</title>
+          {start && <path d={`M${start.x} ${start.y}Q${midX} ${midY} ${end.x} ${end.y}`} strokeDasharray={style.dash} />}
+          <text x={midX} y={midY} textAnchor="middle">{style.symbol}</text>
         </g>;
       })}
     </svg>}
@@ -282,10 +345,9 @@ export function CampaignMarkers({ campaign, view, size, anchors, orders, located
         data-representative={representative} data-members={group.ids.join(' ')} aria-pressed={group.ids.some(id => campaign.selectedUnits.includes(id))}
         aria-label={`Division ${number} · ${group.ids.length} ${group.ids.length === 1 ? 'division' : 'divisions'} near ${campaign.state.regions.find(region => region.id === province)?.name}`}
         data-geo-counter="" data-located={representative === locatedId || undefined} disabled={campaign.markerStress} onKeyDown={event => event.stopPropagation()}
-        onClick={() => { onInspect(province); onOpen(group.ids); if (group.ids.length === 1) campaign.toggleUnit(group.ids[0]); }}>
-        <span className="flag-counter"><NationalFlag country={campaign.state.playerCountryId!} /><b>{number}</b>
-          {group.ids.length > 1 && <small aria-label={group.ids.length + ' grouped divisions'}>×{group.ids.length}</small>}
-        </span></button>;
+        onClick={() => { onInspect(province); onOpen(group.ids); }}>
+        {representative === locatedId && <span className="geo-located-name">Located · Division {number}</span>}
+        <DivisionFlag country={campaign.state.playerCountryId!} number={number} count={group.ids.length}/></button>;
       })}
     </div>
   </>;
@@ -293,12 +355,15 @@ export function CampaignMarkers({ campaign, view, size, anchors, orders, located
 
 export function CampaignUnitList({ campaign, open, onProvince, onClose }: { campaign: Campaign; open: string[]; onProvince: (id: string) => void; onClose: () => void }) {
   const units = useMemo(() => campaignUnits(campaign.state), [campaign.state]);
+  const numbers = useMemo(() => openingNumbers(campaign.scenario.fixture.divisions), [campaign.scenario]);
   if (!open.length) return null;
   return <div className="geo-counter-detail" aria-label="Formations in counter">
     <div className="formation-title"><h3>Formations</h3><button type="button" onClick={onClose}>Close formations</button></div>
     <ul>{units.filter(unit => open.includes(unit.id)).map(unit => <li key={unit.id}>
-      <button type="button" aria-pressed={campaign.selectedUnits.includes(unit.id)} onClick={() => { campaign.toggleUnit(unit.id); if (unit.regionId) onProvince(unit.regionId); }}>
-        {campaign.state.divisions.find(division => division.id === unit.id)?.name} · {unit.strength.toLocaleString()} · {campaign.state.regions.find(region => region.id === unit.regionId)?.name} · {unit.status}
+      <button type="button" data-unit={unit.id} aria-pressed={campaign.selectedUnits.includes(unit.id)} onClick={() => { campaign.toggleUnit(unit.id); if (unit.regionId) onProvince(unit.regionId); }}>
+        <DivisionFlag country={campaign.state.playerCountryId!} number={numbers.get(unit.id)}/>
+        <span><strong>Division {numbers.get(unit.id)}</strong><br/>{campaign.state.regions.find(region => region.id === unit.regionId)?.name} · {unit.strength.toLocaleString()} · {unit.status}</span>
+        <span className="geo-pick-state">{campaign.selectedUnits.includes(unit.id) ? '✓ Selected' : 'Select'}</span>
       </button>
     </li>)}</ul>
     <details><summary>Formation identifiers</summary>{units.filter(unit => open.includes(unit.id)).map(unit => <p key={unit.id}><code>{unit.id}</code></p>)}</details>

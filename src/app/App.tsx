@@ -102,6 +102,18 @@ export function App() {
     };
   }, []);
 
+  useEffect(() => {
+    const visual = window.visualViewport;
+    if (!visual) return;
+    const root = document.documentElement;
+    const resize = () => {
+      if (visual.scale === 1) root.style.setProperty('--geo-visible-height', visual.height + 'px');
+    };
+    resize();
+    visual.addEventListener('resize', resize);
+    return () => { visual.removeEventListener('resize', resize); root.style.removeProperty('--geo-visible-height'); };
+  }, []);
+
   function commit(session: PlayableSession) {
     sessionRef.current = session;
     setPlaying(session);
@@ -255,7 +267,7 @@ export function App() {
   const campaign = view === 'game' && playing && runtime?.europe ? {
     scenario: runtime.europe, state: playing.game, drafts: playing.drafts, selectedUnits, toggleUnit,
     selectUnits: (ids: string[]) => setSelectedUnits(current => [...new Set([...current, ...ids])]),
-    clearSelection: () => setSelectedUnits([]), locate, matchKey: gameKey, fixtures: isolatedReview,
+    clearSelection: () => setSelectedUnits([]), locate, matchKey: gameKey, fixtures: isolatedReview && new URLSearchParams(window.location.search).get('orders') !== 'live',
     markerStress: isolatedReview && new URLSearchParams(window.location.search).get('marker-stress') === '90',
   } : undefined;
   return (
