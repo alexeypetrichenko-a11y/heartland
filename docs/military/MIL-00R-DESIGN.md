@@ -1,13 +1,15 @@
 # MIL-00R-DESIGN · Military manpower recovery and replenishment
 
-**Design study for owner review.** This PR changes no production code, scenario package, PR #39 or PR #41. Nothing is merged or deployed.
-- **Baseline main:** `6f41cdcb43bd60646e2114eb50327ce9f92d589d`.
-- **Combat reference:** PR #41 (MIL-00-ENGINE) at `e24a6136b`. The cross-check gives byte-identical results on its later head `388b69653`, whose resolver (`strategicLand.ts`) is unchanged.
+**Design study for owner review, revision 2.** This PR changes no production code, no economy engine file, no scenario package, and nothing in PR #39 or PR #43. Nothing is merged or deployed.
+- **Baseline main:** `3b75461fbedd6d48adbe4b980d5431eb84d303ff` (MIL-00-ENGINE merged in PR #41).
+- **Revision 1** (PR #42, on `6f41cdc` before PR #41 merged) is kept and extended, not replaced. Its three tools reproduce byte for byte on the merged main; the engine cross-check now runs directly on main.
+- **Revision 2 adds:** a comparison of four player-control models, a national recruitment policy ladder, the delivery backlog rule, an explicit restriction list including maritime transport, the integration requirements for Codex, and a six-country war-economy study at 52, 104 and 156 weeks (`tools/mileco_scenarios.ts`).
+- **Scope:** this document is the **immediate** milestone. Future war-economy features (military industry, inventories, mobilisation, research) are in [MIL-ECO-ARCHITECTURE.md](MIL-ECO-ARCHITECTURE.md) and are not proposed for implementation now.
 - **P0 numbers:** illustrative proposals. None is adopted until the owner decides (section 7).
 
 ## Summary
 
-- **Problem, confirmed on the PR #41 resolver.**
+- **Problem, confirmed on the merged resolver.**
   - A division repelled in the 1 v 1 case keeps 19,417 of its 25,000 personnel equivalents (PE).
   - It never attacks again: at weeks 52, 104 and 156 the engine rejects its attack with "Division is recovering or depleted".
   - Long matches therefore lose offensive capacity for good, even with most personnel still alive.
@@ -15,27 +17,31 @@
   - Each country keeps a small depot of trained replacements and recruits to replace its losses.
   - Recruits train for 12 weeks. Replacements go to divisions that are out of combat.
   - Replacements cost money (extra military spending) and workers (recruits leave the civilian labour force).
-  - Players choose one national setting: **Off**, **Replace losses** or **Surge**. They can also give individual divisions a refit priority.
-  - No decision is needed in an ordinary week.
+  - **Controls (hybrid model):** one national recruitment policy, **Peacetime** or **Increased** (revision 1 called them Replace losses and Surge), plus an optional refit priority per division. Nothing needs attention in an ordinary week.
+  - Partial and general mobilisation are studied here but belong to a later milestone (MIL-ECO-03), because new divisions need map placement and a political cost needs its own design.
 - **What P0 gives in simulation.**
   - **The repelled division** can attack again in week 10 and reaches full strength in week 11. The cost is 1.5% of France's annual military budget.
   - **A three-division offensive** stops after one capture without recovery. With B1 it captures 4, 7 and 11 regions by weeks 52, 104 and 156.
-  - **Sustained war:** normal recruitment keeps about one continuous engagement going per playable country (1.0 to 1.6). Surge keeps two to three going.
-- **Economic effect** in the draft.3 economy, with France recruiting at full capacity for three years:
+  - **A limited war** (two divisions for 12 weeks) is fully replaced in every playable country for 0.06–0.13% of one year's GDP.
+  - **A prolonged war** (three divisions engaged for three years) under Increased recruitment costs 1.3–2.5% of one year's GDP and 0.14–0.33% of real GDP by week 156. Only Türkiye's larger army keeps all its divisions operational. The other five are down to the 2–3 divisions actually engaged by week 156, so such a war is sustainable only at lower intensity or with mobilisation.
+- **Economic effect** (France, against the shared peacetime baseline, week 156):
 
   | Setting | Real GDP | Public debt | Labour force withdrawn |
   |---|---:|---:|---:|
-  | Replace losses | −0.12% | +0.8 points of GDP | 0.46% |
-  | Surge | −0.25% | +2.3 points | 0.91% |
+  | Peacetime recruitment, limited war | −0.03% | +0.1 points of GDP | 0.06% |
+  | Increased recruitment, prolonged war | −0.22% | +2.1 points | 0.85% |
+  | Partial mobilisation (MIL-ECO-03 preview) | −0.56% | +4.9 points | 1.9% |
+  | General mobilisation (MIL-ECO-03 preview) | −1.09% | +12.5 points | 3.7% |
 
-  All money and bond audits passed.
+  All money and bond audits passed in every week of 75 runs; repeated runs are identical.
+- **New finding: payment on delivery.** The economy pays only for goods it receives. An undelivered replacement order must stay as a backlog, otherwise replacements would get their equipment free.
 - **Expansion path:**
   - **B2:** returning wounded, new divisions, and a link between the military budget and the size of the army.
-  - **Then elements of C:** equipment from the military industry, supply connectivity from MIL-02, and war-weariness.
+  - **Then the war economy** (MIL-ECO-01 to 04): equipment from the military industry, inventories, mobilisation, research.
 
 ## 1. Current behaviour
 
-### 1.1 Combat engine (PR #41)
+### 1.1 Combat engine (MIL-00-ENGINE, merged in PR #41)
 
 - **Division state.** Each division carries:
   - its manpower;
@@ -45,16 +51,16 @@
 - **Retreat.** A side retreats when its total strength falls to 80% or less of its summed baselines, or when progress reaches −100 or +100. Retreat costs one full recovery week: a retreat in week W allows a new attack from week W + 2.
 - **No replenishment.** Nothing raises manpower. MIL-00-ENGINE says that MIL-00R "can update available personnel, retained readiness and recommitment eligibility through a future explicit settlement step".
 
-### 1.2 Verified on the PR #41 resolver
+### 1.2 Verified on the merged resolver
 
-`tools/mil00r_engine_check.ts` runs the PR #41 resolver unchanged. A prototype recovery step changes manpower between weekly settlements. Results are in [`MIL-00R-data/engine-check.json`](MIL-00R-data/engine-check.json).
+`tools/mil00r_engine_check.ts` runs the resolver on main unchanged (revision 1 ran it in a PR #41 checkout; the results are byte-identical). A prototype recovery step changes manpower between weekly settlements. Results are in [`MIL-00R-data/engine-check.json`](MIL-00R-data/engine-check.json).
 
 | Check | Result |
 |---|---|
 | 1 v 1, no recovery | Repelled in week 7 at 19,417. Attack rejected at weeks 52, 104 and 156 ("Division is recovering or depleted") |
 | Prototype B1 refit (P0) | Accepted by the engine's own rule (above 80%) in week 9. Reaches the proposed 90% bar in week 10 and full strength in week 11 |
 | Refitted division attacks a fresh defender | Repeats the approved result exactly: 7 weeks, 5,583 lost |
-| Python mirror (`tools/mil00r_calibrate.py`) | Identical to the resolver on every case checked |
+| Python mirror (`tools/mil00r_calibrate.py`) | Identical to the resolver on every case checked, on main `3b75461` |
 
 **Re-entry strength decides how long a refitted division lasts.** The retreat floor stays at 80% of the 25,000 baseline, whatever strength the division attacks with.
 
@@ -68,7 +74,7 @@
 
 A division topped up just above 80% is accepted for a new attack but retreats after one week. The readiness bar for a new attack should therefore sit above the retreat floor (decision R-3). The AI should also wait for a fuller refit.
 
-### 1.3 Economy engine (main)
+### 1.3 Economy engine (main, unchanged)
 
 - **Military budget.** The weekly military budget is the country's military share times its budget base. In draft.3 the shares come from COFOG 02 (France 1.82% of GDP).
   - The engine pays 35% of it as personnel pay, which becomes household income.
@@ -79,6 +85,8 @@ A division topped up just above 80% is accepted for a new attack but retreats af
   - `military-procurement` buys goods for the government. These count as military spending, and the economy's funded share scales them down when cash runs short.
 - **Same-week delivery.** `advanceWeekTogether` already passes such effects to the economy in the same atomic week.
 - **Starting labour force.** `zone.mobilized` is 0 at the start. By this convention the peacetime forces sit inside the labour force, so only extra recruits should be withdrawn from it.
+- **Payment on delivery (new in revision 2).** The engine pays for government goods only when they are delivered. A `military-procurement` quantity that the market cannot fill is neither paid nor carried to the next week. If MIL-00R simply ordered once, a shortage of military goods would give recruits their equipment free. B1 therefore keeps the undelivered value as a **backlog** and orders it again the next week (section 3.5).
+- **Pay is not GDP.** The engine's GDP is the value added of firms. Military pay is a cash transfer to households, so recruitment never raises GDP through pay; GDP moves only through production (see [MIL-ECO-ARCHITECTURE.md](MIL-ECO-ARCHITECTURE.md) section 4).
 
 ## 2. Three alternatives
 
@@ -130,6 +138,8 @@ A division topped up just above 80% is accepted for a new attack but retreats af
 
 ## 3. Economic design (B1)
 
+**Names.** Sections 2, 3 and 6.1–6.6 keep revision 1's names, which its tools and data files use: **Replace losses** is now **Peacetime**, **Surge** is now **Increased**, and **Off** is the depot-only variant (not proposed any more).
+
 ### 3.1 Personnel equivalents are not soldiers
 
 - **What a PE is.** One PE is the defence pay bill of one average whole-economy employee for a year (Rule W: defence compensation of employees ÷ average pay). It measures military labour cost, not people.
@@ -169,14 +179,14 @@ A division topped up just above 80% is accepted for a new attack but retreats af
 
 ### 3.5 Costs
 
-- **One-time cost per replacement (P0).** One year of the country's military budget per PE, measured at week 1 and indexed to the price level. Surge costs 1.5 times as much, for compressed training and overtime.
+- **One-time cost per replacement (P0).** One year of the country's military budget per PE, measured at week 1 and indexed to the price level. Increased recruitment (revision 1: Surge) costs 1.5 times as much, for compressed training and overtime.
   - It covers recruiting, training and the equipment lost with the casualties.
   - Replacing a whole division costs 0.08% (Italy) to 0.17% (Poland) of GDP, and 0.6% for the synthetic small country.
-- **Recurring cost.** Only personnel above the funded strength (the Surge reserve) are paid on top of the budget.
-  - They are paid at the country's defence pay share of military spending.
-  - Eurostat and OECD COFOG 02 D1 ÷ total give: France 40%, Germany 32%, United Kingdom 27%, Italy 58%, Poland 41%.
-  - Türkiye has no cleared data, so it uses the engine's 35%.
-- **Ceiling.** With no ceiling (P0), the cost is bounded by the intake. With intake used every week (three engagements), it is 0.15–0.29% of GDP a year across the playable countries under Replace losses, and 0.46–0.86% under Surge.
+- **Recurring cost.** Only personnel above the funded strength (the Increased ready reserve, and later mobilised personnel and new divisions) cost more each year.
+  - **Revision 1:** paid at the country's defence pay share of military spending (Eurostat and OECD COFOG 02 D1 ÷ total: France 40%, Germany 32%, United Kingdom 27%, Italy 58%, Poland 41%; Türkiye has no cleared data and uses the engine's 35%).
+  - **Revision 2 proposal:** 0.6 of the per-PE military budget a year, spent through the military spending line, so 35% reaches households as pay and 65% buys the military goods mix (food, fuel, services, munitions), as for any military spending. It needs no country-specific pay data, so any future country works the same way. Decision R-9 chooses.
+- **Delivery backlog (revision 2).** The one-time cost is ordered as the military goods mix and paid as goods arrive. What is not delivered stays as a backlog and is ordered again the next week, so a short military industry delays payment instead of making replacements free. In all 75 runs the military goods were delivered in full (equipment fill ≥ 0.9996), except in the extreme worldwide dual-use embargo (section 6.7).
+- **Ceiling.** With no ceiling (P0), the cost is bounded by the intake. With intake used every week (three engagements), it is 0.15–0.29% of GDP a year across the playable countries under Peacetime recruitment, and 0.46–0.86% under Increased (revision 1 figures; the six-country runs in section 6.7 agree: 1.3–2.5% of one year's GDP over three years under Increased).
 
 ### 3.6 Budget constraint and funding
 
@@ -187,7 +197,7 @@ A division topped up just above 80% is accepted for a new attack but retreats af
 ### 3.7 Opportunity cost: labour and civilian production
 
 - **Labour withdrawal.** Each recruit leaves the civilian labour force when training starts.
-  - MIL-00R writes `zone.mobilized` for each of the country's own provinces, in proportion to population. The cumulative count is kept and capped by the economy at 90% of labour.
+  - MIL-00R writes `zone.mobilized` for each of the country's own provinces that it still controls, in proportion to population (R-20). The cumulative count is kept and capped by the economy at 90% of labour.
   - The week-1 value stays 0, so the starting economy is unchanged.
 - **Casualties.** They are not returned to the labour force in B1.
 - **Effect.** Production loses labour, wages rise slightly and unemployment falls.
@@ -214,18 +224,20 @@ A division topped up just above 80% is accepted for a new attack but retreats af
 
 ### 3.9 Which divisions can be refitted
 
-Statuses as returned by PR #41's `militarySelection`:
+Statuses as returned by `militarySelection` on main. This table is the complete list of restrictions on replenishment, including those during combat (engaged, suspended), encirclement, retreat and maritime transport:
 
 | Status | Refit? | Reason |
 |---|---|---|
 | Available (friendly region, not engaged) | Yes | |
+| Retreating (the settlement in which it retreats) | No | It is still leaving combat; the week's losses and route are settled first |
 | Recovering (after a retreat) | Yes, from the settlement after it left combat | The recovery week is the refit window |
 | Depleted (out of combat, at or below 80%) | Yes | The main case |
 | Engaged (in an active front, either side) | No | Top-ups in battle would change committed strength and thresholds. Fronts stay self-contained |
 | In a suspended front | No | The front is frozen and rechecked weekly |
 | Encircled (no friendly land exit) | No | Replacements cannot reach it. MIL-02 will replace this test with supply |
 | Surrendered (manpower 0, prisoners recorded) | No | The formation has ended. Rebuilding it means raising a new division (B2) |
-| In transit (MIL-01A journey) | No | Refit resumes on arrival in a friendly region |
+| Embarked or in maritime transport (MIL-01A journey) | No | No regional presence (PR #41's presence predicate). Refit resumes on arrival in a friendly region connected to home territory |
+| In allied territory (future MIL-01C staging) | No until the host's permission rules exist | Avoids refitting through another country's territory without consent |
 | Displaced (in a region its country controls but does not own) | Only if friendly-controlled land joins it to its own territory | Stands in for a supply line until MIL-02 |
 | Prisoners | Never return in B1 | Prisoner exchange would be a diplomacy decision |
 
@@ -241,46 +253,89 @@ Statuses as returned by PR #41's `militarySelection`:
 | Türkiye pay share | 35% | assumption (engine default) | no cleared source |
 | Labour participation | 0.48 | engine default | `economy-engine/src/config/defaults.ts` |
 | Depot, intake, training time, refit rate, readiness bar, cost, pool, Surge reserve | section 3.3–3.5 | assumption (gameplay) | owner decisions R-2 to R-9 |
+| Recurring cost above funded strength (revision 2) | 0.6 of the per-PE military budget a year | assumption (gameplay) | decision R-9 |
+| Mobilisation levels, trained reserve (50% of establishment), new divisions, stability modifiers (MIL-ECO-03 preview) | section 4.2 | assumption (gameplay) | MIL-ECO-ARCHITECTURE decisions E-9, E-10 |
+| Illustrative small country's army | 2 divisions: median PE per inhabitant of the five data countries × Czechia's population ÷ 25,000 | assumption (study only, the draft.3 rule for Türkiye) | not in the scenario |
+| Combat fixture loss rate | 345 bp a week (600 under high attrition) | derived from the approved MIL-00 arithmetic at parity | MIL-00-DESIGN |
 
 No new dataset is introduced and no restricted dataset is read.
 
 ## 4. Player decisions
 
-### 4.1 Controls
+### 4.1 Four control models
 
-- **Replacements (one per country):**
-  - **Off:** no recruitment; the depot still refits.
-  - **Replace losses:** the default.
-  - **Surge:** twice the intake, a 5% ready reserve, 1.5 times the cost, and more labour withdrawn.
+| | **Automatic under a national budget** | **Priority-based** | **Manual per division** | **Hybrid: national policy + division priority** (proposed) |
+|---|---|---|---|---|
+| What the player sets | A replacement budget (money a week); the system recruits and allocates within it | A ranking of divisions or fronts; recruitment runs at a fixed rate | A replenishment order for each division each week | One national recruitment level, plus an optional **First / Normal / Hold** priority on any division |
+| Decisions per week | 0 (budget changes are rare) | 0–2 (re-ranking as fronts change) | One per refitting division | 0 required; 0–1 typical |
+| What it controls well | Money | Where replacements go | Everything | Money, labour and tempo through one setting; where replacements go through priorities |
+| What it misses | Labour and tempo stay implicit; a budget does not say how many workers leave the economy | No lever on cost, labour or speed | Nothing, at the price of attention | Fine control below the division level (not needed) |
+| Mistakes | Over- or under-funding without seeing why divisions stay weak | A forgotten ranking starves a front | Stranded replacements, forgotten divisions | Hard to waste: replacements go to the most depleted eligible divisions first |
+| iPhone | One slider | A sortable list | A new order type, previews and lists | One segmented control and a toggle in the division sheet; priorities use the shared collective selection |
+| AI | Budget rule | Ranking rule | Weekly per-division choices | One policy rule and a frontier priority rule (section 4.4) |
+| Multiplayer and determinism | One amount per seat | A ranking per seat; ties need a rule | Many intents to validate | One setting per seat; proportional shares; no identity tie-breaks |
+| 1–2 hour match (about 46 seconds a week over 156 weeks) | Fits | Fits, with some upkeep | Does not fit | **Fits best** |
+
+**Recommended: the hybrid.** The national level is a policy rather than a money amount, because it fixes the three things a player should feel together: the weekly cost, the workers withdrawn and how fast divisions come back. The military budget control stays as it is (decision R-15).
+
+### 4.2 National recruitment policy ladder (candidates)
+
+| | **Peacetime** | **Increased** | Partial mobilisation | General mobilisation |
+|---|---|---|---|---|
+| Milestone | MIL-00R (default) | MIL-00R | MIL-ECO-03 | MIL-ECO-03 |
+| Revision 1 name | Replace losses | Surge | — | — |
+| Training intake a week | 0.25% of establishment | 0.5% | 1% | 2% |
+| Depot of trained replacements | 2% | 7% (5% ready reserve) | 10% | 15% |
+| Recruitable pool | 1% of population | 2% | 3% | 6% |
+| One-time cost per recruit | 1 year of military budget per PE | × 1.5 | × 1.5 | × 2 |
+| Reservists called up | — | — | 20% of establishment over 4 weeks | 50% |
+| New divisions | — | — | up to +20% | up to +60% |
+| Stability modifier | 0 | 0 | −2 | −6 |
+
+All values are P0 gameplay assumptions. Revision 1's **Off** setting (no recruitment) is dropped from the proposal: in peace Peacetime recruits nothing unless there are losses, and in war a short treasury already cuts recruitment through the funded share. The owner can restore it (decision R-13).
+
+**Consequences** (France, 156 weeks, against the peacetime baseline; section 6.7 has every country):
+
+| | Financial | Demographic | Industrial | Political |
+|---|---|---|---|---|
+| Peacetime, limited war (2 divisions, 12 weeks) | 0.09% of one year's GDP in total; debt +0.1 points | 18,934 recruits; 0.06% of the labour force | Negligible | None |
+| Increased, prolonged war (3 divisions, 3 years) | 2.0% of a year's GDP; deficit +0.76 points; debt +2.1 points; military spending 2.5% of GDP instead of 1.8% | 270,000 recruits; 0.85% of the labour force; pool barely touched | Military-industry capacity +0.5% | Stability +0.7: lower unemployment, no rule-based cost |
+| Partial mobilisation (5 divisions, 3 years) | 4.7% of a year's GDP; debt +4.9 points; military 3.3% of GDP | 615,000 recruits and reservists; 1.9% of the labour force; 2 new divisions | Capacity +1.5%; real GDP −0.56% | −0.6 by week 156 (−2 modifier, offset by lower unemployment) |
+| General mobilisation (8 divisions, 3 years) | 12.0% of a year's GDP; debt +12.5 points; military 5.6% of GDP | 1.16 million recruits and reservists; 3.7% of the labour force; 8 new divisions | Capacity +7.1% through private investment; real GDP −1.1%; civilian output −1.2% | −3.3 (−6 modifier, partly offset) |
+
+Labour withdrawal drives the GDP loss; money drives the debt (sensitivity, section 6.7). Casualties stay out of the labour force in B1, so a ceasefire does not undo the loss in full.
+
+### 4.3 Controls proposed for MIL-00R
+
+- **Recruitment (one per country):** **Peacetime** (default) or **Increased**.
 - **The setting's preview shows:**
   - the cost per week and its share of GDP;
   - recruits in training and the depot;
   - the pool left and the labour withdrawn;
   - the weeks until the next division is ready.
 - **Refit priority (optional, per division):** **First**, **Normal** (the default) or **Hold**. It can be set for a whole selection from the shared collective-selection model.
-- **No manual replenishment orders** in B1.
+- **No manual replenishment orders.**
 - **The existing military budget control is unchanged.** In B1 it does not change the size of the army (decision R-15).
 
-### 4.2 Automatic allocation vs. manual orders
+### 4.4 AI
 
-| | Automatic under the chosen setting (proposed) | Manual replenishment orders |
-|---|---|---|
-| Decisions per week | 0 required; 0–1 typical (a priority change) | One per refitting division per week |
-| Mistakes | Hard to waste: replacements go where they are needed | Easy to strand replacements or forget a division |
-| Mobile | Fits the overview and the division sheet | Needs a new order type, previews and a list |
-| Multiplayer and determinism | One country setting, proportional shares, no ID tie-breaks | More intents to validate and order |
-
-**Recommended:** automatic allocation with optional priorities. A 156-week match gives about 46 seconds per week (MIL-00-DESIGN), so replacement needs no weekly attention.
-
-### 4.3 AI
-
-- In peacetime: Replace losses.
-- At war: switch to Surge when the depot cannot cover the current shortfall, and switch back when it can.
+- In peacetime: Peacetime recruitment.
+- At war: switch to Increased when the depot cannot cover the current shortfall, and switch back when it can.
 - Priority **First** goes to divisions in frontier provinces.
 - The AI attacks only once the divisions involved are fully refitted (sections 1.2 and 6.3).
 - It sees only its own forces and the same authorised information as players.
 
 ## 5. Integration
+
+**Three components** ([MIL-ECO-ARCHITECTURE.md](MIL-ECO-ARCHITECTURE.md) section 7 has the diagram and proposed signatures):
+
+| Component | Decides | Never does |
+|---|---|---|
+| Economy engine (unchanged in MIL-00R, or one additive effect) | What was paid and delivered, labour supply, prices, GDP, debt | Store divisions, depots or pipelines |
+| Military-economic adapter (new pure module, game side: `planRecovery`, `applyRecovery`) | Intake from policy, pool and capacity; one-time and recurring cost; backlog; labour withdrawal per province; the funded-share correction | Hold money; decide division eligibility |
+| Strategic land engine (`strategicLand.ts`) | Which divisions may be refitted and how much they may receive; readiness for new attacks; retreat and surrender | Charge money or touch labour |
+
+The economy determines what was affordable and delivered; the adapter acts only on that, with a one-week correction; the land engine decides eligibility and applies the authorised personnel changes.
 
 ### 5.1 State (only in matches that opt in)
 
@@ -290,16 +345,19 @@ The new block lives inside `strategicLand`, version-pinned:
 recovery?: {
   rules: 'mil00r-v1';
   countries: Record<CountryId, {
-    setting: 'off' | 'replace' | 'surge';
+    setting: 'peacetime' | 'increased';
     depot: number;          // integer PE
     pipeline: number[];     // integer PE per remaining training week (length = training weeks)
-    pool: number;           // integer PE
-    recruited: number;      // cumulative, written to zone.mobilized
+    poolUsed: number;       // integer PE recruited from the population so far (the cap is policy x population)
+    recruited: number;      // cumulative, net of unfunded cuts; written to zone.mobilized
     lastCohort: { week: number; intake: number } | null;   // to apply the economy's funded share
+    backlog: number;        // value of replacement goods ordered but not yet delivered (re-ordered weekly)
   }>;
-  priority: Record<DivisionId, 0 | 2>;   // absent = Normal
+  priority: Record<DivisionId, 'first' | 'hold'>;   // absent = Normal
 }
 ```
+
+**Weekly identity** (checked every week in `tools/mileco_scenarios.ts`, to become a unit test): division manpower + depot + training pipeline + cumulative losses − starting funded strength = `recruited` = the sum of `zone.mobilized` written for the country.
 
 Division manpower, retained readiness baselines and eligible weeks stay where PR #41 keeps them.
 
@@ -325,12 +383,14 @@ The plan is computed once and given to both sides, so the game and the economy a
 
 ### 5.3 Economy interface
 
-- **Labour:** `set-mobilization`, one absolute value per own province. MIL-00R is its only writer.
+- **Labour:** `set-mobilization`, one absolute value per own province, spread by population over the provinces the country still controls (an occupied province contributes no new recruits). MIL-00R is its only writer.
 - **Money, two options (decision R-14):**
-  - **(i) The existing `military-procurement` effect.** Buy land equipment worth the cost at last week's prices. This needs no economy change, and `tools/mil00r_economy_check.ts` uses it.
+  - **(i) The existing `military-procurement` effect.** Buy goods worth the cost at last week's prices. This needs no economy change. `tools/mil00r_economy_check.ts` buys land equipment only; `tools/mileco_scenarios.ts` buys the whole military goods mix, which is what (ii) would do.
   - **(ii) A new additive effect, `military-replenishment {countryId, value}`.** It would be spent with the existing military goods mix and the funded share, giving exact value accounting with one effect per country. **Recommended**, as a small additive economy change.
 - **Cost basis.** One year of the week-1 military budget per PE, indexed by the price level (nominal ÷ real GDP). A later budget cut therefore does not make replacements cheaper.
-- **Reads.** Only the authorised economy summary: funded share, price level and population.
+- **Backlog.** The adapter orders the one-time cost plus last week's backlog. After settlement it reads the delivered share (government fill of each good in the mix, times the funded share) and keeps the rest as the new backlog. No economy state is added.
+- **Recurring cost above funded strength** (Increased ready reserve): through the military spending line. With option (i) the adapter raises the country's military share for the week, which would overwrite the player's own setting; an additive `military-personnel-cost {countryId, value}` effect avoids that and is recommended with (ii).
+- **Reads.** Only the authorised economy summary: funded share, price level, population, labour force and the government fill of the military goods. A small additive read-only view, `getMilitaryResources(session, countryId)`, would collect them (MIL-ECO-ARCHITECTURE section 7.2).
 
 ### 5.4 Manpower, readiness and eligibility
 
@@ -383,11 +443,29 @@ The plan is computed once and given to both sides, so the game and the economy a
 | Future system | Hook in B1 |
 |---|---|
 | **MIL-02 logistics** | A `canRefit(division)` predicate replaces the encircled and displaced rules. Supply throughput can lower the 10% refit rate. Distance from home can add delay |
-| **Military industry** | Replacements would need equipment sets, a stock fed by `armsDelivered`, which the economy already reports. The C-lite test shows this can cause collapse, so it needs its own balancing |
+| **Military industry** | Replacements would need equipment from an inventory in service on the military side (MIL-ECO-02). `armsStock` is not suitable: it starts at zero and covers one good. The C-lite test shows equipment gating can cause collapse, so it needs its own balancing |
 | **MIL-01A transport** | Units at sea are excluded through PR #41's presence predicate |
 | **MIL-04 beachheads** | Refit only by maritime supply |
 | **B2** | Returning wounded (a delayed share of losses, no cost). New divisions raised from the depot at full cost when the establishment allows. The establishment linked to the military budget |
 | **Stability** | A war-weariness effect from losses or mobilisation, if the owner wants a political cost |
+| **MIL-ECO-03 mobilisation** | The policy ladder extends with Partial and General; reservists enter the depot directly; new divisions form from depot surplus; demobilisation releases the excess. All prototyped in `tools/mileco_scenarios.ts` |
+| **Multiplayer** | The policy and priorities are per-seat standing orders in the weekly bundle; the authoritative settler runs `planRecovery` once; depots and pipelines are private to their owner |
+
+### 5.9 Immediate implementation requirements (for Codex, after approval)
+
+These are the only items proposed for implementation now. They assume the decisions in section 7 are taken as proposed.
+
+1. **Adapter module** (game side, pure, no React or storage): `planRecovery(frozen game, economy summary of W−1)` and `applyRecovery(game after land, plan)`. Integer PE; floors with remainders kept in the depot; proportional shares within a priority tier; no ID or order tie-breaks in amounts.
+2. **Land engine:** one eligibility parameter (readiness bar, R-3) used only when the recovery rules are pinned; a `refitAllowance(division)` answer that encodes section 3.9 (engaged, suspended, retreating this week, encircled, surrendered, embarked, displaced, allied territory). Combat arithmetic, retreat floor and baselines are unchanged.
+3. **Economy channel:** `set-mobilization` per own controlled province; one-time cost through the R-14 choice; recurring cost above funded strength through the R-9 choice; the delivery backlog kept in the adapter state. No economy save change.
+4. **Settlement:** compute the plan once; pass its effects through `advanceWeekTogether({ effects })`; apply it inside `advanceGame` after land resolution; both commit or neither.
+5. **Saves:** the version-pinned `recovery` block (section 5.1) in strategic version-2 saves; validation of every field and of the weekly identity; strategic saves without the block replay exactly; legacy version-1 saves untouched.
+6. **New matches only** pin `mil00r-v1`. Existing matches keep their rules.
+7. **Reports:** weekly events for replenished divisions, cohorts trained, cohorts cut for lack of funds and the backlog, filtered to the owner.
+8. **AI:** section 4.4.
+9. **Tests:** the 19,417 case returning to readiness in week 10; every restriction in 3.9; the funded-share cut; the backlog under an embargo; the weekly identity; ID and order permutations; replay of PR #41 saves without the block; rollback after an injected failure; audits on.
+10. **Benchmarks:** the 156-week calm and heavy runs with 61 zones and 90 divisions against the five accepted thresholds, then the reference iPhone.
+11. **Interface (MIL-00R-UX, after GEO-01 and MIL-00-UX):** the recruitment setting with its preview, refit status and priority in the division sheet and collective selection, and report lines. Not part of the engine step.
 
 ## 6. Calibration
 
@@ -479,9 +557,84 @@ Three divisions attack two fresh defenders each time (the defender has deep rese
 
 - **Simplified fixtures.** The campaigns are single-front fixtures with fixed attack policies and no map, AI or third parties.
 - **Weekly loss rate.** The national-sustainability runs use a constant 798 PE a week per engagement.
-- **One country in the economy run.** It covers France only. Divisions do not consume goods, and no war-weariness is modelled.
+- **One country in `mil00r_economy_check.ts`.** It covers France only; section 6.7 covers all six playable countries and an illustrative small country. Divisions do not consume goods, and no war-weariness is modelled.
 - **Python cross-check scope.** The engine cross-check covers the 1 v 1 cases and the B1 timing. The full map, retreat routing and multiplayer remain MIL-00R-ENGINE acceptance tests.
 - **Gameplay assumptions.** All P0 values are gameplay assumptions chosen to produce readable results. None is calibrated against real armies.
+
+### 6.7 Six-country war-economy scenarios (revision 2)
+
+**Method** (`tools/mileco_scenarios.ts`; tables in [MIL-00R-data/SCENARIOS.md](MIL-00R-data/SCENARIOS.md), every value in [MIL-00R-data/scenarios.json](MIL-00R-data/scenarios.json)):
+- **Economy:** the unchanged engine on the immutable draft.3 week-1 save, through existing effects only. Each week runs with the conservation audit.
+- **Manpower:** an integer prototype of the adapter: policy ladder, pool, intake, 12-week pipeline, depot, refits at 10% a week from the settlement after leaving combat, the 90% readiness bar, reservists, new divisions, demobilisation, the funded-share cut and the delivery backlog.
+- **Combat fixture, not the resolver:** a scenario sets how many divisions are engaged each week. An engaged division loses 3.45% of its strength a week, the approved arithmetic at parity (min(600, ⌊300 × 1.15⌋) basis points), or 6% under high attrition. It retreats at 80% of its baseline. The strongest ready divisions fill the slots.
+- **Isolation:** one focal country changes per run. The six playable countries and the small country keep fixed fiscal policy in every run (no autopilot), the other 14 economies use the autopilot, and each focal country is compared with its own result in one shared peacetime baseline.
+- **Illustrative small country:** Czechia's economy with 2 divisions from draft.3's median rule (personnel equivalents per inhabitant). It is not in the scenario and has no divisions in the game; it tests whether the rules work for a country without military data.
+- **Checks:** 75 runs of 155 weeks. Worst money or bond audit error 2.5e-10. A repeated run gives an identical economy hash and manpower state. The weekly manpower identity (section 5.1) held in every week of every run.
+
+**France across the nine scenarios** (values at week 156 unless stated; changes against the peacetime baseline):
+
+| Scenario | Operational divisions, wk 52 / 104 / 156 | Engaged slots filled | Weeks from retreat to readiness (mean) | Labour withdrawn | Real GDP | Civilian output | Deficit | Debt | Cost, % of one year's GDP (3 years) | Military, % of GDP | Military-industry capacity |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Peacetime (baseline) | 15 / 15 / 15 | — | — | 0 | 0 | 0 | 0 | 0 | 0 | 1.80 | 0 |
+| Limited conflict | 15 / 15 / 15 | 100% | 3.0 | 0.06% | −0.03% | −0.03% | +0.00 pp | +0.1 pp | 0.09 | 1.80 | +0.02% |
+| Prolonged conflict | 12 / 3 / 3 | 95% | 16.6 | 0.85% | −0.22% | −0.23% | +0.76 pp | +2.1 pp | 2.0 | 2.46 | +0.5% |
+| High attrition | 0 / 0 / 0 | 55% | 22.2 | 0.85% | −0.22% | −0.23% | +0.76 pp | +2.1 pp | 2.0 | 2.46 | +0.5% |
+| Partial mobilisation | 17 / 12 / 12 of 17 | 100% | 4.3 | 1.93% | −0.56% | −0.59% | +1.69 pp | +4.9 pp | 4.7 | 3.28 | +1.5% |
+| General mobilisation | 21 / 16 / 23 of 23 | 100% | 3.0 | 3.66% | −1.09% | −1.22% | +4.49 pp | +12.5 pp | 12.0 | 5.61 | +7.1% |
+| Military import restrictions | 12 / 3 / 3 | 95% | 16.6 | 0.85% | −0.12% | −0.25% | +0.75 pp | +1.8 pp | 2.0 | 2.46 | +9.5% |
+| Debt-financed expansion (no war) | 17 / 18 / 18 of 18 | — | — | 0.30% | −0.15% | −0.21% | +2.12 pp | +5.2 pp | 0.8 on top of the doubled budget | 3.65 | +1.3% |
+| Demobilisation after general mobilisation | 21 / 15 / 15 | 100% | 3.0 | 1.02% | −0.79% | −0.80% | +0.36 pp | +5.7 pp | 4.8 | 1.80 | +3.9% |
+
+**All countries, prolonged conflict and general mobilisation** (week 156):
+
+| Country | Prolonged: operational divisions | Prolonged: slots filled | Prolonged: real GDP / debt / cost | General: divisions | General: real GDP / debt / cost | General: labour withdrawn / military % of GDP |
+|---|---:|---:|---|---:|---|---|
+| France | 3 | 95% | −0.22% / +2.1 pp / 2.0 | 23 | −1.09% / +12.5 pp / 12.0 | 3.7% / 5.6 |
+| Germany | 2 | 83% | −0.14% / +1.4 pp / 1.4 | 18 | −0.75% / +8.6 pp / 8.8 | 2.7% / 4.2 |
+| United Kingdom | 3 | 90% | −0.18% / +2.6 pp / 2.4 | 20 | −1.01% / +16.1 pp / 15.1 | 3.4% / 7.3 |
+| Italy | 3 | 95% | −0.24% / +1.6 pp / 1.3 | 23 | −1.26% / +9.2 pp / 7.9 | 4.1% / 3.8 |
+| Poland | 2 | 83% | −0.33% / +2.4 pp / 2.4 | 18 | −1.83% / +15.2 pp / 15.5 | 6.2% / 7.2 |
+| Türkiye (count is an assumption) | 20 | 100% | −0.21% / +2.0 pp / 2.0 | 31 | −0.96% / +9.5 pp / 9.3 | 3.1% / 4.6 |
+| Small country (1 / 2 engaged) | 1 | 38% | −0.17% / +1.3 pp / 1.4 | 2 | −0.98% / +7.6 pp / 7.9 (74% of slots filled) | 3.2% / 3.6 |
+
+Limited conflict (all six): every loss replaced, 0.06–0.13% of one year's GDP, real GDP −0.02% to −0.05%.
+
+**Sensitivity** (France; prolonged conflict unless stated; week 156):
+
+| Variant | Operational, wk 52 / 104 / 156 | Slots filled | Weeks to readiness | Real GDP | Debt | Cost |
+|---|---|---:|---:|---:|---:|---:|
+| **P0** | 12 / 3 / 3 | 95% | 16.6 | −0.22% | +2.1 pp | 2.0 |
+| Training 6 / 26 weeks | 12 / 6 / 3 and 0 / 6 / 3 | 96% / 88% | 13.6 / 21.4 | same | same | same |
+| Intake × 0.5 / × 2 | 6 / 0 / 0 and 15 / 12 / 15 | 59% / 100% | 38.2 / 3.3 | −0.11% / −0.28% | +1.1 / +2.9 pp | 1.0 / 2.8 |
+| Recruit cost 0.5 / 2 years | as P0 | 95% | 16.6 | −0.21% / −0.24% | +1.1 / +4.1 pp | 1.0 / 4.0 |
+| Readiness bar 80% / 95% | 15 / 15 / 9 and 9 / 3 / 6 | 100% / 91% | 3.5 / 23.8 | same | same | same |
+| Refit 5% a week | 12 / 3 / 0 | 96% | 17.8 | same | same | same |
+| No starting depot | 12 / 3 / 3 | 95% | 16.6 | −0.24% | +2.2 pp | 2.1 |
+| Labour withdrawal off | as P0 | 95% | 16.6 | −0.02% | +2.0 pp | 2.0 |
+| Money off | as P0 | 95% | 16.6 | −0.20% | +0.1 pp | 0 |
+| General, recurring cost 0.35 / 1.0 | as general | 100% | 3.0 | −1.09% / −1.09% | +11.7 / +13.7 pp | 11.2 / 13.4 |
+| General, no stability modifier | as general | 100% | 3.0 | −1.09% | +12.5 pp | 12.0 (stability +2.7 instead of −3.3) |
+| General, pool × 0.25 | as general | 100% | 3.0 | as general | as general | as general (18,454 PE left: nearly binding) |
+| General, no reservists | 8 / 16 / 11 of 19 | 98% | 3.4 | −0.88% | +12.0 pp | 11.7 |
+
+**Findings**
+1. **Recovery restores offensive capacity at a visible price.** A limited war is fully replaced for about a tenth of a percent of one year's GDP.
+2. **The intake decides sustainability.** One engaged division loses about 776 PE a week at 90% average strength. France's Increased intake (1,875 a week) sustains about 2.4 engaged divisions, so a three-division war wears its army down to the three divisions in combat by week 104. Doubling the intake keeps 12–15 of the 15 operational. Training time and the depot set the tempo; the cost parameter only moves the debt.
+3. **Higher attrition costs capability, not money,** once the intake runs at its limit: France's economic results are identical in the prolonged and high-attrition wars, but no division is ready for a new attack in the second.
+4. **Large armies sustain more.** Türkiye's 20 divisions sustain three engaged divisions indefinitely; the small country cannot sustain one (38% of slots filled).
+5. **Mobilisation buys capability with labour and debt.** General mobilisation fills every slot of an eight-division war, but costs France 1.1% of real GDP and 12.5 points of debt by week 156. Poland, with the most personnel per inhabitant, withdraws 6.2% of its labour force.
+6. **Labour drives the GDP loss, money drives the debt,** as in revision 1: without labour withdrawal France loses 0.02% instead of 0.22%; without money its debt rises 0.1 instead of 2.1 points.
+7. **No artificial growth.** Doubling France's military budget by borrowing raises real GDP by at most 0.09% (week 52) and lowers it by 0.15% by week 156, while debt rises 5.2 points. Household consumption rises 0.8% because military pay is a debt-financed transfer; output does not.
+8. **Import restrictions on finished military goods did not bind** for any country: domestic military industry expanded by 7–28% and deliveries stayed complete. **A worldwide embargo on dual-use inputs** (electronic components, semiconductors, strategic minerals) is an extreme bound: France's real GDP falls 68% in the first year and 43% by week 156, and the treasury runs dry, so the funded-share cut removed 65,313 recruits. This is a property of the engine's fixed recipes with no substitution, worth a separate economy review; it is not a MIL-00R effect.
+9. **Demobilisation recovers employment, not output.** By week 156 unemployment is back within 0.04–0.33 points of baseline, but real GDP stays 0.6–1.2% lower and debt 3.4–7.0 points higher, because casualties do not return to the labour force in B1. Returning wounded (B2) would narrow this.
+10. **Occupation and damage reach the economy, not the recruitment pool.** France losing Nord-Est to occupation from week 40 loses 14% of real GDP and gains 27 points of debt; recruitment moves to the remaining provinces without binding. Destroying 1% of Nord-Est's plant a week for 26 weeks costs 3% of GDP, recovering to 2.3% by week 156. An energy embargo in weeks 26–78 costs 0.3% of GDP, and military fuel orders were filled in full every week.
+11. **Funding shortfalls and delivery gaps were rare.** Only the dual-use embargo runs left orders undelivered (France and the small country) and only France's lost funding. Every other run was fully funded and fully delivered, so the backlog and the funded-share cut were exercised only there. MIL-00R-ENGINE needs dedicated tests for both.
+
+**Limitations of this study**
+- A fixture decides how many divisions fight; there is no map, enemy response or second belligerent's economy.
+- The focal countries keep fixed fiscal policy, so the baselines drift (France: deficit 6.2% → 8.4% of GDP, unemployment 7.7% → 10.0%). Results are differences between runs.
+- The trained reserve, pools, intakes, costs and modifiers are uniform gameplay assumptions.
+- Combat consumes no goods; casualties do not reduce population; prisoners are not modelled in the fixture.
 
 ## 7. Owner decisions required before implementation
 
@@ -492,38 +645,45 @@ Three divisions attack two fresh defenders each time (the defender has deep rese
 | R-3 | Readiness bar for new attacks and reinforcements under recovery rules | 80% (as now), 85%, 90%, 95% | **90%**: a refitted unit should not retreat after one week |
 | R-4 | Training time | 6, 12 or 26 weeks | 12 |
 | R-5 | Starting depot | 0%, 2% or 5% of the establishment; optionally a floor for small countries | 2%, no floor |
-| R-6 | Training intake | Replace 0.125–0.5% a week; Surge double | Replace 0.25%, Surge 0.5% |
-| R-7 | One-time cost per replacement | 0.5, 1 or 2 years of the military budget per PE; Surge multiplier | 1 year; Surge × 1.5; indexed to prices from week 1 |
+| R-6 | Training intake | Peacetime 0.125–0.5% a week; Increased double | Peacetime 0.25%, Increased 0.5% |
+| R-7 | One-time cost per replacement | 0.5, 1 or 2 years of the military budget per PE; Increased multiplier | 1 year; Increased × 1.5; indexed to prices from week 1 |
 | R-8 | Recruitable pool | 1% / 2% of the population; refill or not | 1% / 2%, no refill in B1 |
-| R-9 | Surge reserve and its pay | 0–10% of the establishment; paid at the country's defence pay share | 5%; Eurostat and OECD pay shares, Türkiye 35% |
+| R-9 | Increased ready reserve and recurring cost of personnel above funded strength | Reserve 0–10% of the establishment. Cost (a) at the country's defence pay share (revision 1), or (b) 0.6 of the per-PE military budget a year through the military spending line (revision 2) | 5%; **(b)**: one rule for every country, no country pay data needed |
 | R-10 | Funding | Extra spending (deficit) or within the military budget; optional ceiling | **Extra spending, no ceiling**. Within-budget would be free, because military goods have no effect yet |
 | R-11 | Labour withdrawal | On or off | **On**: recruits leave the labour force; casualties do not return in B1 |
 | R-12 | Refit restrictions | As in section 3.9; refit from the settlement after leaving combat; no reorganisation at reduced strength; no rebuilding of surrendered divisions | As proposed |
-| R-13 | Player controls | Three-way national setting plus per-division priority; manual orders | **Setting plus priority, no manual orders** |
-| R-14 | Economy channel | (i) existing `military-procurement` or (ii) a new `military-replenishment` effect | **(ii)**, a small additive economy change |
+| R-13 | Player controls | The four models of section 4.1; levels Peacetime / Increased (with or without revision 1's Off) | **Hybrid: Peacetime / Increased plus per-division priority, no Off, no manual orders** |
+| R-14 | Economy channel | (i) existing `military-procurement` and the military spending share; (ii) additive `military-replenishment` and `military-personnel-cost` effects and a read-only `getMilitaryResources` view | **(ii)**, small additive economy changes that leave the player's military budget setting untouched. (i) needs no engine change and is what the simulations use |
 | R-15 | Military budget and army size | Keep independent in B1, or let the budget set the establishment now | **Independent in B1**; link in B2 with new divisions |
 | R-16 | Political cost | None, or war-weariness from losses or mobilisation | **None in B1** (the engine currently shows a small stability gain); a separate design if wanted |
-| R-17 | AI policy | As in section 4.3 | As proposed |
-| R-18 | Rules identity and sequencing | New matches only (`mil00r-v1`); implement after PR #41 merges; physical iPhone benchmark before rollout | As proposed |
+| R-17 | AI policy | As in section 4.4 | As proposed |
+| R-18 | Rules identity and sequencing | New matches only (`mil00r-v1`); engine step now that PR #41 is merged; interface after GEO-01 and MIL-00-UX; physical iPhone benchmark before rollout | As proposed |
+| R-19 | Undelivered replacement goods | Keep the value as a backlog and order it again each week; or drop it | **Backlog**: otherwise a short industry makes replacements free |
+| R-20 | Where recruits come from | Provinces the country still controls (by population); or all its legal provinces | **Controlled provinces** |
+| R-21 | Partial and general mobilisation | In MIL-00R; in MIL-ECO-03 after MIL-00-UX; never | **MIL-ECO-03**: new divisions need map placement and the political cost needs its own design |
+| R-22 | Casualties and population | Withdrawn from the labour force only (as now); also removed from the population | **Labour only** until returning wounded (B2) exist |
+| R-23 | Engagement intensity a country can sustain | Accept the intake limits of section 6.7 (France about 2.4 engaged divisions under Increased) or raise intakes | Accept for playtests; tune R-6 with real matches |
 
 ## 8. After approval
 
-1. **MIL-00R-ENGINE**, on top of merged MIL-00-ENGINE:
+1. **MIL-00R-ENGINE**, on top of merged MIL-00-ENGINE, following the checklist in section 5.9:
    - pure `planRecovery` and `applyRecovery`;
    - the save block and its validation;
    - the readiness bar parameter;
-   - the economy effect chosen in R-14.
+   - the economy channel chosen in R-14;
+   - the delivery backlog (R-19).
 2. **Tests:**
    - the 19,417 case;
    - each restriction in section 3.9;
-   - funded-share scaling;
+   - funded-share scaling and the backlog under an embargo;
+   - the weekly manpower identity;
    - ID and order permutations;
    - save and replay of PR #41 saves without the block;
    - rollback after an injected failure;
    - audits.
 3. **Benchmarks:** 156 weeks with 61 zones and 90 divisions, in calm and heavy runs, against the existing thresholds.
-4. **MIL-00R-UX:**
-   - the Replacements setting with its preview;
+4. **MIL-00R-UX** (Codex, after GEO-01 and MIL-00-UX):
+   - the Recruitment setting with its preview;
    - the priority toggle in the division sheet and in collective selection;
    - refit status;
    - weekly report lines.
@@ -531,24 +691,23 @@ Three divisions attack two fresh defenders each time (the defender has deep rese
 
 ## Reproduce
 
-From the repository root:
+From the repository root, with Node 22.12 or later and Python 3.10 or later. Every output below is byte-identical on repeat.
 
 ```bash
 python3 docs/military/tools/mil00r_calibrate.py --json docs/military/MIL-00R-data/calibration.json
 ```
 
 ```bash
+node --experimental-strip-types docs/military/tools/mil00r_engine_check.ts docs/military/MIL-00R-data/calibration.json docs/military/MIL-00R-data/engine-check.json
+```
+
+```bash
 node --experimental-strip-types docs/military/tools/mil00r_economy_check.ts docs/military/MIL-00R-data/economy.json
 ```
 
-The engine cross-check needs the PR #41 source tree (`e24a6136b` or `388b69653`; the resolver is the same in both):
-
 ```bash
-git worktree add /tmp/pr41 e24a6136b && cp docs/military/tools/mil00r_engine_check.ts /tmp/pr41/docs/military/tools/
+node --experimental-strip-types docs/military/tools/mileco_scenarios.ts --jobs 4 --out docs/military/MIL-00R-data/scenarios.json --md docs/military/MIL-00R-data/SCENARIOS.md
 ```
 
-```bash
-(cd /tmp/pr41 && node --experimental-strip-types docs/military/tools/mil00r_engine_check.ts "$OLDPWD/docs/military/MIL-00R-data/calibration.json")
-```
-
-The economy check takes about one minute on the development host. The other two take a few seconds.
+- **Engine cross-check:** since PR #41 merged it runs on main directly; revision 1 needed a PR #41 worktree.
+- **Times on the development host:** the calibration and the engine check take a few seconds, the economy check about 50 seconds, and the scenario study about three minutes with four parallel jobs (75 runs of 155 weeks; about 7.5 seconds each).

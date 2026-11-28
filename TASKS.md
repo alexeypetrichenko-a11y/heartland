@@ -321,5 +321,10 @@ The owner merged the atlas through MAP-01C. MAP-01D administrative region inspec
 
 ### MIL-00R — Recovery and replenishment
 
-- [ ] Design depleted division recovery, recruitment constraints, manpower replenishment, recovery duration, budget impacts and future logistics integration.
-- [ ] Validate military sustainability at 52, 104 and 156 weeks. The current engine retains personnel and readiness state indefinitely unless a later approved rule changes it.
+- [ ] Design depleted division recovery, recruitment constraints, manpower replenishment, recovery duration, budget impacts and future logistics integration. Revision 2 is a review draft awaiting owner decisions R-1 to R-23. [Design](docs/military/MIL-00R-DESIGN.md)
+- [ ] Validate military sustainability at 52, 104 and 156 weeks. The current engine retains personnel and readiness state indefinitely unless a later approved rule changes it. An isolated six-country study is ready for review; acceptance needs the implemented engine. [Scenario results](docs/military/MIL-00R-data/SCENARIOS.md)
+- [ ] After approval: MIL-00R-ENGINE (adapter, recovery save block, readiness bar), then MIL-00R-UX after GEO-01 and MIL-00-UX.
+
+### MIL-ECO — War economy (provisional, not scheduled)
+
+- [ ] Review the war economy architecture and decisions E-1 to E-12 before any MIL-ECO-01 to MIL-ECO-04 work. [Architecture](docs/military/MIL-ECO-ARCHITECTURE.md)
