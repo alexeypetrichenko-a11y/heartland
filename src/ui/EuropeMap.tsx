@@ -36,40 +36,39 @@ function addBoundary(edges: Map<string, string>, rings: GeographicPosition[][]) 
   }
 }
 
-async function loadMap(scenario: EuropeScenario) {
-  const geography = createGeographyLoader({ appBaseUrl: import.meta.env.BASE_URL });
-  const provinces = Promise.all(scenario.countries.map(async country => {
-    const id: GeographicCountryId = `ne:admin0:${country.iso3}`;
-    const index = await geography.loadRegionIndex(id);
-    if (!index) throw new Error(`No province geography for ${country.name}.`);
-    const regions = scenario.provinces.filter(region => region.ownerId === country.id);
-    const members = new Map(regions.flatMap(region => (region.naturalEarth.admin1 ?? []).map(member => [member, region.id] as const)));
-    const assets = new Map(index.regions.filter(region => members.has(region.id) && region.geometryStatus === 'valid')
-      .map(region => [region.geometry.path, region.geometry]));
-    const shapes = new Map(regions.map(region => [region.id, { parts: [] as Part[], edges: new Map<string, string>() }]));
-    for (const asset of assets.values()) {
-      const chunk = await geography.loadRegionChunk(id, asset);
-      for (const feature of chunk.features) {
-        const province = members.get(feature.id as GeographicRegionId);
-        if (!province) continue;
-        const shape = shapes.get(province)!;
-        const polygons = feature.geometry.type === 'Polygon' ? [feature.geometry.coordinates] : feature.geometry.coordinates;
-        projectPolygonParts(feature.geometry).forEach((part, index) => {
-          if (!intersectsGeography(part.bbox, bounds)) return;
-          shape.parts.push(part);
-          addBoundary(shape.edges, polygons[index]);
-        });
-      }
+const geography = createGeographyLoader({ appBaseUrl: import.meta.env.BASE_URL });
+async function loadCountryMap(scenario: EuropeScenario, country: EuropeScenario['countries'][number]) {
+  const id: GeographicCountryId = `ne:admin0:${country.iso3}`;
+  const index = await geography.loadRegionIndex(id);
+  if (!index) throw new Error(`No province geography for ${country.name}.`);
+  const regions = scenario.provinces.filter(region => region.ownerId === country.id);
+  const members = new Map(regions.flatMap(region => (region.naturalEarth.admin1 ?? []).map(member => [member, region.id] as const)));
+  const assets = new Map(index.regions.filter(region => members.has(region.id) && region.geometryStatus === 'valid')
+    .map(region => [region.geometry.path, region.geometry]));
+  const shapes = new Map(regions.map(region => [region.id, { parts: [] as Part[], edges: new Map<string, string>() }]));
+  for (const asset of assets.values()) {
+    const chunk = await geography.loadRegionChunk(id, asset);
+    for (const feature of chunk.features) {
+      const province = members.get(feature.id as GeographicRegionId);
+      if (!province) continue;
+      const shape = shapes.get(province)!;
+      const polygons = feature.geometry.type === 'Polygon' ? [feature.geometry.coordinates] : feature.geometry.coordinates;
+      projectPolygonParts(feature.geometry).forEach((part, index) => {
+        if (!intersectsGeography(part.bbox, bounds)) return;
+        shape.parts.push(part);
+        addBoundary(shape.edges, polygons[index]);
+      });
     }
-    for (const region of regions) {
-      if (!shapes.get(region.id)?.parts.length) throw new Error(`No usable geography for ${region.name}.`);
-    }
-    return [...shapes].map(([id, { parts, edges }]): [string, ProvinceShape] => [id, { parts, outline: [...edges.values()].join('') }]);
-  })).then(entries => new Map(entries.flat()));
-  return { regions: await provinces };
+  }
+  for (const region of regions) {
+    if (!shapes.get(region.id)?.parts.length) throw new Error(`No usable geography for ${region.name}.`);
+  }
+  return [...shapes].map(([id, { parts, edges }]): [string, ProvinceShape] => [id, { parts, outline: [...edges.values()].join('') }]);
 }
 
-let mapRequest: Promise<Awaited<ReturnType<typeof loadMap>>> | undefined;
+// Cache only successful loads for this immutable scenario. Failure in one
+// country's geographic chunks must never discard a neighbor's province pins.
+const countryMaps = new WeakMap<EuropeScenario, Map<string, ReturnType<typeof loadCountryMap>>>();
 
 export type Campaign = {
   scenario: EuropeScenario;
@@ -86,37 +85,69 @@ export type Campaign = {
 };
 
 export function useEuropeMap(scenario?: EuropeScenario) {
-  const [map, setMap] = useState<Awaited<ReturnType<typeof loadMap>>>();
-  const [error, setError] = useState('');
+  const [map, setMap] = useState<{ regions: Map<string, ProvinceShape> }>();
+  const [failures, setFailures] = useState<string[]>([]);
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
-    if (!scenario) return;
+    if (!scenario) { setMap(undefined); return; }
     let active = true;
-    mapRequest ??= loadMap(scenario).catch(error => { mapRequest = undefined; throw error; });
-    void mapRequest.then(value => { if (active) setMap(value); }).catch(reason => {
-      if (active) setError(reason instanceof Error ? reason.message : 'Europe’s map could not load.');
-    });
+    setFailures([]);
+    let cache = countryMaps.get(scenario);
+    if (!cache) { cache = new Map(); countryMaps.set(scenario, cache); }
+    const requests = cache;
+    const loaded = new Map<string, ProvinceShape>();
+    for (const country of scenario.countries) {
+      let request = requests.get(country.id);
+      if (!request) {
+        request = loadCountryMap(scenario, country).catch(error => {
+          requests.delete(country.id);
+          throw error;
+        });
+        requests.set(country.id, request);
+      }
+      void request.then(entries => {
+        if (!active) return;
+        for (const [id, shape] of entries) loaded.set(id, shape);
+        setMap({ regions: new Map(loaded) });
+      }, () => {
+        if (active) setFailures(current => [...current, country.name]);
+      });
+    }
     return () => { active = false; };
   }, [scenario, attempt]);
-  return { map, error, retry: () => { setError(''); setAttempt(value => value + 1); } };
+  return { map, error: failures.length ? 'Province geography unavailable for ' + failures.join(', ') + '.' : '',
+    retry: () => setAttempt(value => value + 1) };
 }
 
+const provincePins = new WeakMap<ProvinceShape, GeographicPosition>();
+let anchorContext: CanvasRenderingContext2D | null = null;
 export function provinceAnchor(shape: ProvinceShape): GeographicPosition {
+  const cached = provincePins.get(shape);
+  if (cached) return cached;
   // Use the largest part and choose a point inside it. This denotes a
   // province's presence, with no claim that a formation is stationed here.
   const area = ([w, s, e, n]: Part['bbox']) => (e - w) * (n - s);
   const part = shape.parts.reduce((main, entry) => area(entry.bbox) > area(main.bbox) ? entry : main);
   const [w, s, e, n] = part.bbox;
   const center: GeographicPosition = [(w + e) / 2, (s + n) / 2];
-  const context = document.createElement('canvas').getContext('2d');
+  if (!anchorContext) {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 1;
+    anchorContext = canvas.getContext('2d');
+  }
+  const context = anchorContext;
   if (!context) return center;
   const path = new Path2D(part.path);
   for (const radius of [0, .12, .25, .4]) for (let step = 0; step < 16; step++) {
     const angle = step / 16 * Math.PI * 2;
     const candidate: GeographicPosition = [center[0] + Math.cos(angle) * radius * (e - w), center[1] + Math.sin(angle) * radius * (n - s)];
     const point = projectGeography(candidate);
-    if (context.isPointInPath(path, point.x, point.y, 'evenodd')) return candidate;
+    if (context.isPointInPath(path, point.x, point.y, 'evenodd')) {
+      provincePins.set(shape, candidate);
+      return candidate;
+    }
   }
+  provincePins.set(shape, center);
   return center;
 }
 

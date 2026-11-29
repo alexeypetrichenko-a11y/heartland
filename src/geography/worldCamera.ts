@@ -4,7 +4,7 @@ import type { GeographicBounds, GeographicPosition } from './types';
 export type Vector3 = [number, number, number];
 export type Quaternion = [number, number, number, number];
 // Geographic focus is the entire orientation state. There is no accumulated roll.
-export type WorldCamera = { zoom: number; focus: GeographicPosition; projection: 'globe' | 'flat'; flatOnly: boolean };
+export type WorldCamera = { zoom: number; focus: GeographicPosition; projection: 'globe' | 'flat'; flatOnly: boolean; regionalExitZoom?: number };
 export const RADIANS = Math.PI / 180;
 export const MAX_FOCUS_LATITUDE = 89.9;
 export const wrapLongitude = (lon: number) => ((lon + 180) % 360 + 360) % 360 - 180;
@@ -45,7 +45,9 @@ export function desiredProjection(camera: WorldCamera, size: AtlasSize): WorldCa
   const latitude = Math.abs(camera.focus[1]);
   if (latitude >= 82 || (camera.projection === 'globe' && latitude >= 80)) return 'globe';
   if (latitude + size.height / (2 * northScale(camera, size)) >= 89.5) return 'globe';
-  return camera.zoom >= transitionZoom(camera, size) * (camera.projection === 'flat' ? .82 : 1) ? 'flat' : 'globe';
+  const threshold = transitionZoom(camera, size);
+  const exit = Math.min(threshold * .82, camera.regionalExitZoom ?? Infinity);
+  return camera.zoom >= (camera.projection === 'flat' ? exit : threshold) ? 'flat' : 'globe';
 }
 /** Keep a detailed selection inspectable when a wider viewport raises the handoff threshold. */
 export function resizeWorldCamera(camera: WorldCamera, size: AtlasSize): WorldCamera {
@@ -76,6 +78,7 @@ export function unprojectWorld(camera: WorldCamera, size: AtlasSize, p: AtlasPoi
   return latitude < -90 || latitude > 90 ? null : [wrapLongitude(lon + (p.x - size.width / 2) / (scale * longitudeFactor(camera, lat))), latitude];
 }
 function boundedFallback(camera: WorldCamera, size: AtlasSize): WorldCamera {
+  if (camera.projection === 'globe' && camera.regionalExitZoom !== undefined) return { ...camera, regionalExitZoom: undefined };
   if (!camera.flatOnly) return camera;
   const [lon, lat] = camera.focus;
   const bounded = constrainAtlasView({ zoom: camera.zoom, center: { x: lon + 180, y: 90 - lat } }, size);
@@ -119,15 +122,15 @@ export function placeWorldPoint(camera: WorldCamera, size: AtlasSize, anchor: Ge
   return boundedFallback({ ...camera, focus: pointFocus(camera, size, anchor, point) }, size);
 }
 
-export function moveWorldCamera(camera: WorldCamera, size: AtlasSize, from: AtlasPoint, to: AtlasPoint, zoom = camera.zoom): WorldCamera {
+export function moveWorldCamera(camera: WorldCamera, size: AtlasSize, from: AtlasPoint, to: AtlasPoint, zoom = camera.zoom, previousProjection = camera.projection): WorldCamera {
   if ((zoom > ATLAS_MAX_ZOOM && camera.zoom === ATLAS_MAX_ZOOM) || (zoom < 1 && camera.zoom === 1)) return camera;
   let anchor = unprojectWorld(camera, size, from);
   if (!anchor) { anchor = camera.focus; to = { x: size.width / 2, y: size.height / 2 }; }
-  let next: WorldCamera = { ...camera, zoom: clamp(zoom, 1, ATLAS_MAX_ZOOM) };
+  let next: WorldCamera = { ...camera, projection: previousProjection, zoom: clamp(zoom, 1, ATLAS_MAX_ZOOM) };
   let projection = desiredProjection(next, size);
   for (let i = 0; i < 3; i++) {
     next.focus = pointFocus({ ...next, projection }, size, anchor, to);
-    const candidate = desiredProjection({ ...next, projection: camera.projection }, size);
+    const candidate = desiredProjection({ ...next, projection: previousProjection }, size);
     if (candidate === projection) break;
     projection = candidate;
   }

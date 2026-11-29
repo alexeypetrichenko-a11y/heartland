@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent, type RefCallback } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode, type RefCallback } from 'react';
 import type { CountryId, GameState, RegionId, TurnCommand } from '../game/models';
 import type { EconomyCommand, EconomySnapshot } from '../game/economyBridge';
 import { EUROPE_MILITARY_NOTICE, type EuropeScenario } from '../game/europeScenario';
@@ -20,6 +20,7 @@ import { WeeklyReportPanel } from './WeeklyReportPanel';
 import { readWeeklyReport, type WeeklyReport } from './weeklyReport';
 
 type PrototypePageProps = {
+  diagnosticTrigger?: ReactNode;
   active: boolean;
   europe?: EuropeScenario;
   state: GameState;
@@ -41,7 +42,8 @@ type PrototypePageProps = {
   onToggleUnit: (id: string) => void;
 };
 
-export function CountrySetup({ busy, error, onSelectCountry, onBack, europeEnabled, scenarioChoice, europe, onScenarioChoice, atlasSlot, europeChoice, onEuropeChoice }: {
+export function CountrySetup({ diagnosticTrigger, busy, error, onSelectCountry, onBack, europeEnabled, scenarioChoice, europe, onScenarioChoice, atlasSlot, europeChoice, onEuropeChoice }: {
+  diagnosticTrigger?: ReactNode;
   busy: boolean; error: string | null; onSelectCountry: (id: CountryId) => void; onBack: () => void;
   europeEnabled: boolean; scenarioChoice: 'fictional' | 'europe-2023'; europe: EuropeScenario | null;
   onScenarioChoice: (choice: 'fictional' | 'europe-2023') => void;
@@ -79,7 +81,7 @@ export function CountrySetup({ busy, error, onSelectCountry, onBack, europeEnabl
 
   if (isEurope) return <div className="game-shell geographic-game atlas-setup">
     <header className="game-topbar">
-      <div className="game-title"><h1 className="brand" id="country-setup-title">Choose your country</h1></div>
+      <div className="game-title"><h1 className="brand" id="country-setup-title">Choose your country</h1>{diagnosticTrigger}</div>
       <button type="button" aria-label="Back to globe" onClick={onBack}>Back</button>
       <button type="submit" form="atlas-country-form" aria-label="Start local scenario" disabled={!choice || busy}>Start game</button>
     </header>
@@ -124,7 +126,7 @@ const sections = [
 type Section = typeof sections[number]['id'];
 const RECENT_REPORT_LIMIT = 4;
 
-export function PrototypePage({ active, europe, state, drafts, onChangeDrafts, onAdvanceTurn, turnError, onBack, economy, fiscalApi, saveStatus, lastSaved, onSave, atlasSlot, onAtlasVisible, onLocate, selectedUnits, onToggleUnit, onClearSelection }: PrototypePageProps) {
+export function PrototypePage({ diagnosticTrigger, active, europe, state, drafts, onChangeDrafts, onAdvanceTurn, turnError, onBack, economy, fiscalApi, saveStatus, lastSaved, onSave, atlasSlot, onAtlasVisible, onLocate, selectedUnits, onToggleUnit, onClearSelection }: PrototypePageProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const roster = useMemo(() => europe ? campaignUnits(state) : [], [state, europe]);
   const numbers = useMemo(() => europe ? openingNumbers(europe.fixture.divisions) : new Map<string, number>(), [europe]);
@@ -202,6 +204,7 @@ export function PrototypePage({ active, europe, state, drafts, onChangeDrafts, o
         <div className="game-title">
           <p className="brand">{europe ? <NationalFlag country={country.id}/> : <span className="brand-name">Heartland · </span>}{country.name}</p>
           <h1 className={europe ? "sr-only" : undefined} id="view-title" ref={dashboardRef} tabIndex={-1}>{sections.find(section => section.id === activeSection)!.label}</h1>
+          {diagnosticTrigger}
         </div>
         <dl className="game-meta" aria-label={`${country.name} status`}>
           <div><dt className="sr-only">Week</dt><dd aria-live="polite" aria-atomic="true">Week {state.week}</dd></div>

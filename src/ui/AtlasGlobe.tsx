@@ -31,7 +31,10 @@ export function AtlasGlobe(props: Props) {
     if (!frame.current) frame.current = requestAnimationFrame(() => {
       frame.current = 0;
       const p = current.current;
-      if (p.active) renderer.current?.draw(p.camera, p.size, p.borderMix);
+      if (p.active) {
+        try { renderer.current?.draw(p.camera, p.size, p.borderMix); }
+        catch { p.onUnavailable(); }
+      }
     });
   }, []);
   useEffect(() => {

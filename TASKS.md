@@ -318,7 +318,7 @@ The owner merged the atlas through MAP-01C. MAP-01D administrative region inspec
 - [x] Record owner approval of Model B and the initial calibration. [Design](docs/military/MIL-00-DESIGN.md)
 - [x] Record owner approval of the MIL-00 safeguards.
 - [x] Accept MIL-00-ENGINE on physical iPhone Safari and merge PR #41. [Measurements and loading anomaly](docs/military/MIL-00-ENGINE.md#benchmark-measurements)
-- [ ] Verify the eight GEO-01-FINAL corrections on the iPhone SE, including all six Regions fits, an exact two-province selection, Home and Locate during a Safari height change, flag legibility, real Orders, Details and short landscape controls. Sequence MIL-00-UX and MIL-01A after approval. Retest Continuing attacks during MIL-00-UX. Keep PR #39 separate.
+- [ ] Complete physical Stage A on the iPhone SE for campaign navigation, 15 French divisions and stable gestures. After Stage A approval, verify selection, Military, Locate, Orders, Details and landscape. [Stage A procedure](docs/world/GEO-01-STABILITY.md) Sequence MIL-00-UX and MIL-01A after approval. Retest Continuing attacks during MIL-00-UX. Keep PR #39 separate.
 
 ### MIL-00R — Recovery and replenishment
 

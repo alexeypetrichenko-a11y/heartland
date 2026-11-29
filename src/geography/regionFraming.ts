@@ -115,5 +115,6 @@ export function centeredCountryCamera(flatOnly: boolean, size: AtlasSize, countr
   // Cap the extra clearance on short screens to keep the regional view usable.
   const verticalInset = Math.max(size.height * .08, Math.min(52, size.height * .13));
   const zoom = Math.min(size.width * .84 / ((e - w) * eastScale), (size.height - 2 * verticalInset) / ((n - s) * scale));
-  return { ...camera, zoom: Math.max(1, Math.min(MAX_REGION_FIT_ZOOM, zoom)) };
+  const fittedZoom = Math.max(1, Math.min(MAX_REGION_FIT_ZOOM, zoom));
+  return { ...camera, zoom: fittedZoom, regionalExitZoom: fittedZoom * .82 };
 }

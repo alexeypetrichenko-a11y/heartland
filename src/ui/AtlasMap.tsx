@@ -89,7 +89,7 @@ export default function AtlasMap({ active: visible, onSettled, campaign, setup, 
     id: `ne:admin1:${id}` as GeographicRegionId, parts: shape.parts,
   })), [campaignMap]);
   const detailVisible = Boolean(campaign && needsFlat);
-  const detailedCampaignView = detailVisible && view.projection === 'flat' && flatBlend >= .5;
+  const detailedCampaignView = detailVisible && view.projection === 'flat' && flatBlend >= .5 && (!view.flatOnly || view.zoom >= 3);
   const globeVisible = !view.flatOnly && (view.projection === 'globe' || flatBlend < 1);
   const loadBounds = needsFlat ? layout.bounds : WORLD_BOUNDS;
   const mediumOverview = needsFlat ? layout.view.zoom >= 2.5 : view.zoom >= 2.5;
@@ -342,7 +342,7 @@ export default function AtlasMap({ active: visible, onSettled, campaign, setup, 
 
   function pointerUp(event: PointerEvent<HTMLDivElement>) {
     const tap = navigation.events.onPointerUp(event);
-    if (tap) inspect(tap, event.pointerType === 'touch');
+    if (tap && !(event.target instanceof Element && event.target.closest('[data-geo-counter]'))) inspect(tap, event.pointerType === 'touch');
   }
 
   function keyDown(event: KeyboardEvent<HTMLDivElement>) {
@@ -372,6 +372,8 @@ export default function AtlasMap({ active: visible, onSettled, campaign, setup, 
     <div className="atlas-frame" aria-busy={initialLoading}>
       {(initialLoading || !data.overview.length) && <div className="atlas-loading" role="status">{data.error ? 'Earth data unavailable' : 'Loading Earth…'}</div>}
       <div className="atlas-viewport" ref={navigation.ref} tabIndex={0} role="group" aria-label="World geographic map" aria-describedby="atlas-help atlas-status"
+        data-globe-status={view.flatOnly ? 'flat fallback' : globeReady ? 'ready' : 'initializing'}
+        data-province-count={campaignMap?.regions.size ?? 0} data-province-error={campaignError || undefined} data-owned-with-anchors={reviewCommit && roster.filter(unit => unit.regionId && campaignAnchors.has(unit.regionId)).length}
         data-flying={flying} data-projection={view.flatOnly ? 'flat-fallback' : view.projection} data-zoom={view.zoom} data-longitude={layout.focus[0]} data-latitude={layout.focus[1]} data-bearing={layout.bearing}
         data-flat-blend={flatBlend} data-campaign={campaign ? "" : undefined} data-border-width={borders.width} data-border-opacity={borders.opacity} data-detail-blend={detailAmount}
         data-region-status={regionalCountry ? regionStatus : undefined}
@@ -402,11 +404,9 @@ export default function AtlasMap({ active: visible, onSettled, campaign, setup, 
               <ProvinceLabels campaign={campaign!} anchors={campaignAnchors} view={view} size={size}/>}
           </g>
         </svg>
-
+        {detailedCampaignView && <CampaignMarkers campaign={campaign!} view={view} size={size} anchors={campaignAnchors}
+          orders={orderOverlay} locatedId={locatedId} onInspect={selectProvince} onOpen={ids => { setOpenUnits(ids); setContext('division'); setDrawer('details'); }} />}
       </div>
-
-      {detailedCampaignView && <CampaignMarkers campaign={campaign!} view={view} size={size} anchors={campaignAnchors}
-        orders={orderOverlay} locatedId={locatedId} onInspect={selectProvince} onOpen={ids => { setOpenUnits(ids); setContext('division'); setDrawer('details'); }} />}
       <div className="map-controls atlas-controls" role="group" aria-label="Atlas view controls">
         <button type="button" aria-label="Zoom in atlas" onClick={() => navigation.zoomBy(1.5)} disabled={view.zoom >= ATLAS_MAX_ZOOM}>+</button>
         <button type="button" aria-label="Zoom out atlas" onClick={() => navigation.zoomBy(1 / 1.5)} disabled={view.zoom <= 1}>−</button>
@@ -466,7 +466,7 @@ export default function AtlasMap({ active: visible, onSettled, campaign, setup, 
             {selectedCountry && <details><summary>Advanced information</summary><code>{selectedCountry.id}</code></details>}
           </section>}
           {reviewCommit && <>
-            <p className="geo-review-build">GEO-01-FINAL owner review · {reviewCommit} · Saves disabled</p>
+            <p className="geo-review-build">GEO-01-STABILITY owner review · {reviewCommit} · Saves disabled</p>
             <details><summary>Map diagnostics</summary>
               <p>{projectionLabel} · {Math.round(size.width)} × {Math.round(size.height)} CSS pixels · {view.zoom.toFixed(1)}×</p>
               <p>Center {view.focus[1].toFixed(3)}° latitude, {view.focus[0].toFixed(3)}° longitude</p>

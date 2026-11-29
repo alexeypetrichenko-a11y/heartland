@@ -285,3 +285,16 @@ test('resizing a detailed province to a short landscape viewport preserves focus
   assert.equal(resized.projection, 'flat');
   samePlace(resized.focus, start.focus);
 });
+
+test('one continuous pinch keeps its initial anchor and the last frame’s handoff state', () => {
+  const start = camera([2.2,46.2], 1);
+  const threshold = transitionZoom(start, size);
+  start.zoom = threshold * .9;
+  let projection = start.projection;
+  for (const [ratio, expected] of [[1.01,'flat'], [.99,'flat'], [1.005,'flat'], [.995,'flat'], [.8,'globe'], [.85,'globe']] as const) {
+    const view = moveWorldCamera(start, size, center, center, threshold * ratio, projection);
+    samePlace(view.focus, start.focus);
+    assert.equal(view.projection, expected);
+    projection = view.projection;
+  }
+});

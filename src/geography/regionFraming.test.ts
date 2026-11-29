@@ -4,7 +4,7 @@ import test from 'node:test';
 import type { AtlasCatalog } from './atlas.ts';
 import { MAX_REGION_FIT_ZOOM, centeredCountryCamera, regionCameraTarget, type ScreenRect } from './regionFraming.ts';
 import type { GeographicBounds, GeographicFeature, GeographicPosition } from './types';
-import { desiredProjection, projectWorld } from './worldCamera.ts';
+import { desiredProjection, dragWorldCamera, moveWorldCamera, projectWorld, resizeWorldCamera } from './worldCamera.ts';
 
 const catalog = JSON.parse(readFileSync(new URL('../../public/atlas/political.json', import.meta.url), 'utf8')) as AtlasCatalog;
 const country = (code: string) => catalog.countries.find(record => record.id === `ne:admin0:${code}`)!;
@@ -109,5 +109,19 @@ test('Regions and Home center all six main territories with padding in short and
         }
       }
     }
+  }
+});
+
+test('country fit survives a small pan and resize in short landscape, then exits detail on zoom out', () => {
+  const size = { width: 667, height: 160 };
+  const center = { x: 333, y: 80 };
+  for (const code of ['FRA', 'DEU', 'GBR', 'ITA', 'POL', 'TUR']) {
+    const fitted = centeredCountryCamera(false, size, country(code));
+    const panned = dragWorldCamera(fitted, size, center, { x: center.x + 6, y: center.y });
+    assert.equal(panned.projection, 'flat', code);
+    const resized = resizeWorldCamera(panned, { ...size, height: 158 });
+    assert.equal(resized.zoom, fitted.zoom, code);
+    assert.equal(resized.projection, 'flat', code);
+    assert.equal(moveWorldCamera(panned, size, center, center, 1).projection, 'globe', code);
   }
 });

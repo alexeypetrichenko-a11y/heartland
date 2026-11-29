@@ -1429,7 +1429,23 @@ li {
 .geo-toolbar button span { font-size: 1.1rem; }
 .geo-toolbar button:is([aria-expanded=true],[aria-pressed=true]) { background: #e9ba68; border-color: #ffdb98; color: #162330; }
 .geo-toolbar button:disabled { opacity: 1; color: #96a5af; background: #1c2a35; border-color: #40505b; }
-.geographic-game { height: min(100dvh, var(--geo-visible-height,100dvh)); }
+.geographic-game {
+  position: fixed;
+  top: var(--geo-visible-top, 0px);
+  left: var(--geo-visible-left, 0px);
+  width: min(100vw, var(--geo-visible-width, 100vw));
+  height: min(100dvh, var(--geo-visible-height, 100dvh));
+  isolation: isolate;
+}
+.geographic-game:has(> .game-nav) { display: grid; grid-template-rows: auto auto minmax(0,1fr) auto; }
+.geographic-game > .game-topbar { grid-row: 1; }
+.geographic-game > .save-indicator { grid-row: 2; }
+.geographic-game > .game-main { grid-row: 3; isolation: isolate; }
+.geographic-game > .game-nav { grid-row: 4; position: relative; z-index: 1; }
+.game-title:has(.geo-review-trigger) { position: relative; padding-bottom: 14px; min-height: 44px; }
+.game-topbar .game-title .geo-review-trigger { position: absolute; inset: 0; width: 100%; min-height: 44px; display: flex; align-items: flex-end; justify-content: flex-start; border: 0; background: transparent; padding: 0; color: #e9ba68; font-size: .71rem; text-decoration: underline; }
+.geo-review-diagnostics dialog { width: min(30rem,90vw); max-height: 72dvh; overflow: auto; background: #142330; color: white; padding: 1rem; }
+.geo-review-diagnostics pre { white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
 .atlas-inspection-strip { flex: none; background: var(--color-surface); }
 .atlas-inspection-strip .atlas-selection-panel { position: static; width: 100%; max-height: 20dvh; align-items: center; margin: 0; padding: 2px 8px; border: none; border-radius: 0; }
 .atlas-inspection-strip .atlas-inspection-facts { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; }
@@ -1451,7 +1467,7 @@ li {
 .geo-counter-detail ul { list-style: none; padding: 0; }
 .geo-counter-detail li { margin: 4px 0; }
 .geo-selection-total { margin-top: 8px; color: var(--color-accent); }
-.geo-counters button { display: grid; place-items: center; width: 62px; height: 52px; touch-action: manipulation; padding: 0; background: transparent; border: 0; border-radius: 2px; }
+.geo-counters button { display: grid; place-items: center; width: 62px; height: 52px; touch-action: none; padding: 0; background: transparent; border: 0; border-radius: 2px; }
 .geo-counters button[aria-pressed=true] { outline: none; }
 .flag-counter { position: relative; display: grid; place-items: center; width: 48px; height: 32px; border: 1px solid #f7f4dc; box-shadow: 0 1px 4px #101c28; background: #1d2933; }
 .flag-counter svg { position: absolute; inset: 0; width: 100%; height: 100%; }

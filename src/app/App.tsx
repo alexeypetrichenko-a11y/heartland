@@ -1,4 +1,5 @@
 import { Component, lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { ReviewDiagnostics, recordBoundaryError } from '../ui/ReviewDiagnostics';
 import { createPortal } from 'react-dom';
 import { createInitialState } from '../game/initialState';
 import { selectCountry } from '../game/selectCountry';
@@ -19,12 +20,16 @@ const storageUnavailable = { kind: 'unavailable', message: 'Local storage is una
 class ScreenBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
   state = { failed: false };
   static getDerivedStateFromError() { return { failed: true }; }
+  componentDidCatch(error: Error) { if (isolatedReview) recordBoundaryError(error); }
   render() {
     return this.state.failed ? <div className="atlas-startup" role="alert"><p>This screen could not load. Check your connection and reload the app.</p></div> : this.props.children;
   }
 }
 
 export function App() {
+  const diagnostics = useRef<{ open(): void }>(null);
+  const diagnosticTrigger = isolatedReview && new URLSearchParams(location.search).has('diagnostics') &&
+    <button type="button" className="geo-review-trigger" onClick={() => diagnostics.current?.open()}>Diagnostics</button>;
   const [atlasHost] = useState(() => {
     const host = document.createElement('div');
     host.className = 'atlas-host';
@@ -85,12 +90,12 @@ export function App() {
 
   useEffect(() => {
     // A restored document opens on exploration without discarding its game.
-    const restored = (event: PageTransitionEvent) => { if (event.persisted) setView('atlas'); };
+    const restored = (event: PageTransitionEvent) => { if (event.persisted && !(isolatedReview && sessionRef.current)) setView('atlas'); };
     const flush = () => managerRef.current?.flush();
     const resumed = () => {
       if (document.visibilityState === 'hidden') flush();
       const standalone = (navigator as Navigator & { standalone?: boolean }).standalone === true || window.matchMedia('(display-mode: standalone)').matches;
-      if (document.visibilityState === 'visible' && standalone) setView('atlas');
+      if (document.visibilityState === 'visible' && standalone && !(isolatedReview && sessionRef.current)) setView('atlas');
     };
     window.addEventListener('pageshow', restored);
     window.addEventListener('pagehide', flush);
@@ -106,12 +111,29 @@ export function App() {
     const visual = window.visualViewport;
     if (!visual) return;
     const root = document.documentElement;
-    const resize = () => {
-      if (visual.scale === 1) root.style.setProperty('--geo-visible-height', visual.height + 'px');
+    let frame = 0;
+    const measure = () => {
+      frame = 0;
+      const metrics = { height: visual.height, width: visual.width, top: visual.offsetTop, left: visual.offsetLeft };
+      if (!(metrics.width > 0 && metrics.height > 0)) return;
+      for (const [key, value] of Object.entries(metrics)) {
+        const name = '--geo-visible-' + key;
+        const rounded = Math.round(value) + 'px';
+        if (root.style.getPropertyValue(name) !== rounded) root.style.setProperty(name, rounded);
+      }
     };
-    resize();
-    visual.addEventListener('resize', resize);
-    return () => { visual.removeEventListener('resize', resize); root.style.removeProperty('--geo-visible-height'); };
+    const schedule = () => { if (!frame) frame = requestAnimationFrame(measure); };
+    measure();
+    visual.addEventListener('scroll', schedule);
+    visual.addEventListener('resize', schedule);
+    window.addEventListener('pageshow', schedule);
+    return () => {
+      cancelAnimationFrame(frame);
+      visual.removeEventListener('scroll', schedule);
+      visual.removeEventListener('resize', schedule);
+      window.removeEventListener('pageshow', schedule);
+      for (const key of ['height', 'width', 'top', 'left']) root.style.removeProperty('--geo-visible-' + key);
+    };
   }, []);
 
   function commit(session: PlayableSession) {
@@ -280,7 +302,7 @@ export function App() {
       {/* One atlas stays mounted across game navigation, retaining its camera. */}
       <div className="game-shell geographic-game atlas-home" hidden={view !== 'atlas'}>
         <header className="game-topbar">
-          <div className="game-title"><p className="brand">Heartland</p><h1 className="sr-only" id="atlas-home-title">World</h1>{isolatedReview && <small>Owner review · Saves disabled</small>}</div>
+          <div className="game-title"><p className="brand">Heartland</p><h1 className="sr-only" id="atlas-home-title">World</h1>{isolatedReview && <small>Owner review · Saves disabled</small>}{diagnosticTrigger}</div>
           {canResume && <button type="button" disabled={busy} onClick={() => void resumeGame()}>{busy ? 'Resuming…' : 'Resume game'}</button>}
           <button type="button" disabled={busy} onClick={() => void openSetup()}>
             {europeEnabled || canResume || availability?.kind === 'unreadable' ? 'New game' : 'Fictional game'}
@@ -292,14 +314,14 @@ export function App() {
         </div>
       </div>
       {view === 'setup' && <ScreenBoundary><Suspense fallback={<div className="atlas-startup" role="status">Opening local game…</div>}>
-        <CountrySetup busy={busy} error={openingError} onSelectCountry={id => void beginNewGame(id)} onBack={returnToGlobe}
+        <CountrySetup diagnosticTrigger={diagnosticTrigger} busy={busy} error={openingError} onSelectCountry={id => void beginNewGame(id)} onBack={returnToGlobe}
           europeEnabled={europeEnabled} scenarioChoice={scenarioChoice} europe={setupEurope} onScenarioChoice={choice => void chooseScenario(choice)}
           atlasSlot={atlasSlot} europeChoice={europeChoice} onEuropeChoice={setEuropeChoice} />
       </Suspense></ScreenBoundary>}
       {/* Mount gameplay only on request, then retain all state and drafts. */}
       {playing && runtime && <div key={gameKey} hidden={view !== 'game'}>
         <ScreenBoundary><Suspense fallback={<div className="atlas-startup" role="status">Opening local game…</div>}><PrototypePage
-          europe={runtime.europe}
+          diagnosticTrigger={diagnosticTrigger} europe={runtime.europe}
           active={view === 'game'}
           state={playing.game}
           drafts={playing.drafts}
@@ -316,6 +338,9 @@ export function App() {
           onBack={returnToGlobe}
         /></Suspense></ScreenBoundary>
       </div>}
+      {diagnosticTrigger &&
+        <ReviewDiagnostics controls={diagnostics} build={import.meta.env.VITE_GEO_REVIEW_COMMIT ?? 'local build'} view={view}
+          state={playing?.game} selected={selectedUnits.length} busy={busy} />}
       {createPortal(<ScreenBoundary><Suspense fallback={<div className="atlas-startup" role="status">Loading Earth…</div>}>
         <AtlasMap active={view === 'atlas' || (view === 'setup' && scenarioChoice === 'europe-2023') || Boolean(campaign && gameAtlasVisible)}
           reviewCommit={isolatedReview ? import.meta.env.VITE_GEO_REVIEW_COMMIT ?? 'local build' : undefined}
