@@ -1,6 +1,34 @@
 # GEO-01 stability review
 
-The owner rejected revision `b1207e0` on an iPhone SE 2022 running iOS 26.2 Safari. Navigation, the five toolbar blocks, Regions and Home passed. Division visibility, selection, Military, Orders, Details and overall usability failed. Locate and landscape were untested on the phone. Physical Stage A remains open.
+The owner rejected revision `b1207e0` on an iPhone SE 2022 running iOS 26.2 Safari. Navigation, the five toolbar blocks, Regions and Home passed. Division visibility, selection, Military, Orders, Details and overall usability failed. Locate and landscape were untested on the phone. That report led to the Stage A investigation below.
+
+## Physical Stage A result
+
+The owner tested `811d71cf42e9fd4d40ec3eb73e5a1c07e51b4e12` on an iPhone SE 2022 running iOS 26.2 Safari.
+
+| Owner observation | Result |
+|---|---|
+| All five bottom navigation sections were visible | Pass |
+| Military and World navigation worked | Pass |
+| Numbered French division flags appeared | Pass |
+| After zooming out, Home returned to France and restored the flags | Pass |
+| Bottom navigation stayed visible during geographic interactions | Pass |
+| Panning and zooming were consistently smooth | **Fail.** The owner observed occasional jumps. |
+
+The two critical visibility regressions are physically resolved on this revision. Smoothness remains open. The owner requested Stage B preparation. Flag legibility, exact selections and landscape still require separate physical checks. [Cumulative requirements and owner evidence](GEO-01-TRACEABILITY.md)
+
+## Camera and frame-time investigation after Stage A
+
+| Reproduction on the reviewed build | Change and measured result on the candidate |
+|---|---|
+| Start a 156 px drag over France and shorten the viewport by 50 px halfway through. All 18 movement steps arrived. Resize released pointer capture after step 9. Longitude changed by 3.638° instead of 7.276°. A pinch stopped at 1.429× instead of 1.857×. | Retain active contacts in screen coordinates and rebase the pinch on the current camera and new viewport. Both gestures used all 18 steps and reached 7.276° and 1.857× in a browser tab and a standalone app window. |
+| Lift one finger, slide the remaining finger, put the other finger back, then move 1 px. The stored separation included the survivor's old position. Zoom dropped from 2.500× to 1.475×. | Keep the surviving finger's current position while suppressing accidental one-finger panning and taps. The replacement pair starts at its actual separation. |
+| At 667 × 201 with a manually zoomed flat camera at 9.85434×, reducing the height by one pixel forced 12.31763×. Restoring the height kept the 25% increase. A pinch jittering outward at a hard limit could also restore a previous focus. | Resizing keeps geographic focus and zoom and adjusts the exit threshold when detail can still be shown safely. Outward movement at a hard limit retains the most recent committed focus. Reverse zoom and polar safeguards remain covered. |
+| On a 375 × 520 globe focused at 2° E, 46° N, a stationary pinch midpoint at (33, 237) and zoom change from 1.001× to 1.005× switched between two inverse-projection solutions. Latitude jumped from 56.455° to 20.974°. | Anchor on the starting meridian branch. In the globe's outer fifth the zoom pivot gradually approaches the center to avoid the unstable horizon geometry. The same two samples now differ by less than 0.001° latitude. Two-finger translation is retained. Interior and flat-map zoom keep their geographic anchor. |
+
+**Rendering evidence.** The browser comparison used Linux Chromium with touch input at 375 × 667 and DPR 2. We verified the browser's actual display mode in a normal tab and a standalone Chromium app window. Each run started France, returned Home between gestures and sampled the geographic camera and frame timestamps during 18-step drags and pinches. Both modes produced the same endpoints. On the candidate the ordinary pan's 95th-percentile frame interval was 16.7 ms in both modes. Pinch P95 was 50.0 ms in the tab and 16.7 ms standalone. Both modes reached 50 ms during the resized pinch. These individual runs can reveal missed frames even when the camera path is continuous. They do not establish a general standalone performance advantage.
+
+**Geometry and handoff.** No geographic requests overlapped the two steady gestures in either measured mode. In a separate baseline control, eight geography responses overlapped a drag after delayed province loads were released. The camera reached the full 7.276° rotation, with one coalesced camera update, frame P95 of 16.8 ms and a maximum of 33.4 ms. The one-pixel threshold reproduction above is independent of loading. These runs do not identify which events the owner experienced. Installed iOS PWA behavior, Safari frame pacing and the owner's exact jump sequence remain unverified. The renderer, geometry loader, Home framing, controls and flags retain their previous implementations. [Camera regressions](../../src/geography/worldCamera.test.ts) · [Native touch regressions](../../scripts/economy/check_geo01_gestures.cjs)
 
 ## What the comparison established
 
@@ -22,7 +50,7 @@ The owner link includes `?diagnostics=1`. Tap **Diagnostics** in the header to t
 
 Diagnostics read only the player's formations. Reports are held in memory and copied on request. The review disables persistent saves. The normal launch URL omits the diagnostics control.
 
-## Stage A on the physical iPhone
+## Original Stage A procedure
 
 1. Open the owner link directly in Safari in portrait. Choose **New game → France → Start game**. Confirm the header says **France** and **Week 1**.
 2. Check the five sections across the bottom. Tap **Military**, then **World**, and confirm the bar remains reachable.
@@ -30,7 +58,16 @@ Diagnostics read only the player's formations. Reports are held in memory and co
 4. Pan and pinch several times, including a pinch starting on two flags. Zoom out to the globe, then tap **Home**. The map should settle on France with the flags visible again. The campaign bar should stay on screen throughout.
 5. If any check fails, copy diagnostics **while the failure is visible**, before Home or reload, and record the last action. Stop after Stage A and send its result.
 
-After physical Stage A approval, Stage B will cover multi-selection, Military agreement, Locate, Orders, Details and landscape.
+## Stage B on the physical iPhone
+
+1. Open the private review link in Safari in portrait. Start France and tap **Home**. Recheck that the five bottom tabs and numbered flags stay visible. Slowly pan, pinch across the globe/detail transition and lift and replace one finger mid-pinch. Report smoothness separately.
+2. Open a cluster. Read the number over the French flag and the separate group count. Select one division, then another in a different province. Note both numbers and confirm their highlights.
+3. Open **Military → Map selection**. Compare the two numbers, selection count and combined strength. Remove one and return to **World**. Check that only the remaining flag is selected. Zoom out, then use **Locate** in Military. World should open on the requested numbered formation in detail.
+4. In detail, tap **Orders** on the live-only review link. Check the empty message. In Military stage an eligible legacy attack from Nord-Est to Baden-Württemberg. Show and hide its pending route, check the flags both times, then advance one week and inspect the resulting order state. Orders should be disabled on the globe.
+5. Open **Details** for a province or division, scroll to its advanced information, close it and tap the map again. Confirm the same location and selection.
+6. Turn to landscape. Repeat a selection, Orders and Details with Safari's bars expanded and collapsed. Check **Next week**, five map controls and five bottom tabs are reachable. If a jump recurs, copy **Diagnostics** before Home or reload and note the gesture, projection and whether this was a Safari tab or a Home Screen launch. If a standalone launch is available, repeat the same gesture there.
+
+Record each Stage B result independently. The owner decides physical acceptance. [Stage B results matrix](GEO-01-TRACEABILITY.md)
 
 ## Regression coverage
 

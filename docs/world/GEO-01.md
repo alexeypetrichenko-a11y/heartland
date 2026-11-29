@@ -2,7 +2,7 @@
 
 Europe 2023 uses the same mounted atlas, WebGL globe and geographic camera before and after selecting a country. Starting a match animates the existing camera to the selected country. A camera-matched 220 ms dissolve shares the same focus, local scale and orientation across the globe and flat view. The projection exit threshold is 82% of the viewport-adjusted entry threshold. The camera retains its geographic context across panel navigation and resizing, and the map retains its selected province. The existing Windows, Mac and fictional paths continue using their existing geographic and fictional-map controls.
 
-The owner rejected the following revision on the physical iPhone. The current review is limited to Stage A. [Stability investigation and owner checklist](GEO-01-STABILITY.md)
+On physical Stage A the owner confirmed navigation and flags at `811d71c`. Intermittent pan/zoom jumps remain open. Stage B is prepared for owner testing. [Requirements traceability](GEO-01-TRACEABILITY.md) [Stability investigation and owner checklist](GEO-01-STABILITY.md)
 
 ## Physical Safari corrections for owner review
 

@@ -15,7 +15,7 @@ export function useAtlasCamera(active: boolean, onManualNavigation: () => void) 
   const flight = useRef(0);
   const [flying, setFlying] = useState(false);
   const contacts = useRef(new Map<number, { start: AtlasPoint; point: AtlasPoint; target: Element }>());
-  const pinch = useRef<{ view: WorldCamera; points: AtlasPoint[] } | null>(null);
+  const pinch = useRef<{ view: WorldCamera; middle: AtlasPoint; span: number } | null>(null);
   const finishingPinch = useRef(false);
   const moved = useRef(false);
   const commit = useCallback((next: WorldCamera) => {
@@ -37,18 +37,29 @@ export function useAtlasCamera(active: boolean, onManualNavigation: () => void) 
     const rect = ref.current!.getBoundingClientRect();
     return { x: x - rect.left, y: y - rect.top };
   }
+  // Store contacts in client coordinates. Safari chrome can move the surface
+  // while the fingers remain down; only a geographic anchor needs local coordinates.
+  const readPair = useCallback(() => {
+    if (contacts.current.size !== 2) return null;
+    const [a, b] = [...contacts.current.values()].map(contact => contact.point);
+    return { middle: point((a.x + b.x) / 2, (a.y + b.y) / 2), span: Math.hypot(a.x - b.x, a.y - b.y) };
+  }, []);
+  const rebasePinch = useCallback(() => {
+    const pair = readPair();
+    pinch.current = pair && { view: camera.current.view, ...pair };
+  }, [readPair]);
   useEffect(() => {
     const element = ref.current!;
     countReviewEvent('mounts');
     const observer = new ResizeObserver(() => {
       const { width, height } = element.getBoundingClientRect();
       if (!width || !height || (width === camera.current.size.width && height === camera.current.size.height)) return;
-      cancel();
       stopFlight();
       countReviewEvent('resizes');
       const next = { width, height };
       camera.current.size = next; setSize(next);
       commit(resizeWorldCamera(camera.current.view, next));
+      rebasePinch();
     });
     observer.observe(element);
     const wheel = (event: WheelEvent) => {
@@ -74,12 +85,12 @@ export function useAtlasCamera(active: boolean, onManualNavigation: () => void) 
       cancel(); cancelAnimationFrame(frame.current); frame.current = 0;
       cancelAnimationFrame(flight.current); flight.current = 0;
     };
-  }, [cancel, commit, stopFlight, onManualNavigation]);
+  }, [cancel, commit, stopFlight, onManualNavigation, rebasePinch]);
   function pointerDown(event: Pointer<HTMLDivElement>) {
     if (event.button !== 0 || contacts.current.size >= 2) return;
     if (flight.current) onManualNavigation();
     stopFlight();
-    const p = point(event.clientX, event.clientY);
+    const p = { x: event.clientX, y: event.clientY };
     if (!contacts.current.size) { moved.current = false; finishingPinch.current = false; }
     const marker = event.target instanceof Element && event.target.closest('[data-geo-counter]');
     const target = marker || event.currentTarget;
@@ -88,31 +99,34 @@ export function useAtlasCamera(active: boolean, onManualNavigation: () => void) 
     if (contacts.current.size === 2) {
       moved.current = true;
       onManualNavigation();
-      pinch.current = { view: camera.current.view, points: [...contacts.current.values()].map(c => c.point) };
+      finishingPinch.current = false;
+      rebasePinch();
     }
   }
   function pointerMove(event: Pointer<HTMLDivElement>) {
     const contact = contacts.current.get(event.pointerId);
-    if (!contact || (finishingPinch.current && contacts.current.size === 1)) return;
+    if (!contact) return;
     const previous = contact.point;
-    contact.point = point(event.clientX, event.clientY);
+    contact.point = { x: event.clientX, y: event.clientY };
+    if (finishingPinch.current && contacts.current.size === 1) return;
     if (!moved.current && Math.hypot(contact.point.x - contact.start.x, contact.point.y - contact.start.y) < 6) return;
     const from = moved.current ? previous : contact.start;
     if (!moved.current) onManualNavigation();
     moved.current = true;
-    const current = [...contacts.current.values()].map(c => c.point);
-    if (current.length === 2) {
-      const start = pinch.current ?? (pinch.current = { view: camera.current.view, points: current });
-      const midpoint = (p: AtlasPoint[]) => ({ x: (p[0].x + p[1].x) / 2, y: (p[0].y + p[1].y) / 2 });
-      const distance = (p: AtlasPoint[]) => Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y);
-      if (distance(start.points) > 0) commit(moveWorldCamera(start.view, camera.current.size, midpoint(start.points), midpoint(current), start.view.zoom * distance(current) / distance(start.points), camera.current.view.projection));
+    const pair = readPair();
+    if (pair) {
+      const start = pinch.current;
+      if (start && start.span > 0) {
+        const zoom = start.view.zoom * pair.span / start.span;
+        commit(moveWorldCamera(start.view, camera.current.size, start.middle, pair.middle, zoom, camera.current.view));
+      } else rebasePinch();
     } else commit(dragWorldCamera(camera.current.view, camera.current.size, from, contact.point));
   }
   function pointerUp(event: Pointer<HTMLDivElement>) {
     const contact = contacts.current.get(event.pointerId);
     if (!contact) return null;
     if (event.type === 'pointerup') pointerMove(event);
-    const tap = event.type === 'pointerup' && !moved.current && contacts.current.size === 1 ? contact.point : null;
+    const tap = event.type === 'pointerup' && !moved.current && contacts.current.size === 1 ? point(contact.point.x, contact.point.y) : null;
     if (contacts.current.size === 2) finishingPinch.current = true;
     contacts.current.delete(event.pointerId); pinch.current = null;
     for (const c of contacts.current.values()) c.start = c.point;

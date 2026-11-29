@@ -318,7 +318,8 @@ The owner merged the atlas through MAP-01C. MAP-01D administrative region inspec
 - [x] Record owner approval of Model B and the initial calibration. [Design](docs/military/MIL-00-DESIGN.md)
 - [x] Record owner approval of the MIL-00 safeguards.
 - [x] Accept MIL-00-ENGINE on physical iPhone Safari and merge PR #41. [Measurements and loading anomaly](docs/military/MIL-00-ENGINE.md#benchmark-measurements)
-- [ ] Complete physical Stage A on the iPhone SE for campaign navigation, 15 French divisions and stable gestures. After Stage A approval, verify selection, Military, Locate, Orders, Details and landscape. [Stage A procedure](docs/world/GEO-01-STABILITY.md) Sequence MIL-00-UX and MIL-01A after approval. Retest Continuing attacks during MIL-00-UX. Keep PR #39 separate.
+- [ ] Retest intermittent pan/zoom jumps on the physical iPhone SE. Navigation, numbered French flags and Home passed at `811d71c`. Run the Stage B checks for flag legibility, selection, Military, Locate, Orders, Details and landscape. [Cumulative requirements](docs/world/GEO-01-TRACEABILITY.md) [Stage B procedure](docs/world/GEO-01-STABILITY.md) Sequence MIL-00-UX and MIL-01A after approval. Retest Continuing attacks during MIL-00-UX. Keep PR #39 separate.
+- [ ] HOME-01 follows physical GEO-01 acceptance in a separate draft PR. Provide a lightweight cinematic title screen with Start game and compatible-save Resume game on desktop and iPhone. Preserve the globe entry, save replacement confirmation and disabled Resume in isolated reviews.
 
 ### MIL-00R — Recovery and replenishment
 

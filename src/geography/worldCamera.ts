@@ -52,8 +52,11 @@ export function desiredProjection(camera: WorldCamera, size: AtlasSize): WorldCa
 /** Keep a detailed selection inspectable when a wider viewport raises the handoff threshold. */
 export function resizeWorldCamera(camera: WorldCamera, size: AtlasSize): WorldCamera {
   const projection = desiredProjection(camera, size);
-  if (!camera.flatOnly && camera.projection === 'flat' && projection === 'globe' && Math.abs(camera.focus[1]) < 80) {
-    return positionWorldCamera(camera, size, camera.focus, Math.max(camera.zoom, transitionZoom(camera, size) * 1.02));
+  if (!camera.flatOnly && camera.projection === 'flat' && projection === 'globe') {
+    // A new aspect ratio can raise the handoff threshold without a zoom gesture.
+    // Use the regional hysteresis band, while still honoring the polar limits.
+    const retained = { ...camera, regionalExitZoom: Math.min(camera.regionalExitZoom ?? Infinity, camera.zoom * .82) };
+    if (desiredProjection(retained, size) === 'flat') return retained;
   }
   return { ...camera, projection };
 }
@@ -90,7 +93,7 @@ export function positionWorldCamera(camera: WorldCamera, size: AtlasSize, focus:
   return boundedFallback({ ...next, projection: desiredProjection(next, size) }, size);
 }
 
-/** Solve a north-up orthographic anchor. Prefer the nearest valid meridian branch. */
+/** Solve the north-up anchor on the meridian branch where the gesture began. */
 function globeAnchor(camera: WorldCamera, size: AtlasSize, anchor: GeographicPosition, to: AtlasPoint): GeographicPosition {
   const radius = globeRadius(camera, size), phi = anchor[1] * RADIANS, cosine = Math.cos(phi);
   // Constrained north-up navigation cannot place a near-polar anchor arbitrarily
@@ -100,14 +103,12 @@ function globeAnchor(camera: WorldCamera, size: AtlasSize, anchor: GeographicPos
   const length = Math.sqrt(Math.max(1e-12, 1 - x * x));
   const y = clamp((size.height / 2 - to.y) / radius, -length, length);
   const beta = Math.asin(clamp(y / length, -1, 1));
-  const candidates = [delta, delta >= 0 ? Math.PI - delta : -Math.PI - delta].map(offset => {
-    const latitude = (Math.atan2(Math.sin(phi), cosine * Math.cos(offset)) - beta) / RADIANS;
-    const focus = geographicFocus([anchor[0] - offset / RADIANS, latitude]);
-    const error = Math.abs(latitude - focus[1]) * 1000;
-    const distance = Math.abs(wrapLongitude(focus[0] - camera.focus[0])) * Math.max(.1, Math.cos(camera.focus[1] * RADIANS)) + Math.abs(focus[1] - camera.focus[1]);
-    return { focus, score: error + distance };
-  });
-  return candidates.sort((a, b) => a.score - b.score)[0].focus;
+  // Both meridians can satisfy the same screen x near the limb. Selecting
+  // by distance after each zoom sample can jump between the two solutions.
+  const originalOffset = wrapLongitude(anchor[0] - camera.focus[0]);
+  const offset = Math.abs(originalOffset) <= 90 ? delta : (originalOffset > 0 ? Math.PI : -Math.PI) - delta;
+  const latitude = (Math.atan2(Math.sin(phi), cosine * Math.cos(offset)) - beta) / RADIANS;
+  return geographicFocus([anchor[0] - offset / RADIANS, latitude]);
 }
 
 function pointFocus(camera: WorldCamera, size: AtlasSize, anchor: GeographicPosition, point: AtlasPoint): GeographicPosition {
@@ -122,14 +123,27 @@ export function placeWorldPoint(camera: WorldCamera, size: AtlasSize, anchor: Ge
   return boundedFallback({ ...camera, focus: pointFocus(camera, size, anchor, point) }, size);
 }
 
-export function moveWorldCamera(camera: WorldCamera, size: AtlasSize, from: AtlasPoint, to: AtlasPoint, zoom = camera.zoom, previousProjection = camera.projection): WorldCamera {
-  if ((zoom > ATLAS_MAX_ZOOM && camera.zoom === ATLAS_MAX_ZOOM) || (zoom < 1 && camera.zoom === 1)) return camera;
+export function moveWorldCamera(camera: WorldCamera, size: AtlasSize, from: AtlasPoint, to: AtlasPoint, zoom = camera.zoom, previousView = camera): WorldCamera {
+  // The anchor comes from the beginning of a pinch. Its hard stop belongs
+  // to the most recent camera, which may already have moved under the fingers.
+  if ((zoom > ATLAS_MAX_ZOOM && previousView.zoom === ATLAS_MAX_ZOOM) || (zoom < 1 && previousView.zoom === 1)) return previousView;
+  const previousProjection = previousView.projection;
+  if (camera.projection === 'globe') {
+    // At the horizon the orthographic inverse is singular. Ease the zoom
+    // pivot toward the center in the outer fifth, retaining two-finger pan.
+    const dx = from.x - size.width / 2, dy = from.y - size.height / 2;
+    const radiusFraction = Math.hypot(dx, dy) / globeRadius(camera, size);
+    const edge = clamp((radiusFraction - .8) / .2, 0, 1);
+    const shift = edge * edge * (3 - 2 * edge);
+    from = { x: from.x - dx * shift, y: from.y - dy * shift };
+    to = { x: to.x - dx * shift, y: to.y - dy * shift };
+  }
   let anchor = unprojectWorld(camera, size, from);
   if (!anchor) { anchor = camera.focus; to = { x: size.width / 2, y: size.height / 2 }; }
   let next: WorldCamera = { ...camera, projection: previousProjection, zoom: clamp(zoom, 1, ATLAS_MAX_ZOOM) };
   let projection = desiredProjection(next, size);
   for (let i = 0; i < 3; i++) {
-    next.focus = pointFocus({ ...next, projection }, size, anchor, to);
+    next.focus = pointFocus({ ...next, projection, focus: camera.focus }, size, anchor, to);
     const candidate = desiredProjection({ ...next, projection: previousProjection }, size);
     if (candidate === projection) break;
     projection = candidate;

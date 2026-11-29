@@ -46,6 +46,52 @@ async function check(browser) {
   assert.equal(maximum.bearing, 0);
   const button = name => page.getByRole('button', { name, exact: true });
   await button('Reset atlas view').click();
+  const settle = () => viewport.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  const resizeDuringContact = async height => {
+    const previousHeight = await viewport.evaluate(node => node.clientHeight);
+    await page.setViewportSize({ width: 375, height });
+    await page.waitForFunction(h => document.querySelector('.atlas-viewport').clientHeight !== h, previousHeight);
+    await settle();
+  };
+
+  await settle();
+  await touch('touchStart', [point(-50, 1)]);
+  await touch('touchMove', [point(-30, 1)]);
+  await settle();
+  const midPan = await read();
+  await resizeDuringContact(617);
+  await touch('touchMove', [point(0, 1)]);
+  await settle();
+  assert.ok((await read()).lon < midPan.lon - 1, 'pan continues with the original finger after resize');
+  await touch('touchEnd', []);
+  await resizeDuringContact(667);
+  await button('Reset atlas view').click();
+  await settle();
+
+  await touch('touchStart', [point(-30, 1), point(30, 2)]);
+  await touch('touchMove', [point(-45, 1), point(45, 2)]);
+  await settle();
+  const midPinch = await read();
+  await resizeDuringContact(617);
+  assert.equal((await read()).zoom, midPinch.zoom);
+  await touch('touchMove', [point(-60, 1), point(60, 2)]);
+  await settle();
+  assert.ok(Math.abs((await read()).zoom / midPinch.zoom - 120 / 90) < .001, 'pinch continues across resize');
+
+  // Lift finger 1, slide the surviving finger, then replace finger 1.
+  // The next pinch must begin at the current spacing between the fingers.
+  await touch('touchEnd', [point(-60, 1)]);
+  await touch('touchMove', [point(90, 2)]);
+  await touch('touchStart', [point(30, 3)]);
+  await settle();
+  const regrip = await read();
+  await touch('touchMove', [point(91, 2)]);
+  await settle();
+  assert.ok(Math.abs((await read()).zoom / regrip.zoom - 61 / 60) < .001, 'regrip uses the current finger position');
+  await touch('touchEnd', []);
+  await resizeDuringContact(667);
+  await button('Reset atlas view').click();
+  console.log('PASS continuous held pan and pinch across resize, stable replacement-finger pinch');
   await button('New game').click();
   await page.getByLabel('Player country', { exact: true }).selectOption('fra');
   await button('Start local scenario').click();
