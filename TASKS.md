@@ -315,6 +315,7 @@ The owner merged the atlas through MAP-01C. MAP-01D administrative region inspec
 
 ### MIL-00 — Strategic land combat
 
+- [ ] After physical GEO-01 acceptance, replace the single-division dropdown in Military orders with the shared multi-division picker and verify collective staging on iPhone. [MIL-00-UX acceptance criteria](docs/military/MIL-00-DESIGN.md#mil-00-ux-acceptance-criteria-for-collective-orders)
 - [x] Record owner approval of Model B and the initial calibration. [Design](docs/military/MIL-00-DESIGN.md)
 - [x] Record owner approval of the MIL-00 safeguards.
 - [ ] Review MIL-00-ENGINE, then sequence GEO-01, MIL-00-UX and MIL-01A. Retest Continuing attacks during MIL-00-UX. Keep PR #39 separate.
