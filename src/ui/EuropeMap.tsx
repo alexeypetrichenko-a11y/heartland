@@ -1,16 +1,22 @@
-import { useEffect, useState } from 'react';
+import { memo, useEffect, useMemo, useState } from 'react';
 import { intersectsGeography, projectGeography, projectPolygonParts } from '../geography/atlas';
 import { createGeographyLoader } from '../geography/loadGeography';
 import type { GeographicBounds, GeographicCountryId, GeographicRegionId, GeographicPosition } from '../geography/types';
 import type { EuropeScenario } from '../game/europeScenario';
 import type { GameState } from '../game/models';
+import type { PlayerDrafts } from '../game/playerDrafts';
+import { NationalFlag } from './NationalFlag';
+import { campaignUnits, openingNumbers } from './formationSelection';
+import { militaryEvents } from '../game/strategicLand';
+import { projectWorld, type WorldCamera } from '../geography/worldCamera';
+import type { AtlasSize } from '../geography/atlas';
 
 const bounds: GeographicBounds = [-13, 33, 47, 62];
 const colors: Record<string, string> = {
   fra: '#577eb5', deu: '#84736c', gbr: '#996387', ita: '#427d68', pol: '#a76065', tur: '#a7824e',
 };
 type Part = ReturnType<typeof projectPolygonParts>[number];
-type ProvinceShape = { parts: Part[]; outline: string };
+export type ProvinceShape = { parts: Part[]; outline: string };
 
 const point = (position: GeographicPosition) => {
   const { x, y } = projectGeography(position);
@@ -30,119 +36,372 @@ function addBoundary(edges: Map<string, string>, rings: GeographicPosition[][]) 
   }
 }
 
-async function loadMap(scenario: EuropeScenario) {
-  const geography = createGeographyLoader({ appBaseUrl: import.meta.env.BASE_URL });
-  const background = geography.loadOverview().then(collection => collection.features.flatMap(feature => projectPolygonParts(feature.geometry))
-    .filter(part => intersectsGeography(part.bbox, bounds)).map(part => part.path).join(''));
-  const provinces = Promise.all(scenario.countries.map(async country => {
-    const id: GeographicCountryId = `ne:admin0:${country.iso3}`;
-    const index = await geography.loadRegionIndex(id);
-    if (!index) throw new Error(`No province geography for ${country.name}.`);
-    const regions = scenario.provinces.filter(region => region.ownerId === country.id);
-    const members = new Map(regions.flatMap(region => (region.naturalEarth.admin1 ?? []).map(member => [member, region.id] as const)));
-    const assets = new Map(index.regions.filter(region => members.has(region.id) && region.geometryStatus === 'valid')
-      .map(region => [region.geometry.path, region.geometry]));
-    const shapes = new Map(regions.map(region => [region.id, { parts: [] as Part[], edges: new Map<string, string>() }]));
-    for (const asset of assets.values()) {
-      const chunk = await geography.loadRegionChunk(id, asset);
-      for (const feature of chunk.features) {
-        const province = members.get(feature.id as GeographicRegionId);
-        if (!province) continue;
-        const shape = shapes.get(province)!;
-        const polygons = feature.geometry.type === 'Polygon' ? [feature.geometry.coordinates] : feature.geometry.coordinates;
-        projectPolygonParts(feature.geometry).forEach((part, index) => {
-          if (!intersectsGeography(part.bbox, bounds)) return;
-          shape.parts.push(part);
-          addBoundary(shape.edges, polygons[index]);
-        });
-      }
+const geography = createGeographyLoader({ appBaseUrl: import.meta.env.BASE_URL });
+async function loadCountryMap(scenario: EuropeScenario, country: EuropeScenario['countries'][number]) {
+  const id: GeographicCountryId = `ne:admin0:${country.iso3}`;
+  const index = await geography.loadRegionIndex(id);
+  if (!index) throw new Error(`No province geography for ${country.name}.`);
+  const regions = scenario.provinces.filter(region => region.ownerId === country.id);
+  const members = new Map(regions.flatMap(region => (region.naturalEarth.admin1 ?? []).map(member => [member, region.id] as const)));
+  const assets = new Map(index.regions.filter(region => members.has(region.id) && region.geometryStatus === 'valid')
+    .map(region => [region.geometry.path, region.geometry]));
+  const shapes = new Map(regions.map(region => [region.id, { parts: [] as Part[], edges: new Map<string, string>() }]));
+  for (const asset of assets.values()) {
+    const chunk = await geography.loadRegionChunk(id, asset);
+    for (const feature of chunk.features) {
+      const province = members.get(feature.id as GeographicRegionId);
+      if (!province) continue;
+      const shape = shapes.get(province)!;
+      const polygons = feature.geometry.type === 'Polygon' ? [feature.geometry.coordinates] : feature.geometry.coordinates;
+      projectPolygonParts(feature.geometry).forEach((part, index) => {
+        if (!intersectsGeography(part.bbox, bounds)) return;
+        shape.parts.push(part);
+        addBoundary(shape.edges, polygons[index]);
+      });
     }
-    for (const region of regions) {
-      if (!shapes.get(region.id)?.parts.length) throw new Error(`No usable geography for ${region.name}.`);
-    }
-    return [...shapes].map(([id, { parts, edges }]): [string, ProvinceShape] => [id, { parts, outline: [...edges.values()].join('') }]);
-  })).then(entries => new Map(entries.flat()));
-  const [outlines, regions] = await Promise.all([background, provinces]);
-  return { outlines, regions };
+  }
+  for (const region of regions) {
+    if (!shapes.get(region.id)?.parts.length) throw new Error(`No usable geography for ${region.name}.`);
+  }
+  return [...shapes].map(([id, { parts, edges }]): [string, ProvinceShape] => [id, { parts, outline: [...edges.values()].join('') }]);
 }
 
-let mapRequest: Promise<Awaited<ReturnType<typeof loadMap>>> | undefined;
+// Cache only successful loads for this immutable scenario. Failure in one
+// country's geographic chunks must never discard a neighbor's province pins.
+const countryMaps = new WeakMap<EuropeScenario, Map<string, ReturnType<typeof loadCountryMap>>>();
 
-export function EuropeMap({ scenario, state, inspect }: { scenario: EuropeScenario; state: GameState; inspect?: { id: string } | null }) {
-  const [selected, setSelected] = useState(() => scenario.provinces.find(region => region.ownerId === state.playerCountryId)?.id ?? scenario.provinces[0].id);
-  const [focus, setFocus] = useState('');
-  const [map, setMap] = useState<Awaited<ReturnType<typeof loadMap>>>();
-  const [error, setError] = useState('');
+export type Campaign = {
+  scenario: EuropeScenario;
+  state: GameState;
+  drafts: PlayerDrafts;
+  selectedUnits: readonly string[];
+  toggleUnit: (id: string) => void;
+  selectUnits: (ids: string[]) => void;
+  clearSelection: () => void;
+  locate: { id: string; unitId?: string } | null;
+  matchKey: number;
+  fixtures: boolean;
+  markerStress: boolean;
+};
+
+export function useEuropeMap(scenario?: EuropeScenario) {
+  const [map, setMap] = useState<{ regions: Map<string, ProvinceShape> }>();
+  const [failures, setFailures] = useState<string[]>([]);
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
+    if (!scenario) { setMap(undefined); return; }
     let active = true;
-    mapRequest ??= loadMap(scenario).catch(error => { mapRequest = undefined; throw error; });
-    void mapRequest.then(value => { if (active) setMap(value); }).catch(reason => {
-      if (active) setError(reason instanceof Error ? reason.message : 'Europe’s map could not load.');
-    });
+    setFailures([]);
+    let cache = countryMaps.get(scenario);
+    if (!cache) { cache = new Map(); countryMaps.set(scenario, cache); }
+    const requests = cache;
+    const loaded = new Map<string, ProvinceShape>();
+    for (const country of scenario.countries) {
+      let request = requests.get(country.id);
+      if (!request) {
+        request = loadCountryMap(scenario, country).catch(error => {
+          requests.delete(country.id);
+          throw error;
+        });
+        requests.set(country.id, request);
+      }
+      void request.then(entries => {
+        if (!active) return;
+        for (const [id, shape] of entries) loaded.set(id, shape);
+        setMap({ regions: new Map(loaded) });
+      }, () => {
+        if (active) setFailures(current => [...current, country.name]);
+      });
+    }
     return () => { active = false; };
   }, [scenario, attempt]);
-  useEffect(() => {
-    const province = scenario.provinces.find(region => region.id === inspect?.id);
-    if (!province) return;
-    setSelected(province.id);
-    setFocus(current => current ? province.ownerId : current);
-  }, [inspect, scenario]);
+  return { map, error: failures.length ? 'Province geography unavailable for ' + failures.join(', ') + '.' : '',
+    retry: () => setAttempt(value => value + 1) };
+}
 
-  function selectProvince(id: string, ownerId: string) {
-    setSelected(id);
-    if (focus) setFocus(ownerId);
+const provincePins = new WeakMap<ProvinceShape, GeographicPosition>();
+let anchorContext: CanvasRenderingContext2D | null = null;
+export function provinceAnchor(shape: ProvinceShape): GeographicPosition {
+  const cached = provincePins.get(shape);
+  if (cached) return cached;
+  // Use the largest part and choose a point inside it. This denotes a
+  // province's presence, with no claim that a formation is stationed here.
+  const area = ([w, s, e, n]: Part['bbox']) => (e - w) * (n - s);
+  const part = shape.parts.reduce((main, entry) => area(entry.bbox) > area(main.bbox) ? entry : main);
+  const [w, s, e, n] = part.bbox;
+  const center: GeographicPosition = [(w + e) / 2, (s + n) / 2];
+  if (!anchorContext) {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 1;
+    anchorContext = canvas.getContext('2d');
   }
+  const context = anchorContext;
+  if (!context) return center;
+  const path = new Path2D(part.path);
+  for (const radius of [0, .12, .25, .4]) for (let step = 0; step < 16; step++) {
+    const angle = step / 16 * Math.PI * 2;
+    const candidate: GeographicPosition = [center[0] + Math.cos(angle) * radius * (e - w), center[1] + Math.sin(angle) * radius * (n - s)];
+    const point = projectGeography(candidate);
+    if (context.isPointInPath(path, point.x, point.y, 'evenodd')) {
+      provincePins.set(shape, candidate);
+      return candidate;
+    }
+  }
+  provincePins.set(shape, center);
+  return center;
+}
 
-  const province = scenario.provinces.find(region => region.id === selected)!;
-  const region = state.regions.find(region => region.id === selected)!;
-  const owner = state.countries.find(country => country.id === region.ownerId)!;
+export const ProvincePaths = memo(function ProvincePaths({ shapes, state, selected, fills, terrain }: {
+  shapes: Map<string, ProvinceShape>; state: GameState; selected: string; fills: boolean; terrain: boolean;
+}) {
+  return <>
+    {state.regions.filter(region => shapes.has(region.id)).map(region => <path key={region.id}
+      data-province={region.id} d={shapes.get(region.id)!.parts.map(part => part.path).join('')}
+      fillOpacity={fills ? terrain ? .46 : .86 : selected === region.id ? .24 : 0} fill={selected === region.id ? '#e4b15e' : colors[region.ownerId] ?? '#435868'} fillRule="evenodd">
+      <title>{region.name}</title>
+    </path>)}
+    <g aria-hidden="true" fill="none" stroke="#192c3b" strokeWidth=".85">
+      {[...shapes].map(([id, shape]) => <path key={id} d={shape.outline} vectorEffect="non-scaling-stroke" />)}
+    </g>
+  </>;
+});
+
+// Long source names remain available in Details. Keep the map labels that fit
+// at this scale and reserve space around province pins for numbered flags.
+export function ProvinceLabels({ campaign, anchors, view, size }: {
+  campaign: Campaign; anchors: Map<string, GeographicPosition>; view: WorldCamera; size: AtlasSize;
+}) {
+  const occupied: { x: number; y: number; halfWidth: number; halfHeight: number }[] = [];
+  const pinRegions = useMemo(() => new Set(campaignUnits(campaign.state).map(unit => unit.regionId)), [campaign.state]);
+  for (const id of pinRegions) {
+    const anchor = id && anchors.get(id);
+    const pin = anchor && projectWorld(view, size, anchor, 'flat');
+    if (pin) occupied.push({ ...pin, halfWidth: 34, halfHeight: 27 });
+  }
+  const labels = [];
+  for (const province of campaign.scenario.provinces) {
+    const anchor = anchors.get(province.id);
+    if (!anchor) continue;
+    const point = projectWorld(view, size, anchor, 'flat')!;
+    const text = province.name.split(' (')[0];
+    const halfWidth = text.length * 3.7 + 4;
+    const x = point.x, y = point.y + 38;
+    if (x - halfWidth < 4 || x + halfWidth > size.width - 4 || y < 12 || y > size.height - 6 ||
+      (x + halfWidth > size.width - 56 && y < 148)) continue;
+    if (occupied.some(other => Math.abs(x - other.x) < halfWidth + other.halfWidth &&
+      Math.abs(y - other.y) < 9 + other.halfHeight)) continue;
+    occupied.push({ x, y, halfWidth, halfHeight: 9 });
+    labels.push(<text key={province.id} x={x} y={y} textAnchor="middle">{text}</text>);
+  }
+  return <>{labels}</>;
+}
+
+type Unit = ReturnType<typeof campaignUnits>[number];
+
+export function ProvinceDetails({ campaign, selected, onProvince, onCountry }: {
+  campaign: Campaign; selected: string; onProvince: (id: string) => void; onCountry: (id: string) => void;
+}) {
+  const { scenario, state } = campaign;
+  const province = scenario.provinces.find(region => region.id === selected);
+  const region = state.regions.find(region => region.id === selected);
+  const eligible = useMemo(() => campaignUnits(state).filter(unit => unit.regionId === selected && unit.status === 'available').map(unit => unit.id), [state, selected]);
+  const owner = state.countries.find(country => country.id === region?.ownerId);
   const names = (ids: string[]) => ids.map(id => state.regions.find(region => region.id === id)?.name ?? id).join(', ') || 'None';
-  let frame = bounds;
-  if (focus && map) {
-    const parts = scenario.provinces.filter(region => region.ownerId === focus).flatMap(region => map.regions.get(region.id)!.parts);
-    frame = [Math.min(...parts.map(part => part.bbox[0])) - 1, Math.min(...parts.map(part => part.bbox[1])) - 1,
-      Math.max(...parts.map(part => part.bbox[2])) + 1, Math.max(...parts.map(part => part.bbox[3])) + 1];
-  }
-  const [west, south, east, north] = frame;
-
   return <section className="europe-map" aria-label="Europe 2023 provinces">
     <div className="europe-map-controls">
-      <div><label htmlFor="europe-map-view">Map view</label><select id="europe-map-view" value={focus} onChange={event => setFocus(event.target.value)}>
-        <option value="">All six countries</option>
+      <div><label htmlFor="europe-map-view">Map view</label><select id="europe-map-view" value="" onChange={event => onCountry(event.target.value)}>
+        <option value="" disabled>Center on country</option>
         {scenario.countries.map(country => <option key={country.id} value={country.id}>{country.name}</option>)}
       </select></div>
-      <div><label htmlFor="europe-province">Province</label><select id="europe-province" value={selected} onChange={event => {
-        const region = scenario.provinces.find(region => region.id === event.target.value)!;
-        selectProvince(region.id, region.ownerId);
-      }}>
+      <div><label htmlFor="europe-province">Province</label><select id="europe-province" value={selected} onChange={event => onProvince(event.target.value)}>
+        <option value="" disabled>Select a province</option>
         {scenario.countries.map(country => <optgroup key={country.id} label={country.name}>
           {scenario.provinces.filter(region => region.ownerId === country.id).map(region => <option key={region.id} value={region.id}>{region.name}</option>)}
         </optgroup>)}
       </select></div>
     </div>
-    {map ? <svg className="europe-provinces" viewBox={`${west + 180} ${90 - north} ${east - west} ${north - south}`} aria-label="Map of the 46 playable provinces" role="group">
-      <path d={map.outlines} fill="#293b49" aria-hidden="true" />
-      {scenario.provinces.map(region => <path key={region.id} data-province={region.id}
-        d={map.regions.get(region.id)!.parts.map(part => part.path).join('')} fill={selected === region.id ? '#e4b15e' : colors[state.regions.find(current => current.id === region.id)!.ownerId]}
-        fillRule="evenodd" onClick={() => selectProvince(region.id, region.ownerId)}>
-        <title>{region.name}</title>
-      </path>)}
-      <g aria-hidden="true" pointerEvents="none" fill="none" stroke="#13212c" strokeWidth="0.85" strokeLinecap="round">
-        {scenario.provinces.map(region => <path key={region.id} d={map.regions.get(region.id)!.outline} vectorEffect="non-scaling-stroke" />)}
-      </g>
-    </svg> : error ? <p role="alert">{error} <button onClick={() => { setError(''); setAttempt(value => value + 1); }}>Retry map</button></p>
-      : <p role="status">Loading province boundaries…</p>}
-    <div className="region-summary" aria-live="polite">
-      <h3>{province.name}</h3><p>Controlled by {owner.name}</p>
-      <details><summary>Province connections</summary>
+    {province && <div className="region-summary" aria-live="polite">
+      <h3>{province.name}</h3><p>Controlled by {owner?.name}</p>
+      {eligible.length > 0 && <button type="button" onClick={() => campaign.selectUnits(eligible)}>Select available divisions ({eligible.length})</button>}
+      <details><summary>Advanced information</summary><code>{province.id}</code><p>{province.naturalEarth.admin1?.join(', ')}</p></details>
+      <details key={province.id}><summary>Province connections</summary>
         <dl className="data-list">
           <div><dt>Land borders</dt><dd>{names(province.landAdjacentRegionIds)}</dd></div>
           <div><dt>Maritime trade</dt><dd>{names(province.maritimeLinkedRegionIds)}</dd></div>
           <div><dt>Military movement links</dt><dd>{names(province.movementAdjacentRegionIds)}</dd></div>
         </dl>
       </details>
-    </div>
-    <p>Boundaries from Natural Earth 5.1.1.</p>
+    </div>}
   </section>;
+}
+
+const orderStyle = {
+  move: { symbol: '→', label: 'Pending move', dash: '7 4' },
+  attack: { symbol: '×', label: 'Pending attack', dash: '2 4' },
+  active: { symbol: '!', label: 'Active engagement', dash: '' },
+  reinforce: { symbol: '+', label: 'Reinforcement', dash: '10 4 2 4' },
+  retreat: { symbol: '↶', label: 'Retreat', dash: '4 5' },
+};
+type Route = { kind: keyof typeof orderStyle; origin?: string | null; destination: string; fixture?: boolean };
+
+function campaignRoutes(campaign: Campaign, units: Unit[]): Route[] {
+  const { state, drafts } = campaign;
+  const viewer = state.playerCountryId;
+  if (!viewer) return [];
+  const roster = new Map(units.map(unit => [unit.id, unit]));
+  const routes: Route[] = [];
+  for (const { divisionId, countryId, order } of drafts.military) {
+    if (countryId === viewer && roster.has(divisionId) && order.kind !== 'defend') {
+      routes.push({ kind: order.kind, origin: roster.get(divisionId)?.regionId, destination: order.targetRegionId });
+    }
+  }
+  for (const unit of units) {
+    const order = state.divisions.find(division => division.id === unit.id)?.order;
+    const destination = unit.destination ?? (order?.kind === 'attack' ? order.targetRegionId : undefined);
+    if (destination && unit.regionId) routes.push({ kind: 'active', origin: unit.regionId, destination });
+  }
+  for (const order of drafts.collective ?? []) {
+    if (order.countryId !== viewer) continue;
+    for (const id of order.divisionIds) {
+      const unit = roster.get(id);
+      if (!unit?.regionId) continue;
+      const action = order.action;
+      if (action.kind === 'move' || action.kind === 'attack') routes.push({ kind: action.kind, origin: unit.regionId, destination: action.targetRegionId });
+      if (action.kind === 'reinforce') {
+        const front = state.strategicLand?.fronts.find(front => front.id === action.engagementId && front.countries.includes(viewer));
+        if (front) routes.push({ kind: 'reinforce', origin: unit.regionId, destination: front.target });
+      }
+      if (action.kind === 'disengage' && action.fallbackRegionId) routes.push({ kind: 'retreat', origin: unit.regionId, destination: action.fallbackRegionId });
+    }
+  }
+  for (const event of militaryEvents(state, viewer)) {
+    if (event.kind === 'retreat' && event.regionId) routes.push({ kind: 'retreat', destination: event.regionId });
+  }
+  if (campaign.fixtures) {
+    const origin = units.find(unit => unit.regionId && state.regions.find(region => region.id === unit.regionId)?.adjacentRegionIds.length)?.regionId;
+    const destination = state.regions.find(region => region.id === origin)?.adjacentRegionIds[0];
+    if (origin && destination) routes.push({ kind: 'reinforce', origin, destination, fixture: true },
+      { kind: 'retreat', origin: destination, destination: origin, fixture: true });
+  }
+  return [...new Map(routes.map(route => [JSON.stringify(route), route])).values()];
+}
+
+export function DivisionFlag({ country, number, count = 1 }: { country: string; number?: number; count?: number }) {
+  return <span className="flag-counter"><NationalFlag country={country}/><b>{number}</b>
+    {count > 1 && <small aria-label={count + ' grouped divisions'}>×{count}</small>}
+  </span>;
+}
+
+export function CampaignMarkers({ campaign, view, size, anchors, orders, locatedId, onInspect, onOpen }: {
+  campaign: Campaign; view: WorldCamera; size: AtlasSize; anchors: Map<string, GeographicPosition>;
+  orders: boolean; locatedId?: string; onInspect: (id: string) => void; onOpen: (ids: string[]) => void;
+}) {
+  const units = useMemo(() => campaignUnits(campaign.state), [campaign.state]);
+  const numbers = useMemo(() => openingNumbers(campaign.scenario.fixture.divisions), [campaign.scenario]);
+  const displayUnits = useMemo(() => campaign.markerStress && units.length
+    ? Array.from({ length: 90 }, (_, index) => ({ ...units[index % units.length], id: `synthetic-${index}` }))
+    : units, [campaign.markerStress, units]);
+  const routes = useMemo(() => orders ? campaignRoutes(campaign, units) : [], [campaign, orders, units]);
+  const at = (id?: string | null) => {
+    const coordinate = id ? anchors.get(id) : undefined;
+    return coordinate ? projectWorld(view, size, coordinate, 'flat') : null;
+  };
+  const ranks = new Map<string, number>();
+  const groups: { x: number; y: number; ids: string[] }[] = [];
+  const ordered = locatedId ? [...displayUnits].sort((a, b) => Number(b.id === locatedId) - Number(a.id === locatedId)) : displayUnits;
+  const located = units.find(unit => unit.id === locatedId);
+  for (const unit of ordered) {
+    if (!unit.regionId) continue;
+    const point = at(unit.regionId);
+    if (!point || point.x < 0 || point.y < 0 || point.x > size.width || point.y > size.height) continue;
+    // In close detail, typeset a compact formation strip around the shared province pin.
+    if (view.zoom >= 24 && !campaign.markerStress) {
+      const index = ranks.get(unit.regionId) ?? 0;
+      ranks.set(unit.regionId, index + 1);
+      const count = units.filter(entry => entry.regionId === unit.regionId).length;
+      if (located && unit.regionId === located.regionId) {
+        // Reserve the province pin for the formation the player asked to locate.
+        if (unit.id !== locatedId) {
+          const slot = index - 1;
+          point.x += ((slot % 2) * 2 - 1) * Math.ceil(index / 2) * 66;
+        }
+      } else {
+        point.x += (index % 3 - (Math.min(count, 3) - 1) / 2) * 66;
+        point.y += (Math.floor(index / 3) - (Math.ceil(count / 3) - 1) / 2) * 56;
+      }
+      point.x = Math.max(32, Math.min(size.width - 32, point.x));
+      point.y = Math.max(28, Math.min(size.height - 28, point.y));
+    }
+    point.x = Math.max(32, Math.min(size.width - 32, point.x));
+    point.y = Math.max(28, Math.min(size.height - 28, point.y));
+    const near = groups.find(group => Math.abs(group.x - point.x) < 65 && Math.abs(group.y - point.y) < 55);
+    if (near) {
+      near.ids.push(unit.id);
+    } else groups.push({ ...point, ids: [unit.id] });
+  }
+  const liveRoutes = routes.filter(route => !route.fixture);
+  const examples = routes.filter(route => route.fixture);
+  const regionName = (id?: string | null) => campaign.state.regions.find(region => region.id === id)?.name;
+  const reportRoute = liveRoutes[0] ?? examples[0];
+  return <>
+    {orders && <div className="geo-order-feedback" role="status">
+      <strong>{liveRoutes.length ? `${liveRoutes.length} order route${liveRoutes.length === 1 ? '' : 's'}` : 'No current orders'}</strong>
+      {examples.length > 0 && <span> · {examples.length} review fixtures</span>}
+      {reportRoute && <span className="geo-route-description">{orderStyle[reportRoute.kind].label} · {regionName(reportRoute.origin)} → {regionName(reportRoute.destination)}</span>}
+    </div>}
+    {orders && <svg className="geo-orders" viewBox={`0 0 ${size.width} ${size.height}`} aria-hidden="true">
+      {routes.map((route, i) => {
+        const start = at(route.origin), end = at(route.destination);
+        if (!end) return null;
+        const style = orderStyle[route.kind];
+        const dx = end.x - (start?.x ?? end.x), dy = end.y - (start?.y ?? end.y);
+        const length = Math.hypot(dx, dy) || 1;
+        // Opposing routes bend to their own left, separating their symbols.
+        const bend = start ? Math.min(34, Math.max(18, length / 3)) : 0;
+        const midX = end.x - dx / 2 - dy / length * bend;
+        const midY = end.y - dy / 2 + dx / length * bend;
+        return <g key={i} data-geo-order={route.kind} data-fixture={route.fixture || undefined}><title>{style.label}{route.fixture ? ' (fixture)' : ''}</title>
+          {start && <path d={`M${start.x} ${start.y}Q${midX} ${midY} ${end.x} ${end.y}`} strokeDasharray={style.dash} />}
+          <text x={midX} y={midY} textAnchor="middle">{style.symbol}</text>
+        </g>;
+      })}
+    </svg>}
+    <div className="geo-counters" data-marker-roster={displayUnits.length} data-marker-visible={groups.reduce((total, group) => total + group.ids.length, 0)}>
+      {groups.map(group => {
+        const representative = group.ids.find(id => locatedId === id)
+          ?? group.ids.find(id => campaign.selectedUnits.includes(id)) ?? group.ids[0];
+        const province = displayUnits.find(unit => unit.id === representative)!.regionId!;
+        const number = campaign.markerStress ? Number(representative.slice(10)) + 1 : numbers.get(representative);
+        return <button type="button" key={group.ids[0]} style={{ left: group.x, top: group.y }}
+        data-representative={representative} data-members={group.ids.join(' ')} aria-pressed={group.ids.some(id => campaign.selectedUnits.includes(id))}
+        aria-label={`Division ${number} · ${group.ids.length} ${group.ids.length === 1 ? 'division' : 'divisions'} near ${campaign.state.regions.find(region => region.id === province)?.name}`}
+        data-geo-counter="" data-located={representative === locatedId || undefined} disabled={campaign.markerStress} onKeyDown={event => event.stopPropagation()}
+        onClick={() => { onInspect(province); onOpen(group.ids); }}>
+        {representative === locatedId && <span className="geo-located-name">Located · Division {number}</span>}
+        <DivisionFlag country={campaign.state.playerCountryId!} number={number} count={group.ids.length}/></button>;
+      })}
+    </div>
+  </>;
+}
+
+export function CampaignUnitList({ campaign, open, onProvince, onClose }: { campaign: Campaign; open: string[]; onProvince: (id: string) => void; onClose: () => void }) {
+  const units = useMemo(() => campaignUnits(campaign.state), [campaign.state]);
+  const numbers = useMemo(() => openingNumbers(campaign.scenario.fixture.divisions), [campaign.scenario]);
+  if (!open.length) return null;
+  return <div className="geo-counter-detail" aria-label="Formations in counter">
+    <div className="formation-title"><h3>Formations</h3><button type="button" onClick={onClose}>Close formations</button></div>
+    <ul>{units.filter(unit => open.includes(unit.id)).map(unit => <li key={unit.id}>
+      <button type="button" data-unit={unit.id} aria-pressed={campaign.selectedUnits.includes(unit.id)} onClick={() => { campaign.toggleUnit(unit.id); if (unit.regionId) onProvince(unit.regionId); }}>
+        <DivisionFlag country={campaign.state.playerCountryId!} number={numbers.get(unit.id)}/>
+        <span><strong>Division {numbers.get(unit.id)}</strong><br/>{campaign.state.regions.find(region => region.id === unit.regionId)?.name} · {unit.strength.toLocaleString()} · {unit.status}</span>
+        <span className="geo-pick-state">{campaign.selectedUnits.includes(unit.id) ? '✓ Selected' : 'Select'}</span>
+      </button>
+    </li>)}</ul>
+    <details><summary>Formation identifiers</summary>{units.filter(unit => open.includes(unit.id)).map(unit => <p key={unit.id}><code>{unit.id}</code></p>)}</details>
+  </div>;
+}
+
+export function OrdersKey({ fixtures }: { fixtures: boolean }) {
+  return <p className="geo-orders-key">{Object.values(orderStyle).map(style => `${style.symbol} ${style.label}`).join(' · ')}
+    {fixtures && ' · Reinforcement and retreat examples are review fixtures.'}</p>;
 }

@@ -43,8 +43,15 @@ async function play(browser, width, height, id) {
     await page.getByRole('group', { name: 'Map of the 46 playable provinces' }).waitFor();
     assert.equal(await page.locator('.europe-provinces path[data-province]').count(), 46);
     for (const province of await page.locator('.europe-provinces path[data-province]').all()) assert.ok((await province.getAttribute('d')).length > 0);
+    await page.locator(`.geo-counters [data-flag="${id}"]`).first().waitFor();
+    assert.equal(await page.locator(`.geo-counters [data-flag]:not([data-flag="${id}"])`).count(), 0);
+    if (width < height && process.env.HEARTLAND_BROWSER_OUTPUT) {
+      await mkdir(process.env.HEARTLAND_BROWSER_OUTPUT, { recursive: true });
+      await page.locator('[data-geo-counter]').first().screenshot({ path: join(process.env.HEARTLAND_BROWSER_OUTPUT, 'flag-' + id + '.png') });
+    }
     if (id === 'fra') {
       await capture(page, `world04-europe-${width}x${height}.png`);
+      await button(page, 'Details').click();
       await page.getByLabel('Map view').selectOption('fra');
       await page.getByLabel('Province', { exact: true }).selectOption('fra-cor');
       await page.getByText('Province connections', { exact: true }).click();

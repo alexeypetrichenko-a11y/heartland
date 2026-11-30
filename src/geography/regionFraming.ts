@@ -1,6 +1,6 @@
 import type { AtlasCountry, AtlasPoint, AtlasSize } from './atlas';
 import type { GeographicBounds, GeographicPosition } from './types';
-import { desiredProjection, globeRadius, initialWorldCamera, placeWorldPoint, positionWorldCamera, projectWorld, wrapLongitude, type WorldCamera } from './worldCamera.ts';
+import { desiredProjection, globeRadius, initialWorldCamera, northScale, placeWorldPoint, positionWorldCamera, projectWorld, wrapLongitude, type WorldCamera } from './worldCamera.ts';
 
 export const MAX_REGION_FIT_ZOOM = 64;
 export type ScreenRect = { left: number; top: number; right: number; bottom: number };
@@ -99,4 +99,22 @@ export function regionCameraTarget(flatOnly: boolean, size: AtlasSize, country: 
     if (best) return best;
   }
   return positionWorldCamera(initialWorldCamera(flatOnly), size, focus, 1);
+}
+
+/** Frame the catalog's main territory around the actual map center, including nearby islands. */
+export function centeredCountryCamera(flatOnly: boolean, size: AtlasSize, country: AtlasCountry) {
+  const [w, s, e, n] = country.mainBounds ?? country.bbox;
+  const focus: GeographicPosition = [wrapLongitude((w + e) / 2), (s + n) / 2];
+  // A regional shortcut can open detail even on a short landscape viewport where
+  // free zoom would still show the globe. Broad and polar extents keep the globe fitter.
+  if (e - w > 35 || n - s > 24 || Math.abs(focus[1]) >= 75) return regionCameraTarget(flatOnly, size, country);
+  const camera: WorldCamera = { ...initialWorldCamera(flatOnly), focus, projection: 'flat' };
+  const scale = northScale(camera, size);
+  const eastScale = scale * (flatOnly ? 1 : Math.cos(focus[1] * Math.PI / 180));
+  // Leave room for the 44px Borders control and its inset at the edge of the map.
+  // Cap the extra clearance on short screens to keep the regional view usable.
+  const verticalInset = Math.max(size.height * .08, Math.min(52, size.height * .13));
+  const zoom = Math.min(size.width * .84 / ((e - w) * eastScale), (size.height - 2 * verticalInset) / ((n - s) * scale));
+  const fittedZoom = Math.max(1, Math.min(MAX_REGION_FIT_ZOOM, zoom));
+  return { ...camera, zoom: fittedZoom, regionalExitZoom: fittedZoom * .82 };
 }

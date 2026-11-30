@@ -2,9 +2,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import type { AtlasCatalog } from './atlas.ts';
-import { MAX_REGION_FIT_ZOOM, regionCameraTarget, type ScreenRect } from './regionFraming.ts';
+import { MAX_REGION_FIT_ZOOM, centeredCountryCamera, regionCameraTarget, type ScreenRect } from './regionFraming.ts';
 import type { GeographicBounds, GeographicFeature, GeographicPosition } from './types';
-import { desiredProjection, projectWorld } from './worldCamera.ts';
+import { desiredProjection, dragWorldCamera, moveWorldCamera, projectWorld, resizeWorldCamera } from './worldCamera.ts';
 
 const catalog = JSON.parse(readFileSync(new URL('../../public/atlas/political.json', import.meta.url), 'utf8')) as AtlasCatalog;
 const country = (code: string) => catalog.countries.find(record => record.id === `ne:admin0:${code}`)!;
@@ -90,4 +90,38 @@ test('changing the card size changes the fit and a WebGL fallback can still fram
   assert.ok(projectWorld(flat, portrait, [2.35, 48.86])!.y < portraitObstacles[0].top - 4);
   assert.equal(regionCameraTarget(false, landscape, france, landscapeObstacles).projection, 'flat',
     'space beside the bottom controls can admit a flat fit in landscape');
+});
+
+test('Regions and Home center all six main territories with padding in short and tall map frames', () => {
+  for (const code of ['FRA', 'DEU', 'GBR', 'ITA', 'POL', 'TUR']) {
+    const entry = country(code);
+    const [w, s, e, n] = entry.mainBounds!;
+    for (const size of [portrait, landscape, { width: 667, height: 159 }, { width: 1280, height: 650 }]) {
+      for (const fallback of [false, true]) {
+        const camera = centeredCountryCamera(fallback, size, entry);
+        assert.equal(camera.projection, 'flat');
+        const midpoint = projectWorld(camera, size, [(w + e) / 2, (s + n) / 2])!;
+        assert.ok(Math.abs(midpoint.x - size.width / 2) < 1 && Math.abs(midpoint.y - size.height / 2) < 1, code);
+        for (const lon of [w, e]) for (const lat of [s, n]) {
+          const p = projectWorld(camera, size, [lon, lat])!;
+          assert.ok(p.x >= size.width * .079 && p.x <= size.width * .921 &&
+            p.y >= size.height * .079 && p.y <= size.height * .921, code);
+        }
+      }
+    }
+  }
+});
+
+test('country fit survives a small pan and resize in short landscape, then exits detail on zoom out', () => {
+  const size = { width: 667, height: 160 };
+  const center = { x: 333, y: 80 };
+  for (const code of ['FRA', 'DEU', 'GBR', 'ITA', 'POL', 'TUR']) {
+    const fitted = centeredCountryCamera(false, size, country(code));
+    const panned = dragWorldCamera(fitted, size, center, { x: center.x + 6, y: center.y });
+    assert.equal(panned.projection, 'flat', code);
+    const resized = resizeWorldCamera(panned, { ...size, height: 158 });
+    assert.equal(resized.zoom, fitted.zoom, code);
+    assert.equal(resized.projection, 'flat', code);
+    assert.equal(moveWorldCamera(panned, size, center, center, 1).projection, 'globe', code);
+  }
 });

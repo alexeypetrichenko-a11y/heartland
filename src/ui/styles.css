@@ -939,19 +939,15 @@ li {
   cursor: grabbing;
 }
 .atlas-view { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
-.atlas-heading { display: flex; flex: none; align-items: center; gap: 10px; padding: 0 16px 8px; }
-.atlas-heading > div { flex: 1; min-width: 0; }
-.atlas-heading h2 { margin: 0; font-size: 1.05rem; }
-.atlas-heading p { margin: 2px 0 0; color: var(--color-muted); font-size: .75rem; }
-.atlas-heading button { min-height: 44px; min-width: 44px; padding: 0 12px; font-size: .85rem; border-radius: 12px; }
 .atlas-frame { position: relative; flex: 1; min-height: 0; margin: 0 16px; overflow: hidden; border: 1px solid var(--color-border); border-radius: 20px; background: #122331; }
 .atlas-startup { flex: 1; display: grid; place-items: center; min-height: 200px; color: var(--color-muted); }
 .atlas-loading { position: absolute; inset: 0; z-index: 2; display: grid; place-items: center; background: var(--color-background); color: var(--color-muted); pointer-events: none; }
-.atlas-home .atlas-caption { padding-bottom: max(12px, env(safe-area-inset-bottom)); }
+
 .atlas-viewport { position: absolute; inset: 0; touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; background: radial-gradient(ellipse at center, #182d43, #0b1724); }
 .atlas-viewport:focus-visible { outline: 2px solid var(--color-accent); outline-offset: -3px; }
 .atlas-viewport:active { cursor: grabbing; }
-.atlas-svg, .atlas-globe, .atlas-globe-layer { position: absolute; inset: 0; display: block; width: 100%; height: 100%; pointer-events: none; }
+.atlas-flat-surface { position: absolute; pointer-events: none; }
+.atlas-svg, .atlas-label-surface, .atlas-globe, .atlas-globe-layer { position: absolute; inset: 0; display: block; width: 100%; height: 100%; pointer-events: none; }
 .atlas-frame .atlas-controls { position: absolute; right: 6px; top: 6px; margin: 0; border: 1px solid var(--color-border); box-shadow: 0 2px 8px #0a111966; }
 .atlas-zoom { position: absolute; right: 12px; bottom: 10px; padding: 3px 7px; border-radius: 6px; background: #101b27dd; color: var(--color-muted); font-size: .75rem; pointer-events: none; }
 .atlas-layer-controls { position: absolute; left: 8px; bottom: 8px; display: flex; gap: 6px; }
@@ -989,7 +985,7 @@ li {
 @media (max-height: 24rem) {
   .atlas-frame .atlas-controls { flex-direction: row; }
 }
-.atlas-caption { flex: none; padding: 8px 18px; font-size: .72rem; color: var(--color-muted); }
+.atlas-caption { position: absolute; top: 4px; left: 4px; max-width: 68%; padding: 4px 8px; background: var(--color-surface); border-radius: 6px; font-size: .72rem; color: var(--color-muted); }
 .atlas-caption p { margin: 0; }
 .atlas-region-caption #atlas-status { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .atlas-caption button { min-height: 44px; margin-top: 4px; }
@@ -1384,3 +1380,132 @@ li {
 .military-preview dl { margin-block: .35rem; }
 .military-preview dd { margin-inline-start: 0; }
 .military-preview dt { color: var(--color-muted); }
+
+.geo-map-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; margin: .5rem 0 1rem; }
+.geo-map-actions button, .geo-counter-detail button, .geo-military-selection button { min-height: 44px; }
+.geo-counters, .geo-orders { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.geo-counters button { position: absolute; transform: translate(-50%, -50%); pointer-events: auto; min-width: 44px; min-height: 44px; padding: 0 .35rem; background: #132a42; color: #fff; border: 2px solid #d4ebff; border-radius: 8px; font-weight: 700; }
+.geo-counters button[aria-pressed=true], .geo-counter-detail button[aria-pressed=true] { outline: 2px solid #f8cc76; outline-offset: 1px; }
+.geo-orders path { stroke: #fff5d5; stroke-width: 3; fill: none; }
+.geo-orders text { fill: #fff5d5; stroke: #1a2231; paint-order: stroke; stroke-width: 4; font-size: 22px; font-weight: 800; }
+.geo-counter-detail { position: absolute; left: .5rem; bottom: 3.6rem; width: min(19rem, calc(100% - 5rem)); max-height: 46%; overflow: auto; overscroll-behavior: contain; touch-action: pan-y; background: #142639; color: #fff; padding: .5rem; border-radius: .5rem; border: 1px solid #819cb3; }
+.geo-counter-detail ul, .geo-military-selection ul { margin: .5rem 0; padding-left: 1.2rem; }
+.geo-counter-detail button { width: 100%; text-align: left; }
+.geo-military-selection { margin-bottom: .75rem; }
+.geo-military-selection summary, .geo-military-selection label { display: inline-flex; align-items: center; min-height: 44px; }
+.geo-military-selection li { margin-bottom: .5rem; }
+.geo-orders-key { flex-basis: 100%; margin: 0; }
+.geo-review-build { overflow-wrap: anywhere; font-size: .85rem; padding: .5rem max(1rem, env(safe-area-inset-left)); }
+.atlas-slot, .atlas-host { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.campaign-atlas .geo-map-actions { padding-inline: 16px; }
+.campaign-atlas .europe-map { flex: none; }
+.campaign-atlas .region-summary button { min-height: 44px; }
+
+/* The atlas occupies the remaining dynamic viewport. Only open information panels scroll. */
+.geographic-game { max-width: none; }
+.geographic-game .game-topbar { position: relative; z-index: 5; padding-block: calc(2px + env(safe-area-inset-top)) 2px; border-bottom: 1px solid var(--color-border); }
+.geographic-game .brand { display: flex; align-items: center; gap: 8px; color: var(--color-text); font-size: .94rem; letter-spacing: 0; text-transform: none; }
+.national-flag { width: 26px; height: 17px; flex: none; border-radius: 1px; }
+.geographic-game .game-meta { border: none; padding: 0; font-weight: 650; }
+.geographic-game .game-meta div:last-child { display: none; }
+.geographic-game .icon-button { border: 0; border-radius: 4px; font-size: 1.22rem; background: transparent; }
+.campaign-menu { position: absolute; right: max(6px,env(safe-area-inset-right)); top: 100%; display: grid; gap: 5px; padding: 12px; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: 6px; }
+.geographic-game .game-nav { padding-block: 0 env(safe-area-inset-bottom); }
+.geographic-game .game-nav button { min-height: 48px; border-radius: 0; }
+.geographic-game .game-nav button[aria-current='page'] { box-shadow: inset 0 2px var(--color-accent); background: #1c2b39; }
+.campaign-atlas-slot { overflow: hidden; }
+.atlas-view { position: relative; }
+.geographic-game .atlas-frame { margin: 0; border: 0; border-radius: 0; }
+.atlas-home .game-main, .atlas-setup .game-main { padding-bottom: env(safe-area-inset-bottom); }
+.atlas-home .game-title small { color: var(--color-muted); font-size: .72rem; }
+.atlas-setup .game-title .brand { font-size: .94rem; }
+.atlas-pickers { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; padding: 2px 10px 5px; }
+.atlas-pickers > div { min-width: 0; }
+.atlas-pickers label { display: block; color: var(--color-muted); font-size: .75rem; }
+.atlas-pickers select { width: 100%; min-height: 44px; font-size: 1rem; }
+.atlas-viewport { overscroll-behavior: none; -webkit-touch-callout: none; }
+.campaign-atlas .europe-provinces { height: 100%; margin: 0; background: transparent; }
+.geo-toolbar { display: grid; grid-template-columns: repeat(5,minmax(0,9rem)); justify-content: center; gap: 4px; padding: 3px 4px; flex: none; background: #142330; border-top: 1px solid #40505b; }
+.geo-toolbar button { display: flex; min-width: 0; min-height: 44px; align-items: center; justify-content: center; gap: 4px; padding: 0 2px; border: 1px solid #647584; border-radius: 6px; background: #293b49; color: #fff; font-size: .81rem; font-weight: 600; touch-action: manipulation; }
+.geo-toolbar button span { font-size: 1.1rem; }
+.geo-toolbar button:is([aria-expanded=true],[aria-pressed=true]) { background: #e9ba68; border-color: #ffdb98; color: #162330; }
+.geo-toolbar button:disabled { opacity: 1; color: #96a5af; background: #1c2a35; border-color: #40505b; }
+.geographic-game {
+  position: fixed;
+  top: var(--geo-visible-top, 0px);
+  left: var(--geo-visible-left, 0px);
+  width: min(100vw, var(--geo-visible-width, 100vw));
+  height: min(100dvh, var(--geo-visible-height, 100dvh));
+  isolation: isolate;
+}
+.geographic-game:has(> .game-nav) { display: grid; grid-template-rows: auto auto minmax(0,1fr) auto; }
+.geographic-game > .game-topbar { grid-row: 1; }
+.geographic-game > .save-indicator { grid-row: 2; }
+.geographic-game > .game-main { grid-row: 3; isolation: isolate; }
+.geographic-game > .game-nav { grid-row: 4; position: relative; z-index: 1; }
+.game-title:has(.geo-review-trigger) { position: relative; padding-bottom: 14px; min-height: 44px; }
+.game-topbar .game-title .geo-review-trigger { position: absolute; inset: 0; width: 100%; min-height: 44px; display: flex; align-items: flex-end; justify-content: flex-start; border: 0; background: transparent; padding: 0; color: #e9ba68; font-size: .71rem; text-decoration: underline; }
+.geo-review-diagnostics dialog { width: min(30rem,90vw); max-height: 72dvh; overflow: auto; background: #142330; color: white; padding: 1rem; }
+.geo-review-diagnostics pre { white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+.atlas-inspection-strip { flex: none; background: var(--color-surface); }
+.atlas-inspection-strip .atlas-selection-panel { position: static; width: 100%; max-height: 20dvh; align-items: center; margin: 0; padding: 2px 8px; border: none; border-radius: 0; }
+.atlas-inspection-strip .atlas-inspection-facts { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; }
+.atlas-inspection-strip .atlas-inspection-facts h3 { margin: 0; }
+.geo-drawer { position: absolute; z-index: 6; top: 8px; left: 8px; bottom: 8px; width: min(320px,95%); padding: 0 14px 14px; overflow: auto; overscroll-behavior: contain; touch-action: pan-y; background: #142330fa; border: 1px solid #536678; border-radius: 8px; box-shadow: 0 5px 16px #0a142166; }
+.geo-drawer header { display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; background: #142330; border-bottom: 1px solid #465662; z-index: 1; }
+.geo-drawer header strong { font-size: .78rem; color: #edd19e; text-transform: uppercase; letter-spacing: .1em; }
+.geo-drawer header button { min-width: 58px; font-size: .9rem; margin-block: 2px; }
+.geo-drawer :is(label,summary) { min-height: 44px; align-content: center; }
+.geo-drawer > label { display: block; }
+.geo-drawer section { margin-block: 10px; }
+.geo-drawer .europe-map { overflow: visible; padding: 0; }
+.geo-drawer .europe-map-controls { grid-template-columns: 1fr; gap: 2px; }
+.geo-drawer button { min-height: 44px; }
+.geo-drawer .geo-counter-detail { position: static; width: auto; max-height: none; overflow: visible; padding: 0; border: 0; background: none; }
+.formation-title { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.geo-drawer .formation-title button { width: auto; }
+.geo-counter-detail li button[aria-pressed=true] { background: #38434b; color: #ffdc99; }
+.geo-counter-detail ul { list-style: none; padding: 0; }
+.geo-counter-detail li { margin: 4px 0; }
+.geo-selection-total { margin-top: 8px; color: var(--color-accent); }
+.geo-counters button { display: grid; place-items: center; width: 62px; height: 52px; touch-action: none; padding: 0; background: transparent; border: 0; border-radius: 2px; }
+.geo-counters button[aria-pressed=true] { outline: none; }
+.flag-counter { position: relative; display: grid; place-items: center; width: 48px; height: 32px; border: 1px solid #f7f4dc; box-shadow: 0 1px 4px #101c28; background: #1d2933; }
+.flag-counter svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.flag-counter b { position: relative; color: white; font: 900 25px/1 system-ui; text-shadow: 0 1px 2px #000; -webkit-text-stroke: 3px #0a1016; paint-order: stroke fill; }
+.flag-counter small { position: absolute; top: -9px; right: -8px; border-radius: 3px; padding: 1px 3px; background: #142637; color: #fff; border: 1px solid #b4c9cf; font: 800 13px/1.1 system-ui; }
+.geo-counters [aria-pressed=true] .flag-counter { outline: 3px solid #ffd273; outline-offset: 2px; }
+.geo-located-name { position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); white-space: nowrap; border-radius: 4px; padding: 3px 6px; background: #ffdc99; color: #15202b; }
+.geo-counters [data-located=true] { z-index: 1; }
+.geo-order-feedback,.geo-stress-note { position: absolute; left: 4px; bottom: 4px; max-width: calc(100% - 72px); padding: 3px 7px; border-radius: 5px; background: #142330ed; color: white; font-size: .78rem; pointer-events: none; }
+.geo-route-description { display: block; }
+.geo-counter-detail li button { display: flex; align-items: center; gap: 8px; padding: 8px 5px; }
+.geo-counter-detail li .flag-counter { flex: none; width: 56px; height: 38px; }
+.geo-counter-detail li .flag-counter b { font-size: 29px; }
+.geo-pick-state { flex: none; white-space: nowrap; margin-left: auto; font-size: .8rem; }
+.geo-selection-actions { display: flex; gap: 5px; margin-block: 4px; }
+.geo-military-selection ul { list-style: none; padding: 0; }
+.geo-military-selection label { gap: 8px; }
+.geo-military-selection label .flag-counter { flex: none; }
+.geo-military-selection h3 { margin-block: 4px; }
+.geo-counters button:disabled { opacity: 1; }
+.geo-stress-note { bottom: 71px; }
+.geo-military-selection { flex: none; grid-column: 1/-1; margin: 0; padding: 0 10px 4px; }
+.geo-military-selection summary { display: list-item; align-content: center; cursor: pointer; }
+.geo-military-selection li { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+.geo-military-selection input { accent-color: var(--color-accent); }
+@media (max-width: 48rem) {
+  .geo-drawer { left: 0; right: 0; top: auto; bottom: 0; width: auto; max-height: min(82%,32rem); border-radius: 14px 14px 0 0; }
+  .geo-toolbar button { gap: 3px; font-size: .75rem; }
+}
+@media (orientation:landscape) and (max-height:32rem) {
+  .geo-drawer { left: auto; width: min(320px,60%); top: 0; max-height: none; }
+  .geographic-game .game-nav button { min-height: 44px; flex-direction: row; gap: 6px; }
+}
+
+.geo-counter-detail li button > span:nth-child(2) { min-width: 0; overflow-wrap: anywhere; }
+.geo-military-selection li label { flex: 1; min-width: 0; }
+.geo-military-selection li label > span:last-child { min-width: 0; overflow-wrap: anywhere; }
+.geo-military-selection li > button { flex: none; white-space: nowrap; padding-inline: 9px; }
+
+.geo-military-selection details:not([open]) ~ ul li[data-selected=false] { display: none; }
