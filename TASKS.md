@@ -334,5 +334,15 @@ The owner merged the atlas through MAP-01C. MAP-01D administrative region inspec
 
 ### MIL-00R — Recovery and replenishment
 
-- [ ] Design depleted division recovery, recruitment constraints, manpower replenishment, recovery duration, budget impacts and future logistics integration.
-- [ ] Validate military sustainability at 52, 104 and 156 weeks. The current engine retains personnel and readiness state indefinitely unless a later approved rule changes it.
+- [x] Record owner approval of hybrid combat model C for a future `strategic-land-v2` (2026-11-30): offensives from 25% of nominal strength, collective retreat after losing 20% of committed strength, individual withdrawal after 30%, disorganised below 25%, one recovery week, no extra effectiveness penalties. Not implemented; current matches use `strategic-land-v1`. [Readiness and retreat](docs/military/MIL-00R-READINESS.md)
+
+- [x] Accept MIL-00R design: B1 and hybrid C, R-36 distinct Hold labels, paired v2/recovery for new matches, E-14 model B and complementary B1 defaults including provisional 0.6 recurring cost. R-3 withdrawn. [Final decision matrix](docs/military/MIL-00R-FINAL.md). Production integration and physical acceptance remain separate.
+- [ ] Validate military sustainability at 52, 104 and 156 weeks. The current engine retains personnel and readiness state indefinitely unless a later approved rule changes it. An isolated six-country study is ready for review; acceptance needs the implemented engine. [Scenario results](docs/military/MIL-00R-data/SCENARIOS.md)
+- [ ] After approval: MIL-00R-ENGINE (adapter, recovery save block, the revision 3 retreat and eligibility rules under a new pinned rules id), then MIL-00R-UX after GEO-01 and MIL-00-UX.
+
+### MIL-ECO — War economy (provisional, not scheduled)
+
+- [ ] Review the war economy architecture and decisions E-1 to E-16 before any MIL-ECO-01 to MIL-ECO-04 work. [Architecture](docs/military/MIL-ECO-ARCHITECTURE.md)
+### ECO-REVIEW-01 — Economic resilience, input substitution and sanctions (approved future study)
+
+- [ ] Trace France/Poland embargo divergence, fixed input recipes, bottlenecks, domestic adaptation, trade substitution, inflation/nominal GDP and default under extreme shocks. Complete before unrestricted worldwide dual-use embargoes become a player or AI tool. Separate from MIL-00R and MIL-ECO implementation.
