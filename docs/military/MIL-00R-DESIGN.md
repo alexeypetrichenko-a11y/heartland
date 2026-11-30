@@ -5,6 +5,10 @@
 - **Revision 1** (PR #42, on `6f41cdc` before PR #41 merged) is kept and extended, not replaced. Its three tools reproduce byte for byte on the merged main; the engine cross-check now runs directly on main.
 - **Revision 2 adds:** a comparison of four player-control models, a national recruitment policy ladder, the delivery backlog rule, an explicit restriction list including maritime transport, the integration requirements for Codex, and a six-country war-economy study at 52, 104 and 156 weeks (`tools/mileco_scenarios.ts`).
 - **Scope:** this document is the **immediate** milestone. Future war-economy features (military industry, inventories, mobilisation, research) are in [MIL-ECO-ARCHITECTURE.md](MIL-ECO-ARCHITECTURE.md) and are not proposed for implementation now.
+- **Revision 3** ([MIL-00R-READINESS.md](MIL-00R-READINESS.md)) follows the owner's feedback on readiness and retreat.
+  - It **withdraws the 90% readiness bar (R-3)**.
+  - It proposes a hybrid retreat model: retreat after losing 20% of the strength committed to the engagement, a 30% limit per division, a 25% floor, attacks allowed from 25%, and no extra penalty.
+  - It adds decisions R-24 to R-35. Where this document still mentions the 90% bar, revision 3 takes precedence.
 - **P0 numbers:** illustrative proposals. None is adopted until the owner decides (section 7).
 
 ## Summary
@@ -35,6 +39,7 @@
 
   All money and bond audits passed in every week of 75 runs; repeated runs are identical.
 - **New finding: payment on delivery.** The economy pays only for goods it receives. An undelivered replacement order must stay as a backlog, otherwise replacements would get their equipment free.
+- **Revision 3: weakened divisions may attack.** Under the candidate hybrid rules, full-strength combat is unchanged (all six approved cases are identical). Weakened divisions and coalitions can attack and win, and no exploit tested gains anything. Wars then run on with weaker divisions at the same fiscal cost, leaving a larger army to rebuild ([MIL-00R-READINESS.md](MIL-00R-READINESS.md)).
 - **Expansion path:**
   - **B2:** returning wounded, new divisions, and a link between the military budget and the size of the army.
   - **Then the war economy** (MIL-ECO-01 to 04): equipment from the military industry, inventories, mobilisation, research.
@@ -72,7 +77,7 @@
 | 23,750 (95%) | 5 | 4,101 |
 | 25,000 (100%) | 7 | 5,583 |
 
-A division topped up just above 80% is accepted for a new attack but retreats after one week. The readiness bar for a new attack should therefore sit above the retreat floor (decision R-3). The AI should also wait for a fuller refit.
+A division topped up just above 80% is accepted for a new attack but retreats after one week. Revision 2 concluded that the readiness bar should sit above the retreat floor (decision R-3). **Revision 3 removes the cause instead.** Retreat is measured against the strength a division commits with, so a refitted 80% division fights a normal engagement, and attacks are allowed from 25% ([MIL-00R-READINESS.md](MIL-00R-READINESS.md)).
 
 ### 1.3 Economy engine (main, unchanged)
 
@@ -397,10 +402,10 @@ The plan is computed once and given to both sides, so the game and the economy a
 - **What a replacement changes.** A replacement raises manpower only.
   - The retained baseline (25,000) and the earliest commitment week do not change.
   - The retreat floor stays at 80% of the baselines.
-- **Eligibility for a new attack or reinforcement.** Under recovery rules it requires both of these:
+- **Eligibility for a new attack or reinforcement (revision 3).** Under recovery rules it requires both of these:
   - the earliest commitment week has been reached;
-  - manpower is at least the readiness bar (P0 90%) times the baseline.
-- **Engine change.** This adds one parameter to PR #41's eligibility check, used only when recovery is pinned.
+  - manpower is at least the minimum attack strength (candidate 25% of the baseline; revision 2's 90% bar is withdrawn).
+- **Engine change.** The retreat and eligibility changes are listed in [MIL-00R-READINESS.md](MIL-00R-READINESS.md) section 9. They are used only when the new rules are pinned.
 - **Defence.** Recovering and depleted divisions still defend, as in MIL-00.
 - **Reorganising at a lower strength (resetting the baseline) is not proposed** (decision R-12). It would let worn divisions fight on until they are ground away.
 
@@ -456,7 +461,11 @@ The plan is computed once and given to both sides, so the game and the economy a
 These are the only items proposed for implementation now. They assume the decisions in section 7 are taken as proposed.
 
 1. **Adapter module** (game side, pure, no React or storage): `planRecovery(frozen game, economy summary of W−1)` and `applyRecovery(game after land, plan)`. Integer PE; floors with remainders kept in the depot; proportional shares within a priority tier; no ID or order tie-breaks in amounts.
-2. **Land engine:** one eligibility parameter (readiness bar, R-3) used only when the recovery rules are pinned; a `refitAllowance(division)` answer that encodes section 3.9 (engaged, suspended, retreating this week, encircled, surrendered, embarked, displaced, allied territory). Combat arithmetic, retreat floor and baselines are unchanged.
+2. **Land engine:**
+   - the revision 3 readiness and retreat changes ([MIL-00R-READINESS.md](MIL-00R-READINESS.md) section 9): committed strength per participant, engagement-relative side retreat, per-division limit, floor, minimum attack strength and bands, under a new pinned rules id;
+   - a `refitAllowance(division)` answer that encodes section 3.9 (engaged, suspended, retreating this week, encircled, surrendered, embarked, displaced, allied territory).
+
+   Combat arithmetic and the approved calibration are unchanged.
 3. **Economy channel:** `set-mobilization` per own controlled province; one-time cost through the R-14 choice; recurring cost above funded strength through the R-9 choice; the delivery backlog kept in the adapter state. No economy save change.
 4. **Settlement:** compute the plan once; pass its effects through `advanceWeekTogether({ effects })`; apply it inside `advanceGame` after land resolution; both commit or neither.
 5. **Saves:** the version-pinned `recovery` block (section 5.1) in strategic version-2 saves; validation of every field and of the weekly identity; strategic saves without the block replay exactly; legacy version-1 saves untouched.
@@ -642,7 +651,7 @@ Limited conflict (all six): every loss replaced, 0.06–0.13% of one year's GDP,
 |---|---|---|---|
 | R-1 | Model | A, B (B1) or C | **B1**, with the B2 and C path above |
 | R-2 | Refit rate per division | 5%, 10% or 20% of the baseline a week | 10% (2,500 PE) |
-| R-3 | Readiness bar for new attacks and reinforcements under recovery rules | 80% (as now), 85%, 90%, 95% | **90%**: a refitted unit should not retreat after one week |
+| R-3 | Readiness bar for new attacks and reinforcements under recovery rules | 80% (as now), 85%, 90%, 95% | **Withdrawn in revision 3** after owner feedback: see R-24 to R-35 in [MIL-00R-READINESS.md](MIL-00R-READINESS.md) |
 | R-4 | Training time | 6, 12 or 26 weeks | 12 |
 | R-5 | Starting depot | 0%, 2% or 5% of the establishment; optionally a floor for small countries | 2%, no floor |
 | R-6 | Training intake | Peacetime 0.125–0.5% a week; Increased double | Peacetime 0.25%, Increased 0.5% |
@@ -690,6 +699,8 @@ Limited conflict (all six): every loss replaced, 0.06–0.13% of one year's GDP,
 5. **Physical iPhone check** before rollout.
 
 ## Reproduce
+
+Revision 3's combat and economic studies have their own commands in [MIL-00R-READINESS.md](MIL-00R-READINESS.md#reproduce), and the economic review's in [MIL-ECO-ARCHITECTURE.md](MIL-ECO-ARCHITECTURE.md) section 11.
 
 From the repository root, with Node 22.12 or later and Python 3.10 or later. Every output below is byte-identical on repeat.
 

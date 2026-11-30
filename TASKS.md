@@ -321,10 +321,11 @@ The owner merged the atlas through MAP-01C. MAP-01D administrative region inspec
 
 ### MIL-00R — Recovery and replenishment
 
-- [ ] Design depleted division recovery, recruitment constraints, manpower replenishment, recovery duration, budget impacts and future logistics integration. Revision 2 is a review draft awaiting owner decisions R-1 to R-23. [Design](docs/military/MIL-00R-DESIGN.md)
+- [ ] Design depleted division recovery, recruitment constraints, manpower replenishment, recovery duration, budget impacts and future logistics integration. Revisions 2 and 3 are review drafts awaiting owner decisions R-1 to R-35 (R-3, the 90% readiness bar, is withdrawn). [Design](docs/military/MIL-00R-DESIGN.md) · [Readiness and retreat](docs/military/MIL-00R-READINESS.md)
 - [ ] Validate military sustainability at 52, 104 and 156 weeks. The current engine retains personnel and readiness state indefinitely unless a later approved rule changes it. An isolated six-country study is ready for review; acceptance needs the implemented engine. [Scenario results](docs/military/MIL-00R-data/SCENARIOS.md)
-- [ ] After approval: MIL-00R-ENGINE (adapter, recovery save block, readiness bar), then MIL-00R-UX after GEO-01 and MIL-00-UX.
+- [ ] After approval: MIL-00R-ENGINE (adapter, recovery save block, the revision 3 retreat and eligibility rules under a new pinned rules id), then MIL-00R-UX after GEO-01 and MIL-00-UX.
 
 ### MIL-ECO — War economy (provisional, not scheduled)
 
-- [ ] Review the war economy architecture and decisions E-1 to E-12 before any MIL-ECO-01 to MIL-ECO-04 work. [Architecture](docs/military/MIL-ECO-ARCHITECTURE.md)
+- [ ] Review the war economy architecture and decisions E-1 to E-16 before any MIL-ECO-01 to MIL-ECO-04 work. [Architecture](docs/military/MIL-ECO-ARCHITECTURE.md)
+- [ ] Consider a separate economy review of input substitution before worldwide embargoes become a player or AI tool (decision E-16).

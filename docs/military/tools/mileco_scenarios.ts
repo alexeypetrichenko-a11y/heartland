@@ -23,6 +23,7 @@ import { resolve } from 'node:path';
 import { advanceEconomy, autopilotCommands, cloneEconomy, hashEconomy } from '../../../economy-engine/src/index.ts';
 import type { EconomyCommand, EconomyState, ExternalEffect, TurnReport } from '../../../economy-engine/src/index.ts';
 import { loadEconomySession } from '../../../economy-engine/src/integration/index.ts';
+import { NOMINAL, mayAttack, openFront, ruleSet, settleFront, type MirrorFront } from './mil00r_land_rules.ts';
 
 const ROOT = resolve(import.meta.dirname, '../../..');
 const PKG = resolve(ROOT, 'scenarios/europe-2023/1.0.0-draft.3');
@@ -61,6 +62,18 @@ interface Params {
   callupWeeks: number; formingWeeks: number; demobWeeks: number; intakeX: number;
   labour: boolean; money: boolean; stability: boolean;
   policies: Record<PolicyId, Policy>;
+  /**
+   * Revision 3 (absent in P0, so revision 2 results are unchanged): 'engine' makes every engaged division fight a
+   * 1 v 1 front against a fresh defender of opponentPct% of a full division, with the engine's arithmetic (the
+   * mirror in mil00r_land_rules.ts, checked against the resolver), under the named rule set.
+   */
+  fixture?: 'engine'; rules?: string; opponentPct?: number;
+  /** Economic review (absent in P0): annual cap on one-time replacement spending, % of week-1 GDP. */
+  costCapPct?: number;
+  /** Economic review: the focal country's government orders are served first (`set-procurement-priority`). */
+  procurementPriority?: boolean;
+  /** Economic review: record military pay, for a GDP measure that counts it as government output. */
+  sna?: boolean;
 }
 const P0: Params = {
   full: 25000,            // approved M-2: personnel equivalents (PE) of a full-strength division
@@ -96,6 +109,8 @@ const DUAL_USE = ['electronic_components', 'semiconductors', 'strategic_minerals
 interface Week {
   policy: PolicyId; engaged: number; lossBp?: number; milShareX?: number;
   embargoMilitary?: boolean; embargoDualUse?: boolean; embargoOil?: boolean; occupy?: boolean; destroy?: number;
+  /** Economic review: an embargo on these goods by every other country ('all') or by every other European country. */
+  embargoGoods?: string[]; embargoBy?: 'all' | 'europe';
   /** Personnel of planned expansion counted as funded inside the (raised) military budget. */
   fundedExpansion?: boolean; expansionBp?: number;
 }
@@ -137,11 +152,81 @@ const EXTRAS: ScenarioDef[] = [
     text: 'As prolonged; every other country refuses to sell crude oil, natural gas and refined fuels in weeks 26-78.' },
 ];
 
+/** Revision 3 readiness study. */
+const READINESS: ScenarioDef[] = [
+  { id: 'prolonged', title: 'Prolonged conflict', schedule: war(13, LAST_WEEK, { policy: 'increased', engaged: 3 }),
+    text: 'Three divisions engaged from week 13 to the end, each in a 1 v 1 front against a fresh full-strength defender. Increased recruitment.' },
+  { id: 'shortfall', title: 'Prolonged conflict with insufficient replacements', schedule: war(13, LAST_WEEK, { policy: 'peacetime', engaged: 3 }),
+    text: 'As prolonged, with Peacetime recruitment only (half the intake).' },
+  { id: 'exhausted', title: 'Exhausted recruitment reserves', schedule: war(13, LAST_WEEK, { policy: 'increased', engaged: 3 }),
+    text: 'As prolonged, with every recruitable pool cut to 5% of its P0 size (Increased: 0.1% of the population), so it runs out during the war.' },
+  { id: 'attrition-1v2', title: 'High attrition (1 v 2 fronts)', schedule: war(13, LAST_WEEK, { policy: 'increased', engaged: 3 }),
+    text: 'As prolonged, but each engaged division faces a fresh defender twice its nominal strength.' },
+];
+/** Economic review. */
+const REVIEW: ScenarioDef[] = [
+  { id: 'general-embargo', title: 'General mobilisation under a military-goods embargo', schedule: war(13, LAST_WEEK, { policy: 'general', engaged: 8, embargoMilitary: true }),
+    text: 'General mobilisation war from week 13; every other country refuses to sell the five military goods.' },
+  { id: 'general-dual-europe', title: 'General mobilisation under a European dual-use embargo', schedule: war(13, LAST_WEEK, { policy: 'general', engaged: 8, embargoGoods: DUAL_USE, embargoBy: 'europe' }),
+    text: 'General mobilisation war from week 13; every other European country refuses to sell electronic components, semiconductors and strategic minerals.' },
+  { id: 'sanction-dual-world', title: 'Worldwide dual-use embargo, no war', schedule: week => ({ policy: 'peacetime', engaged: 0, embargoGoods: week >= 13 ? DUAL_USE : undefined, embargoBy: 'all' }),
+    text: 'No war. From week 13 every other country, including the four rest-of-world blocs, refuses to sell electronic components, semiconductors and strategic minerals.' },
+  { id: 'sanction-dual-europe', title: 'European dual-use embargo, no war', schedule: week => ({ policy: 'peacetime', engaged: 0, embargoGoods: week >= 13 ? DUAL_USE : undefined, embargoBy: 'europe' }),
+    text: 'As above, by the other European countries only; the four rest-of-world blocs keep selling.' },
+  { id: 'sanction-semis-world', title: 'Worldwide semiconductor embargo, no war', schedule: week => ({ policy: 'peacetime', engaged: 0, embargoGoods: week >= 13 ? ['semiconductors'] : undefined, embargoBy: 'all' }),
+    text: 'No war. From week 13 every other country refuses to sell semiconductors only.' },
+  { id: 'sanction-minerals-world', title: 'Worldwide strategic-minerals embargo, no war', schedule: week => ({ policy: 'peacetime', engaged: 0, embargoGoods: week >= 13 ? ['strategic_minerals'] : undefined, embargoBy: 'all' }),
+    text: 'No war. From week 13 every other country refuses to sell strategic minerals only.' },
+  { id: 'sanction-electronics-world', title: 'Worldwide electronic-components embargo, no war', schedule: week => ({ policy: 'peacetime', engaged: 0, embargoGoods: week >= 13 ? ['electronic_components'] : undefined, embargoBy: 'all' }),
+    text: 'No war. From week 13 every other country refuses to sell electronic components only.' },
+  { id: 'sanction-dual-world-26', title: 'Worldwide dual-use embargo for 26 weeks', schedule: week => ({ policy: 'peacetime', engaged: 0, embargoGoods: week >= 13 && week <= 38 ? DUAL_USE : undefined, embargoBy: 'all' }),
+    text: 'As the worldwide dual-use embargo, lifted after week 38.' },
+];
+const ALL_SCENARIOS = () => [...SCENARIOS, ...EXTRAS, ...READINESS, ...REVIEW];
+
 // ---------------------------------------------------------------------------------------------------------
 // Run specifications.
 // ---------------------------------------------------------------------------------------------------------
 interface Spec { key: string; scenario: string; country: string; params: Params; note?: string; small?: number }
 const variant = (patch: Partial<Params>): Params => ({ ...P0, ...patch });
+type Study = 'revision2' | 'readiness' | 'review';
+const scaledPools = (factor: number) => Object.fromEntries(Object.entries(P0.policies).map(([k, v]) => [k, { ...v, poolBp: v.poolBp * factor }])) as Record<PolicyId, Policy>;
+/** Rule sets compared in every readiness scenario and country. */
+const READINESS_RULES = ['A80-E90', 'A80', 'B20', 'C'];
+function readinessSpecs(): Spec[] {
+  const fx = (rules: string, patch: Partial<Params> = {}): Params => variant({ fixture: 'engine', rules, opponentPct: 100, ...patch });
+  const scenarioPatch = (id: string): Partial<Params> => id === 'exhausted' ? { policies: scaledPools(0.05) } : id === 'attrition-1v2' ? { opponentPct: 200 } : {};
+  const out: Spec[] = [{ key: 'baseline', scenario: 'peacetime', country: 'fra', params: fx('C') }];
+  for (const sc of READINESS) for (const rules of READINESS_RULES) for (const c of [...PLAYABLE, SMALL]) {
+    out.push({ key: `${sc.id}:${rules}:${c}`, scenario: sc.id, country: c, params: fx(rules, scenarioPatch(sc.id)), small: c === SMALL ? 1 : undefined });
+  }
+  for (const rules of ['B10', 'B30', 'B40', 'A60', 'C-x10', 'C-x30', 'C-x40', 'C-E10', 'C-E40', 'C-E50', 'C-E70', 'C-E90', 'C-F15', 'C-R2', 'C-R4']) {
+    out.push({ key: `sensitivity:prolonged:${rules}`, scenario: 'prolonged', country: 'fra', params: fx(rules), note: rules });
+  }
+  for (const rules of ['A60', 'B40', 'C-E10', 'C-E40', 'C-E50', 'C-E70', 'C-E90']) {
+    out.push({ key: `sensitivity:shortfall:${rules}`, scenario: 'shortfall', country: 'fra', params: fx(rules), note: rules });
+  }
+  out.push({ key: 'determinism', scenario: 'prolonged', country: 'fra', params: fx('C'), note: 'repeat of prolonged:C:fra' });
+  return out;
+}
+function reviewSpecs(): Spec[] {
+  const fx = (patch: Partial<Params> = {}): Params => variant({ fixture: 'engine', rules: 'C', opponentPct: 100, sna: true, ...patch });
+  const out: Spec[] = [{ key: 'baseline', scenario: 'peacetime', country: 'fra', params: fx() }];
+  for (const cap of [0, 0.25, 0.5, 1]) out.push({ key: `cap:prolonged:${cap}`, scenario: 'prolonged', country: 'fra', params: fx(cap ? { costCapPct: cap } : {}), note: `cap ${cap || 'none'}` });
+  for (const cap of [0, 1, 2]) out.push({ key: `cap:general:${cap}`, scenario: 'general', country: 'fra', params: fx(cap ? { costCapPct: cap } : {}), note: `cap ${cap || 'none'}` });
+  for (const c of ['pol', SMALL]) for (const priority of [false, true]) {
+    out.push({ key: `delivery:${c}:${priority ? 'priority' : 'normal'}`, scenario: 'general-embargo', country: c, params: fx({ procurementPriority: priority }), small: c === SMALL ? 2 : undefined, note: priority ? 'priority' : 'normal' });
+  }
+  for (const c of ['fra', SMALL]) out.push({ key: `delivery:${c}:dual-europe`, scenario: 'general-dual-europe', country: c, params: fx(), small: c === SMALL ? 2 : undefined });
+  out.push({ key: 'accounting:expansion', scenario: 'expansion', country: 'fra', params: fx() });
+  for (const sc of ['sanction-dual-world', 'sanction-dual-europe', 'sanction-semis-world', 'sanction-minerals-world', 'sanction-electronics-world', 'sanction-dual-world-26']) out.push({ key: `${sc}:fra`, scenario: sc, country: 'fra', params: fx() });
+  for (const sc of ['sanction-dual-world', 'sanction-dual-europe']) out.push({ key: `${sc}:pol`, scenario: sc, country: 'pol', params: fx() });
+  out.push({ key: 'determinism', scenario: 'general', country: 'fra', params: fx(), note: 'repeat of cap:general:0' });
+  return out;
+}
+function specsFor(study: Study): Spec[] {
+  return study === 'readiness' ? readinessSpecs() : study === 'review' ? reviewSpecs() : specs();
+}
 function specs(): Spec[] {
   const out: Spec[] = [{ key: 'baseline', scenario: 'peacetime', country: 'fra', params: P0 }];
   for (const s of SCENARIOS.slice(1)) for (const c of PLAYABLE) out.push({ key: `${s.id}:${c}`, scenario: s.id, country: c, params: P0 });
@@ -180,7 +265,7 @@ function specs(): Spec[] {
 // ---------------------------------------------------------------------------------------------------------
 // Manpower layer (prototype of the proposed MIL-00R settlement). Integer PE throughout.
 // ---------------------------------------------------------------------------------------------------------
-interface Division { m: number; base: number; eligible: number; refitFrom: number; engaged: boolean; expansion: boolean; retreat: number | null }
+interface Division { m: number; base: number; eligible: number; refitFrom: number; engaged: boolean; expansion: boolean; retreat: number | null; front?: MirrorFront }
 interface Military {
   baseDivs: number; est: number; funded0: number; population: number;
   divs: Division[]; forming: number[]; depot: number; pipeline: number[];
@@ -188,6 +273,8 @@ interface Military {
   recruits: number; called: number; released: number; losses: number; replenished: number;
   lastIntake: number; demobilising: boolean; demobPerWeek: number; policy: PolicyId;
   recoveries: number[]; demand: number; met: number; engagedWeeks: number; engagedLoss: number;
+  /** Engine fixture: captures, losses inflicted, commitments and their strength, engaged weeks below 70% and 50%. */
+  captures: number; inflicted: number; commits: number; commitSum: number; weak70: number; weak50: number;
 }
 const held = (k: Military) => k.divs.reduce((n, d) => n + d.m, 0) + k.depot + k.pipeline.reduce((n, x) => n + x, 0) + k.forming.length * P0.full;
 const mobilized = (k: Military) => k.recruits + k.called - k.released;
@@ -203,6 +290,7 @@ function startMilitary(divisions: number, population: number, p: Params): Milita
     poolUsed: 0, reserveLeft: floorDiv(est * p.trainedReserveBp, 10000), callTarget: 0, callQueue: 0, callPerWeek: 0,
     recruits: 0, called: 0, released: 0, losses: 0, replenished: 0, lastIntake: 0, demobilising: false, demobPerWeek: 0, policy: 'peacetime',
     recoveries: [], demand: 0, met: 0, engagedWeeks: 0, engagedLoss: 0,
+    captures: 0, inflicted: 0, commits: 0, commitSum: 0, weak70: 0, weak50: 0,
   };
 }
 
@@ -212,7 +300,7 @@ const depotTarget = (k: Military, policy: Policy) => floorDiv(k.est * policy.dep
 const fundedStrength = (k: Military, policy: Policy, wk: Week) => k.funded0 + (wk.fundedExpansion ? expansionDivs(k, policy, wk) * P0.full : 0);
 
 /** planRecovery: this week's call-up arrivals and training intake, before the economy and land settle. */
-function planRecovery(k: Military, p: Params, wk: Week) {
+function planRecovery(k: Military, p: Params, wk: Week, capPe = Number.POSITIVE_INFINITY) {
   const policy = p.policies[wk.policy];
   // Policy change: schedule reservist call-ups; a step down to peacetime with excess starts demobilisation.
   if (wk.policy !== k.policy) {
@@ -241,7 +329,7 @@ function planRecovery(k: Military, p: Params, wk: Week) {
   const need = Math.max(0, target - held(k) - arrivals - k.callQueue);
   const capacity = Math.floor(floorDiv(k.est * policy.intakeBp, 10000) * p.intakeX);
   const poolLeft = Math.max(0, floorDiv(Math.floor(k.population) * policy.poolBp, 10000) - k.poolUsed);
-  const intake = k.demobilising ? 0 : Math.min(need, capacity, poolLeft);
+  const intake = k.demobilising ? 0 : Math.min(need, capacity, poolLeft, capPe);
   k.recruits += intake;
   k.poolUsed += intake;
   k.lastIntake = intake;
@@ -259,8 +347,59 @@ function correctCohort(k: Military, funded: number) {
   return cut;
 }
 
+/** May this division start an attack this week (or next, when `ahead`)? */
+function canAttack(d: Division, p: Params, week: number) {
+  if (d.engaged || d.eligible > week) return false;
+  return p.fixture === 'engine' ? mayAttack(ruleSet(p.rules!), d.m) : d.m * 10000 >= d.base * p.readinessBp;
+}
+
+/**
+ * Revision 3 fixture: each engaged division fights its own 1 v 1 front against a fresh defender, with the engine's
+ * arithmetic and the rule set's retreat, withdrawal and eligibility rules. A captured province is followed by a new
+ * front against a fresh defender the next week, if the division may still attack.
+ */
+function settleEngine(k: Military, p: Params, wk: Week, week: number) {
+  const rules = ruleSet(p.rules!);
+  const opponent = Math.floor(NOMINAL * (p.opponentPct ?? 100) / 100);
+  const leave = (d: Division, retreat: boolean) => {
+    d.engaged = false; d.front = undefined;
+    if (retreat) { d.eligible = week + rules.recoveryWeeks + 1; d.refitFrom = week + 1; d.retreat = week; }
+    else { d.eligible = week + 1; d.refitFrom = week + 1; }
+  };
+  let engaged = k.divs.filter(d => d.engaged);
+  if (engaged.length > wk.engaged) for (const d of [...engaged].sort((a, b) => a.m - b.m).slice(0, engaged.length - wk.engaged)) leave(d, true);
+  engaged = k.divs.filter(d => d.engaged);
+  if (engaged.length < wk.engaged) {
+    const ready = k.divs.map((d, i) => ({ d, i })).filter(({ d }) => canAttack(d, p, week)).sort((a, b) => (b.d.m - a.d.m) || (a.i - b.i));
+    for (const { d } of ready.slice(0, wk.engaged - engaged.length)) {
+      d.engaged = true;
+      k.commits++;
+      k.commitSum += d.m;
+    }
+  }
+  engaged = k.divs.filter(d => d.engaged);
+  k.demand += wk.engaged;
+  k.met += engaged.length;
+  for (const d of engaged) {
+    if (!d.front) d.front = openFront(rules, [d.m], [opponent]);
+    const r = settleFront(rules, d.front);
+    d.m = d.front.att[0].m;
+    k.losses += r.attackerLoss;
+    k.engagedLoss += r.attackerLoss;
+    k.inflicted += r.defenderLoss;
+    if (r.attackerLoss > 0) {
+      k.engagedWeeks += 1;
+      if (d.m * 100 < NOMINAL * 70) k.weak70++;
+      if (d.m * 100 < NOMINAL * 50) k.weak50++;
+    }
+    if (r.outcome === 'attacker-retreats' || r.outcome === 'both-retreat') leave(d, true);
+    else if (r.outcome === 'defender-retreats') { k.captures++; leave(d, false); }
+  }
+}
+
 /** Land combat fixture: fill the engaged slots, apply weekly losses, retreat at the floor. */
 function settleCombat(k: Military, p: Params, wk: Week, week: number) {
+  if (p.fixture === 'engine') return settleEngine(k, p, wk, week);
   const lossBp = wk.lossBp ?? p.lossBp;
   const engagedNow = () => k.divs.filter(d => d.engaged);
   let engaged = engagedNow();
@@ -330,7 +469,7 @@ function applyRecovery(k: Military, p: Params, wk: Week, week: number, intake: n
   }
   // Recovery duration: from a retreat to the first week the division would be accepted for a new attack.
   for (const d of k.divs) {
-    if (d.retreat !== null && !d.engaged && d.eligible <= week + 1 && d.m * 10000 >= d.base * p.readinessBp) {
+    if (d.retreat !== null && canAttack(d, p, week + 1)) {
       k.recoveries.push(week + 1 - d.retreat);
       d.retreat = null;
     }
@@ -396,7 +535,7 @@ function economyOf(r: TurnReport['countries'][number]) {
 }
 
 function runSpec(spec: Spec) {
-  const def = [...SCENARIOS, ...EXTRAS].find(s => s.id === spec.scenario)!;
+  const def = ALL_SCENARIOS().find(s => s.id === spec.scenario)!;
   const p = spec.params;
   const k0 = countryInputs(spec.country);
   const { c, zones } = k0;
@@ -419,7 +558,10 @@ function runSpec(spec: Spec) {
   let embargoOn = false;
   let oilOn = false;
   let dualOn = false;
+  let goodsOn = '';
   let occupied = false;
+  let pay = 0;
+  const defaults: number[] = [];
   let stabilitySent = 0;
   let cohortCuts = 0;
   let worstAudit = 0;
@@ -431,7 +573,10 @@ function runSpec(spec: Spec) {
     const raw = def.schedule(week);
     const wk: Week = spec.small !== undefined && raw.engaged > 0 ? { ...raw, engaged: spec.small } : raw;
     if (last) cohortCuts += correctCohort(k, last.budget.fundedShare);
-    const plan = planRecovery(k, p, wk);
+    // Economic review: a ceiling on one-time replacement spending limits the intake (in PE) this week.
+    const indexNow = last ? last.gdpNominal / last.gdpReal / deflator0 : 1;
+    const capPe = p.costCapPct ? Math.floor(p.costCapPct / 100 * k0.gdpYear / 52 * indexNow / (p.recruitCostYears * p.policies[wk.policy].costX * perPe * indexNow)) : Number.POSITIVE_INFINITY;
+    const plan = planRecovery(k, p, wk, capPe);
     const effects: ExternalEffect[] = [];
     const commands: EconomyCommand[] = autopilotCommands(state, auto);
     // Labour: everyone recruited or called up, net of releases, leaves the civilian labour force,
@@ -457,6 +602,7 @@ function runSpec(spec: Spec) {
     const extra = Math.max(0, held(k) - fundedStrength(k, plan.policy, wk));
     const extraWeekly = p.money ? extra * perPe / 52 * p.extraCostFactor * priceIndex : 0;
     const share = k0.militaryShare * (wk.milShareX ?? 1) + extraWeekly / state.country.spendingBase[c];
+    const payPlanned = first.config.params.militaryPayShare * share * state.country.spendingBase[c];
     commands.push({ type: 'set-spending', countryId: spec.country, category: 'military', share });
     const stabilityValue = p.stability ? plan.policy.stability : 0;
     if (stabilityValue !== stabilitySent) { effects.push({ type: 'stability-modifier', countryId: spec.country, value: stabilityValue }); stabilitySent = stabilityValue; }
@@ -468,6 +614,15 @@ function runSpec(spec: Spec) {
       dualOn = Boolean(wk.embargoDualUse);
       for (const o of others) commands.push({ type: 'set-sanction', countryId: o, targetId: spec.country, goodIds: DUAL_USE, imports: false, exports: dualOn });
     }
+    const goodsKey = wk.embargoGoods ? `${wk.embargoBy}:${wk.embargoGoods.join(',')}` : '';
+    if (goodsKey !== goodsOn) {
+      const by = (key: string) => others.filter(o => key.startsWith('all') || !o.startsWith('bloc-'));
+      const goods = (key: string) => key.split(':')[1].split(',');
+      if (goodsOn) for (const o of by(goodsOn)) commands.push({ type: 'set-sanction', countryId: o, targetId: spec.country, goodIds: goods(goodsOn), imports: false, exports: false });
+      if (goodsKey) for (const o of by(goodsKey)) commands.push({ type: 'set-sanction', countryId: o, targetId: spec.country, goodIds: goods(goodsKey), imports: false, exports: true });
+      goodsOn = goodsKey;
+    }
+    if (p.procurementPriority && week === 2) commands.push({ type: 'set-procurement-priority', countryId: spec.country, enabled: true });
     if (Boolean(wk.embargoOil) !== oilOn) {
       oilOn = Boolean(wk.embargoOil);
       for (const o of others) commands.push({ type: 'set-sanction', countryId: o, targetId: spec.country, goodIds: OIL, imports: false, exports: oilOn });
@@ -492,13 +647,15 @@ function runSpec(spec: Spec) {
     } else backlog = order;   // no prices observed yet (week 2): the order waits one week
     recurring += extraWeekly * r.budget.fundedShare;
     fundedMin = Math.min(fundedMin, r.budget.fundedShare);
+    pay = payPlanned * r.budget.fundedShare;
+    if (p.sna) for (const e of result.report.events) if (e.type === 'sovereign-default' && e.countryId === spec.country) defaults.push(week);
     last = r;
     for (const id of tracked) weekly[id].push({ week, realGdp: result.report.countries[first.countries.findIndex(x => x.id === id)].gdpReal });
     settleCombat(k, p, wk, week);
     applyRecovery(k, p, wk, week, plan.intake, plan.arrivals);
 
     if ((CHECKPOINTS as readonly number[]).includes(week)) {
-      const ready = k.divs.filter(d => !d.engaged && d.eligible <= week + 1 && d.m * 10000 >= d.base * p.readinessBp).length;
+      const ready = k.divs.filter(d => canAttack(d, p, week + 1)).length;
       const engaged = k.divs.filter(d => d.engaged).length;
       checkpoints[`w${week}`] = {
         military: {
@@ -516,7 +673,17 @@ function runSpec(spec: Spec) {
           recoveries: k.recoveries.length,
           recoveryMeanWeeks: k.recoveries.length ? round(k.recoveries.reduce((n, x) => n + x, 0) / k.recoveries.length, 1) : null,
           recoveryMaxWeeks: k.recoveries.length ? Math.max(...k.recoveries) : null,
+          ...(p.fixture === 'engine' ? {
+            atLeast90: k.divs.filter(d => d.m * 100 >= NOMINAL * 90).length,
+            captures: k.captures, inflicted: k.inflicted, engagedWeeks: k.engagedWeeks,
+            ownPerInflicted: k.inflicted ? round(k.engagedLoss / k.inflicted, 3) : null,
+            avgCommitPct: k.commits ? round(100 * k.commitSum / k.commits / NOMINAL, 1) : null,
+            weak70Share: k.engagedWeeks ? round(100 * k.weak70 / k.engagedWeeks, 1) : null,
+            weak50Share: k.engagedWeeks ? round(100 * k.weak50 / k.engagedWeeks, 1) : null,
+            avgStrengthAllPct: round(100 * k.divs.reduce((n, d) => n + d.m, 0) / Math.max(1, k.divs.length * NOMINAL), 1),
+          } : {}),
         },
+        ...(p.sna ? { sna: { militaryPay: pay, gdpNominal: r.gdpNominal, gdpReal: r.gdpReal } } : {}),
         costs: {
           oneTimePctGdpYear: round(100 * oneTime / k0.gdpYear, 3), recurringPctGdpYear: round(100 * recurring / k0.gdpYear, 3),
           backlogPctGdpYear: round(100 * backlog / k0.gdpYear, 4), militaryPctGdp: round(100 * r.budget.military / r.gdpNominal, 3),
@@ -532,7 +699,7 @@ function runSpec(spec: Spec) {
     key: spec.key, scenario: spec.scenario, country: spec.country, note: spec.note ?? null,
     inputs: { divisions: k0.divisions, source: k0.source, establishment: k.est, population: Math.round(k0.population), labourForce: Math.round(k0.labourForce),
       militarySharePct: round(100 * k0.militaryShare, 3), perPePctGdp: k0.militaryYear / k.est / k0.gdpYear * 100 },
-    checkpoints, weekly, cohortCuts, undeliveredUnfunded: undelivered, audit: worstAudit,
+    checkpoints, weekly, cohortCuts, undeliveredUnfunded: undelivered, audit: worstAudit, ...(p.sna ? { defaults } : {}),
     hash: `${hashEconomy(state)}:${JSON.stringify([k.divs.map(d => d.m), k.depot, k.pipeline, k.recruits, k.losses])}`,
   };
 }
@@ -541,9 +708,9 @@ function runSpec(spec: Spec) {
 // Driver: job pool, comparison with the baseline, JSON and Markdown.
 // ---------------------------------------------------------------------------------------------------------
 type Run = ReturnType<typeof runSpec>;
-function runChild(index: number): Promise<Run> {
+function runChild(index: number, study: Study): Promise<Run> {
   return new Promise((ok, fail) => {
-    const child = spawn(process.execPath, ['--experimental-strip-types', '--no-warnings', SELF, '--run', String(index)], { stdio: ['ignore', 'pipe', 'inherit'] });
+    const child = spawn(process.execPath, ['--experimental-strip-types', '--no-warnings', SELF, '--study', study, '--run', String(index)], { stdio: ['ignore', 'pipe', 'inherit'] });
     let text = '';
     child.stdout.on('data', chunk => { text += chunk; });
     child.on('close', code => code === 0 ? ok(JSON.parse(text) as Run) : fail(new Error(`Run ${index} failed (${code})`)));
@@ -676,15 +843,104 @@ function markdown(result: any) {
   return L.join('\n');
 }
 
+/** Revision 3 tables: readiness and retreat rule sets in the economy. */
+function markdownReadiness(result: any) {
+  const L: string[] = [];
+  const t = (xs: unknown[]) => `| ${xs.map(x => x === null || x === undefined ? '–' : String(x)).join(' | ')} |`;
+  const trio = (r: any, f: (w: any) => any) => CHECKPOINTS.map(w => f(r[`w${w}`]) ?? '–').join(' / ');
+  L.push('# MIL-00R readiness and retreat: economic results (generated)', '');
+  L.push('Generated by `docs/military/tools/mileco_scenarios.ts --study readiness` on the unchanged economy engine and the immutable europe-2023 1.0.0-draft.3 week-1 save. Do not edit by hand. Every engaged division fights its own 1 v 1 front against a fresh defender with the engine\'s arithmetic (the mirror in `mil00r_land_rules.ts`, checked against the resolver by `mil00r_readiness_study.ts`). Rule sets and P0 values are review candidates. Economic changes compare each run with the shared peacetime baseline.', '');
+  L.push(`Runs: ${result.runs.length}. Worst money or bond audit error ${result.audit.toExponential(2)}. Repeat run identical: ${result.deterministic}.`, '');
+  L.push('**Columns.** *Eligible* counts divisions allowed to start an attack (strength and recovery). *≥90%* counts divisions at 90% of nominal or more. *Filled* is the share of engaged slots filled over the war. *At commit* is the average strength of divisions when committed. *<70% / <50%* are shares of engaged division-weeks fought below those strengths. *Own/inflicted* is PE lost per PE inflicted. Costs are one-time plus recurring, in % of one year\'s GDP, over 156 weeks.', '');
+  L.push('## Scenarios', '');
+  for (const sc of READINESS) L.push(`- **${sc.title}** (\`${sc.id}\`): ${sc.text}`);
+  L.push('');
+  const row = (r: any) => {
+    const m = r.checkpoints.w156.military;
+    const d = r.vsBaseline;
+    const c = r.checkpoints.w156.costs;
+    return [trio(r.checkpoints, w => w.military.ready), m.atLeast90, m.commitmentMetPct, m.avgCommitPct, `${m.weak70Share} / ${m.weak50Share}`, `${m.losses} / ${m.inflicted} (${m.ownPerInflicted})`, m.captures,
+      m.recruits, m.poolLeft, m.labourWithdrawnPct, d.w156.realGdpPct, d.w156.debtPp, round(c.oneTimePctGdpYear + c.recurringPctGdpYear, 2), c.militaryPctGdp];
+  };
+  const head = ['Eligible 52 / 104 / 156', '≥90% (156)', 'Filled %', 'At commit %', '<70% / <50% %', 'Own / inflicted', 'Captures', 'Recruits', 'Pool left', 'Labour %', 'Real GDP %', 'Debt pp', 'Cost', 'Military % GDP'];
+  for (const sc of READINESS) {
+    L.push(`## ${sc.title}`, '');
+    L.push(t(['Country', 'Rules', ...head]));
+    L.push(t(Array(head.length + 2).fill('---')));
+    for (const r of result.runs.filter((x: any) => x.scenario === sc.id && !x.note)) L.push(t([r.country, r.key.split(':')[1], ...row(r)]));
+    L.push('');
+  }
+  for (const scenario of ['prolonged', 'shortfall']) {
+    L.push(`## Sensitivity: France, ${scenario}`, '');
+    L.push(t(['Rules', ...head]));
+    L.push(t(Array(head.length + 1).fill('---')));
+    const main = result.runs.filter((x: any) => x.scenario === scenario && x.country === 'fra' && !x.note);
+    for (const r of [...main, ...result.runs.filter((x: any) => x.key.startsWith(`sensitivity:${scenario}:`))]) L.push(t([r.note ?? r.key.split(':')[1], ...row(r)]));
+    L.push('');
+  }
+  return L.join('\n');
+}
+
+/** Economic review tables: budget ceilings, delivery restrictions, GDP accounting, sanctions. */
+function markdownReview(result: any) {
+  const L: string[] = [];
+  const t = (xs: unknown[]) => `| ${xs.map(x => x === null || x === undefined ? '–' : String(x)).join(' | ')} |`;
+  const trio = (r: any, f: (w: any) => any) => CHECKPOINTS.map(w => f(r[`w${w}`]) ?? '–').join(' / ');
+  const runs = result.runs;
+  const get = (key: string) => runs.find((r: any) => r.key === key);
+  L.push('# Economic review: recruitment ceilings, deliveries, GDP accounting, sanctions (generated)', '');
+  L.push('Generated by `docs/military/tools/mileco_scenarios.ts --study review` on the unchanged economy engine and the immutable draft.3 save. Do not edit by hand. Rule set C (the revision 3 candidate) and the engine-arithmetic combat fixture throughout. Values at weeks 52 / 104 / 156 against the shared peacetime baseline.', '');
+  L.push(`Runs: ${runs.length}. Worst audit error ${result.audit.toExponential(2)}. Repeat run identical: ${result.deterministic}.`, '');
+  L.push('## Scenarios', '');
+  for (const sc of [...REVIEW, ...SCENARIOS.filter(x => x.id === 'general' || x.id === 'expansion'), ...READINESS.filter(x => x.id === 'prolonged')]) L.push(`- **${sc.title}** (\`${sc.id}\`): ${sc.text}`);
+  L.push('', '## Ceiling on one-time replacement spending (France)', '');
+  L.push(t(['War', 'Ceiling, % of GDP a year', 'Recruits (156)', 'Filled %', 'Eligible 52 / 104 / 156', 'Cost, % of a year\'s GDP', 'Debt pp', 'Real GDP %']));
+  L.push(t(Array(8).fill('---')));
+  for (const key of ['cap:prolonged:0', 'cap:prolonged:0.25', 'cap:prolonged:0.5', 'cap:prolonged:1', 'cap:general:0', 'cap:general:1', 'cap:general:2']) {
+    const r = get(key); const m = r.checkpoints.w156.military; const c = r.checkpoints.w156.costs;
+    L.push(t([key.split(':')[1], key.split(':')[2] === '0' ? 'none' : key.split(':')[2], m.recruits + m.calledUp, m.commitmentMetPct, trio(r.checkpoints, w => w.military.ready), round(c.oneTimePctGdpYear + c.recurringPctGdpYear, 2), r.vsBaseline.w156.debtPp, r.vsBaseline.w156.realGdpPct]));
+  }
+  L.push('', '## Equipment delivery under embargoes (general mobilisation)', '');
+  L.push(t(['Run', 'Equipment fill, lowest week', 'Backlog at 156, % of a year\'s GDP', 'Military industry capacity %', 'Military industry output %', 'Civilian output %', 'Real GDP %', 'Filled %']));
+  L.push(t(Array(8).fill('---')));
+  for (const key of ['delivery:pol:normal', 'delivery:pol:priority', `delivery:${SMALL}:normal`, `delivery:${SMALL}:priority`, 'delivery:fra:dual-europe', `delivery:${SMALL}:dual-europe`]) {
+    const r = get(key); const e = r.checkpoints.w156.economy; const d = r.vsBaseline;
+    L.push(t([key, e.equipmentFillMin, r.checkpoints.w156.costs.backlogPctGdpYear, trio(d, w => w.militaryCapacityPct), trio(d, w => w.militaryOutputPct), trio(d, w => w.civilianOutputPct), trio(d, w => w.realGdpPct), r.checkpoints.w156.military.commitmentMetPct]));
+  }
+  L.push('', '## GDP accounting: market GDP against a measure that counts military pay as output (France)', '');
+  L.push('The engine measures GDP as firms\' value added; military pay is a transfer. The second measure adds military pay deflated by the GDP deflator, as national accounts would add the government\'s own output.', '');
+  L.push(t(['Run', 'Market real GDP % (52 / 104 / 156)', 'With military pay as output % (52 / 104 / 156)', 'Military pay, % of GDP at 156 (run / baseline)']));
+  L.push(t(Array(4).fill('---')));
+  const base = get('baseline');
+  const alt = (r: any, w: number) => { const x = r.checkpoints[`w${w}`].sna; return x.gdpReal + x.militaryPay * x.gdpReal / x.gdpNominal; };
+  for (const key of ['cap:prolonged:0', 'cap:general:0', 'accounting:expansion']) {
+    const r = get(key);
+    const pctAlt = CHECKPOINTS.map(w => round(100 * (alt(r, w) / alt(base, w) - 1), 3)).join(' / ');
+    const share = (x: any) => round(100 * x.checkpoints.w156.sna.militaryPay / x.checkpoints.w156.sna.gdpNominal, 2);
+    L.push(t([key, trio(r.vsBaseline, w => w.realGdpPct), pctAlt, `${share(r)} / ${share(base)}`]));
+  }
+  L.push('', '## Sanctions without war', '');
+  L.push(t(['Run', 'Real GDP %', 'Civilian output %', 'Unemployment pp', 'Debt pp', 'Industrial capacity %', 'Inflation pp', 'Sovereign default']));
+  L.push(t(Array(8).fill('---')));
+  for (const key of ['sanction-dual-world:fra', 'sanction-dual-europe:fra', 'sanction-semis-world:fra', 'sanction-minerals-world:fra', 'sanction-electronics-world:fra', 'sanction-dual-world-26:fra', 'sanction-dual-world:pol', 'sanction-dual-europe:pol']) {
+    const r = get(key); const d = r.vsBaseline;
+    L.push(t([key, trio(d, w => w.realGdpPct), trio(d, w => w.civilianOutputPct), trio(d, w => w.unemploymentPp), trio(d, w => w.debtPp), trio(d, w => w.industrialCapacityPct), trio(d, w => w.inflationPp), r.defaults.length ? `week ${r.defaults.join(', ')}` : 'none']));
+  }
+  L.push('');
+  return L.join('\n');
+}
+
 async function main() {
   const args = process.argv.slice(2);
-  const all = specs();
+  const opt = (name: string, fallback: string) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : fallback; };
+  const study = opt('--study', 'revision2') as Study;
+  if (!['revision2', 'readiness', 'review'].includes(study)) throw new Error(`Unknown study ${study}`);
+  const all = specsFor(study);
   const runAt = args.indexOf('--run');
   if (runAt >= 0) {
     process.stdout.write(JSON.stringify(runSpec(all[Number(args[runAt + 1])])));
     return;
   }
-  const opt = (name: string, fallback: string) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : fallback; };
   const jobs = Math.max(1, Number(opt('--jobs', String(Math.min(4, cpus().length)))));
   const started = Date.now();
   const runs: Run[] = new Array(all.length);
@@ -692,28 +948,32 @@ async function main() {
   await Promise.all(Array.from({ length: jobs }, async () => {
     while (next < all.length) {
       const i = next++;
-      runs[i] = await runChild(i);
+      runs[i] = await runChild(i, study);
       process.stderr.write(`  ${all[i].key} done (${((Date.now() - started) / 1000).toFixed(0)} s)\n`);
     }
   }));
   const base = runs[0];
   const audit = Math.max(...runs.map(r => r.audit));
   if (audit > 1e-6) throw new Error(`Audit error ${audit}`);
-  const general = runs.find(r => r.key === 'general:fra')!;
+  const original = runs.find(r => r.key === (study === 'readiness' ? 'prolonged:C:fra' : study === 'review' ? 'cap:general:0' : 'general:fra'))!;
   const repeat = runs.find(r => r.key === 'determinism')!;
-  const deterministic = general.hash === repeat.hash;
+  const deterministic = original.hash === repeat.hash;
   if (!deterministic) throw new Error('Non-deterministic run.');
-  const result = {
+  const result = study === 'revision2' ? {
     package: '1.0.0-draft.3', params: P0, fixedCountries: FIXED, audit, deterministic, parameters: parameterTable(),
     runs: runs.map(r => ({ ...r, weekly: undefined, vsBaseline: compare(r, base),
       recoveryWeeks: r.scenario === 'demobilisation' ? { within05: recoveryAfter(r, base, 65, 0.005), within1: recoveryAfter(r, base, 65, 0.01) } : undefined })),
+  } : {
+    package: '1.0.0-draft.3', study, params: P0, fixedCountries: FIXED, audit, deterministic,
+    runs: runs.map(r => ({ ...r, weekly: undefined, params: all[runs.indexOf(r)].params, vsBaseline: compare(r, base) })),
   };
   const out = opt('--out', '');
   const md = opt('--md', '');
+  const render = study === 'readiness' ? markdownReadiness : study === 'review' ? markdownReview : markdown;
   if (out) writeFileSync(out, JSON.stringify(result, null, 1) + '\n');
-  if (md) writeFileSync(md, markdown(result));
-  if (!out && !md) console.log(markdown(result));
-  process.stderr.write(`Scenario study passed: ${runs.length} runs, audits clean, deterministic (${((Date.now() - started) / 1000).toFixed(0)} s).\n`);
+  if (md) writeFileSync(md, render(result));
+  if (!out && !md) console.log(render(result));
+  process.stderr.write(`Scenario study (${study}) passed: ${runs.length} runs, audits clean, deterministic (${((Date.now() - started) / 1000).toFixed(0)} s).\n`);
 }
 
 await main();
