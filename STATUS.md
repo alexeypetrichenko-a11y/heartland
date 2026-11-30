@@ -491,6 +491,15 @@ Historical first implementation/validation follows. The physical-iPhone-feedback
 
 - The owner accepted MIL-00-ENGINE on physical iPhone Safari and PR #41 is merged. The accepted runs passed all five simulation limits. A first calm run took 4,128 ms to initialize, and its cause remains unconfirmed. The strategic ruleset is available through an explicit new-match initializer. Existing matches and the current interface retain legacy combat entry behavior. [Engine review and reproduction](docs/military/MIL-00-ENGINE.md)
 - MIL-00R will address manpower replenishment, recruitment and recovery duration, budget and logistics integration, and military sustainability. MIL-00-ENGINE records depletion and recovery eligibility without regenerating manpower.
+- The owner approved hybrid combat model C for a future `strategic-land-v2` ruleset (2026-11-30):
+  - offensives allowed from 25% of nominal strength;
+  - collective retreat after losing 20% of committed engagement strength;
+  - individual withdrawal after losing 30% of a division's own committed strength;
+  - disorganised below 25%;
+  - one recovery week;
+  - no extra effectiveness penalties.
+
+  It is not implemented, and current matches use `strategic-land-v1`. The MIL-00R design, its combat and economic studies and the war-economy architecture are review drafts in PR #44. [Readiness and retreat](docs/military/MIL-00R-READINESS.md)
 
 ## GEO-01 — Unified geography
 

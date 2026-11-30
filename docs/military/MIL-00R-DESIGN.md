@@ -1,6 +1,6 @@
 # MIL-00R-DESIGN · Military manpower recovery and replenishment
 
-**Design study for owner review, revision 2.** This PR changes no production code, no economy engine file, no scenario package, and nothing in PR #39 or PR #43. Nothing is merged or deployed.
+**Design study for owner review, revisions 2–3.** This PR changes no production code, no economy engine file, no scenario package, and nothing in any other pull request. Nothing is merged or deployed.
 - **Baseline main:** `3b75461fbedd6d48adbe4b980d5431eb84d303ff` (MIL-00-ENGINE merged in PR #41).
 - **Revision 1** (PR #42, on `6f41cdc` before PR #41 merged) is kept and extended, not replaced. Its three tools reproduce byte for byte on the merged main; the engine cross-check now runs directly on main.
 - **Revision 2 adds:** a comparison of four player-control models, a national recruitment policy ladder, the delivery backlog rule, an explicit restriction list including maritime transport, the integration requirements for Codex, and a six-country war-economy study at 52, 104 and 156 weeks (`tools/mileco_scenarios.ts`).
@@ -9,6 +9,9 @@
   - It **withdraws the 90% readiness bar (R-3)**.
   - It proposes a hybrid retreat model: retreat after losing 20% of the strength committed to the engagement, a 30% limit per division, a 25% floor, attacks allowed from 25%, and no extra penalty.
   - It adds decisions R-24 to R-35. Where this document still mentions the 90% bar, revision 3 takes precedence.
+- **Owner decisions recorded (2026-11-30):**
+  - **Model C is approved** for future implementation as `strategic-land-v2` ([MIL-00R-READINESS.md](MIL-00R-READINESS.md)), but not implemented. MIL-00-UX continues on `strategic-land-v1`.
+  - **The planned controls are:** national recruitment levels **Hold, Peacetime and Increased**, and division refit priorities **First, Normal and Hold**. This design restores Hold (revision 1's "Off") in section 4.
 - **P0 numbers:** illustrative proposals. None is adopted until the owner decides (section 7).
 
 ## Summary
@@ -21,7 +24,7 @@
   - Each country keeps a small depot of trained replacements and recruits to replace its losses.
   - Recruits train for 12 weeks. Replacements go to divisions that are out of combat.
   - Replacements cost money (extra military spending) and workers (recruits leave the civilian labour force).
-  - **Controls (hybrid model):** one national recruitment policy, **Peacetime** or **Increased** (revision 1 called them Replace losses and Surge), plus an optional refit priority per division. Nothing needs attention in an ordinary week.
+  - **Controls (hybrid model):** one national recruitment level, **Hold**, **Peacetime** or **Increased** (revision 1 called them Off, Replace losses and Surge), plus an optional refit priority per division (**First / Normal / Hold**). Nothing needs attention in an ordinary week.
   - Partial and general mobilisation are studied here but belong to a later milestone (MIL-ECO-03), because new divisions need map placement and a political cost needs its own design.
 - **What P0 gives in simulation.**
   - **The repelled division** can attack again in week 10 and reaches full strength in week 11. The cost is 1.5% of France's annual military budget.
@@ -143,7 +146,7 @@ A division topped up just above 80% is accepted for a new attack but retreats af
 
 ## 3. Economic design (B1)
 
-**Names.** Sections 2, 3 and 6.1–6.6 keep revision 1's names, which its tools and data files use: **Replace losses** is now **Peacetime**, **Surge** is now **Increased**, and **Off** is the depot-only variant (not proposed any more).
+**Names.** Sections 2, 3 and 6.1–6.6 keep revision 1's names, which its tools and data files use: **Replace losses** is now **Peacetime**, **Surge** is now **Increased**, and **Off** (depot only) is now **Hold**.
 
 ### 3.1 Personnel equivalents are not soldiers
 
@@ -285,19 +288,28 @@ No new dataset is introduced and no restricted dataset is read.
 
 ### 4.2 National recruitment policy ladder (candidates)
 
-| | **Peacetime** | **Increased** | Partial mobilisation | General mobilisation |
-|---|---|---|---|---|
-| Milestone | MIL-00R (default) | MIL-00R | MIL-ECO-03 | MIL-ECO-03 |
-| Revision 1 name | Replace losses | Surge | — | — |
-| Training intake a week | 0.25% of establishment | 0.5% | 1% | 2% |
-| Depot of trained replacements | 2% | 7% (5% ready reserve) | 10% | 15% |
-| Recruitable pool | 1% of population | 2% | 3% | 6% |
-| One-time cost per recruit | 1 year of military budget per PE | × 1.5 | × 1.5 | × 2 |
-| Reservists called up | — | — | 20% of establishment over 4 weeks | 50% |
-| New divisions | — | — | up to +20% | up to +60% |
-| Stability modifier | 0 | 0 | −2 | −6 |
+| | **Hold** | **Peacetime** | **Increased** | Partial mobilisation | General mobilisation |
+|---|---|---|---|---|---|
+| Milestone | MIL-00R | MIL-00R (default) | MIL-00R | MIL-ECO-03 | MIL-ECO-03 |
+| Revision 1 name | Off | Replace losses | Surge | — | — |
+| Training intake a week | 0 | 0.25% of establishment | 0.5% | 1% | 2% |
+| Depot of trained replacements | Whatever is left; not topped up | 2% | 7% (5% ready reserve) | 10% | 15% |
+| Recruitable pool | Not drawn | 1% of population | 2% | 3% | 6% |
+| One-time cost per recruit | None (no recruits) | 1 year of military budget per PE | × 1.5 | × 1.5 | × 2 |
+| Reservists called up | — | — | — | 20% of establishment over 4 weeks | 50% |
+| New divisions | — | — | — | up to +20% | up to +60% |
+| Stability modifier | 0 | 0 | 0 | −2 | −6 |
 
-All values are P0 gameplay assumptions. Revision 1's **Off** setting (no recruitment) is dropped from the proposal: in peace Peacetime recruits nothing unless there are losses, and in war a short treasury already cuts recruitment through the funded share. The owner can restore it (decision R-13).
+All values are P0 gameplay assumptions.
+
+**Hold** (restored in line with the owner's planned controls) works as follows:
+- It stops new recruitment.
+- Recruits already in training finish and join the depot; their cost was paid when they started.
+- The depot keeps refitting divisions until it is empty, so no further workers leave the economy and no new one-time costs arise.
+- Recurring pay for personnel above funded strength continues while they serve.
+- Switching back to Peacetime or Increased resumes recruitment the next week.
+
+**Evidence.** Revision 1 measured Hold as "B Off" (sections 6.2–6.4): it pays nothing but replaces almost nothing (1–8% of losses at one engagement). Under the approved model C a country on Hold keeps fighting with weakening divisions; the "insufficient replacements" results in [MIL-00R-READINESS.md](MIL-00R-READINESS.md) section 8 show where that leads.
 
 **Consequences** (France, 156 weeks, against the peacetime baseline; section 6.7 has every country):
 
@@ -312,7 +324,7 @@ Labour withdrawal drives the GDP loss; money drives the debt (sensitivity, secti
 
 ### 4.3 Controls proposed for MIL-00R
 
-- **Recruitment (one per country):** **Peacetime** (default) or **Increased**.
+- **Recruitment (one per country):** **Hold**, **Peacetime** (default) or **Increased**. The screen should say **Recruitment: Hold** and **Refit: Hold**, so that the national level and the division priority cannot be confused (decision R-36).
 - **The setting's preview shows:**
   - the cost per week and its share of GDP;
   - recruits in training and the depot;
@@ -325,9 +337,10 @@ Labour withdrawal drives the GDP loss; money drives the debt (sensitivity, secti
 ### 4.4 AI
 
 - In peacetime: Peacetime recruitment.
-- At war: switch to Increased when the depot cannot cover the current shortfall, and switch back when it can.
+- At war: switch to Increased when the depot cannot cover the current shortfall, or when the average strength of committed divisions falls below 70%, and switch back when neither holds.
+- Hold only while the country has lost market access or its treasury cannot pay planned spending (funded share below 1).
 - Priority **First** goes to divisions in frontier provinces.
-- The AI attacks only once the divisions involved are fully refitted (sections 1.2 and 6.3).
+- Under the approved model C the AI attacks by force ratio, not by a strength bar. It prefers to refit divisions with First priority before committing them, and avoids committing divisions below 50% except alongside a stronger force ([MIL-00R-READINESS.md](MIL-00R-READINESS.md) section 9).
 - It sees only its own forces and the same authorised information as players.
 
 ## 5. Integration
@@ -350,7 +363,7 @@ The new block lives inside `strategicLand`, version-pinned:
 recovery?: {
   rules: 'mil00r-v1';
   countries: Record<CountryId, {
-    setting: 'peacetime' | 'increased';
+    setting: 'hold' | 'peacetime' | 'increased';
     depot: number;          // integer PE
     pipeline: number[];     // integer PE per remaining training week (length = training weeks)
     poolUsed: number;       // integer PE recruited from the population so far (the cap is policy x population)
@@ -661,7 +674,7 @@ Limited conflict (all six): every loss replaced, 0.06–0.13% of one year's GDP,
 | R-10 | Funding | Extra spending (deficit) or within the military budget; optional ceiling | **Extra spending, no ceiling**. Within-budget would be free, because military goods have no effect yet |
 | R-11 | Labour withdrawal | On or off | **On**: recruits leave the labour force; casualties do not return in B1 |
 | R-12 | Refit restrictions | As in section 3.9; refit from the settlement after leaving combat; no reorganisation at reduced strength; no rebuilding of surrendered divisions | As proposed |
-| R-13 | Player controls | The four models of section 4.1; levels Peacetime / Increased (with or without revision 1's Off) | **Hybrid: Peacetime / Increased plus per-division priority, no Off, no manual orders** |
+| R-13 | Player controls | The four models of section 4.1; national levels; division priorities | **Hybrid, no manual orders.** Owner direction (2026-11-30): national levels **Hold / Peacetime / Increased**, division priorities **First / Normal / Hold** |
 | R-14 | Economy channel | (i) existing `military-procurement` and the military spending share; (ii) additive `military-replenishment` and `military-personnel-cost` effects and a read-only `getMilitaryResources` view | **(ii)**, small additive economy changes that leave the player's military budget setting untouched. (i) needs no engine change and is what the simulations use |
 | R-15 | Military budget and army size | Keep independent in B1, or let the budget set the establishment now | **Independent in B1**; link in B2 with new divisions |
 | R-16 | Political cost | None, or war-weariness from losses or mobilisation | **None in B1** (the engine currently shows a small stability gain); a separate design if wanted |
@@ -672,6 +685,7 @@ Limited conflict (all six): every loss replaced, 0.06–0.13% of one year's GDP,
 | R-21 | Partial and general mobilisation | In MIL-00R; in MIL-ECO-03 after MIL-00-UX; never | **MIL-ECO-03**: new divisions need map placement and the political cost needs its own design |
 | R-22 | Casualties and population | Withdrawn from the labour force only (as now); also removed from the population | **Labour only** until returning wounded (B2) exist |
 | R-23 | Engagement intensity a country can sustain | Accept the intake limits of section 6.7 (France about 2.4 engaged divisions under Increased) or raise intakes | Accept for playtests; tune R-6 with real matches |
+| R-36 | Wording of the two "Hold" controls | "Recruitment: Hold" and "Refit: Hold"; other names (for example "Pause recruitment") | **"Recruitment: Hold" and "Refit: Hold"** |
 
 ## 8. After approval
 

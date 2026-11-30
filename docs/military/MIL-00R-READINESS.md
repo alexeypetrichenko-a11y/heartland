@@ -1,6 +1,19 @@
 # MIL-00R-DESIGN revision 3 · Combat readiness and retreat thresholds
 
-**Design study for owner review. Nothing here is implemented or approved.** It changes no production code, no economy engine file, no scenario package and no other pull request. Baseline main is `3b75461fbedd6d48adbe4b980d5431eb84d303ff`.
+**Owner decision recorded (2026-11-30).** The owner approved hybrid model C for future implementation under a new rules identity, `strategic-land-v2`:
+
+| Approved value | Setting |
+|---|---|
+| Minimum offensive strength | 25% of nominal strength |
+| Collective retreat | after losing 20% of committed engagement strength |
+| Individual withdrawal | after losing 30% of its own committed strength |
+| Disorganised | below 25% of nominal strength |
+| Recovery | one full week |
+| Effectiveness penalties | none beyond those of actual remaining manpower |
+
+**Not implemented.** The production engine still runs `strategic-land-v1`, and MIL-00-UX continues on v1 (section 12). Section 11 shows which decisions the approval covers and which remain open.
+
+This document changes no production code, no economy engine file, no scenario package and no other pull request. Baseline main is `3b75461fbedd6d48adbe4b980d5431eb84d303ff`; the branch now includes later main through `9c00c36`.
 
 **Owner feedback recorded:**
 - The owner disagrees with revision 2's 90% minimum strength for new offensives (decision R-3).
@@ -25,7 +38,7 @@ It supersedes revision 2's readiness bar (R-3) and leaves the rest of [MIL-00R-D
   - Any division at or below 20,000 PE can never attack again.
   - A side retreats at its first settlement if its weakened members pull its total below 80% of their full strength.
   - Revision 2's 90% bar would add to that.
-- **Recommendation: hybrid model C** (candidate values):
+- **Approved for future implementation: hybrid model C** (`strategic-land-v2`):
   1. **The force retreats after losing 20% of the strength it committed** to this engagement, rather than 20% of its full strength. Retreat at ±100 progress is unchanged.
   2. **A division withdraws on its own after losing 30% of its own committed strength.** This only matters when reinforcements arrive at different times.
   3. **Below 25% of full strength a division is disorganised.** It cannot attack or reinforce, it withdraws from any engagement, and as a defender it steps back without fighting if it has an exit.
@@ -268,6 +281,7 @@ C makes weakened defenders hold longer, as it lets weakened attackers fight. Sur
 | AI | Attack by force ratio instead of a strength bar; avoid committing divisions below 50% except alongside a stronger force; prefer refitting to First before committing |
 | Tests | The six approved cases unchanged; selected harness cases as regression fixtures; mirror equality; ID and order permutations; save and replay; rollback after an injected failure |
 | Performance | One extra integer per participant; no measurable cost expected. Re-measure the 156-week benchmarks |
+| Read-model stability (for MIL-00-UX) | Keep `militarySelection`, `collectivePreview` and `collectiveReasons` field names. `band` and the `disorganised` status are additive; new report event kinds are additive and documented. The interface built on v1 then keeps working (section 12) |
 
 ## 10. Implications for MIL-00R recruitment and replenishment
 
@@ -286,21 +300,52 @@ C makes weakened defenders hold longer, as it lets weakened attackers fight. Sur
 
 ## 11. Owner decisions (revision 3)
 
-| ID | Decision | Options | Proposal |
+| ID | Decision | Options | Proposal | Status (2026-11-30) |
+|---|---|---|---|---|
+| R-3 | Readiness bar for new attacks | — | **Withdrawn**, replaced by R-27 | Withdrawn |
+| R-24 | Retreat architecture | A (nominal), B (engagement-relative), C (hybrid) | **C** | **Approved** |
+| R-25 | Side retreat after losing … of committed strength | 10%, 20%, 30%, 40% | **20%**: approved calibration unchanged | **Approved: 20%** |
+| R-26 | Individual division withdrawal | None; at the side threshold (20%); at 30% | **30%** of its own committed strength | **Approved: 30%** |
+| R-27 | Minimum strength to attack or reinforce | 10%, 25%, 40%, 50%, 70%, 90% | **25%** (40% as the conservative alternative) | **Approved: 25%** |
+| R-28 | Absolute floor (disorganised) | 10%, 15%, 25%, 40%, 50% | **25%**, equal to R-27 | **Approved: below 25%** |
+| R-29 | Effectiveness penalties by band | None; penalties | **None** | **Approved: none** |
+| R-30 | Recovery after retreat or withdrawal | 1, 2 or 4 weeks | **1 week** (unchanged) | **Approved: one full week** |
+| R-31 | Fatigue, morale or campaign loss indicator | None; fatigue meter; morale | **None**; bands shown against full strength | Open (not part of the approval message) |
+| R-32 | Overrun of weak defenders | None; defenders below 25% of the attackers step back | **None now**; playtest | Open |
+| R-33 | Symmetry | Same rules for attackers and defenders | **Yes** (MIL-00 principle) | Open; model C as studied is symmetric |
+| R-34 | Rules identity | New pinned `strategic-land-v2` for new matches with `mil00r-v1` | **Yes** | **Approved: `strategic-land-v2`**. Bundling with `mil00r-v1` still open |
+| R-35 | Strength bands | The five bands of the brief, labels only | **Yes**, labels only | Open |
+
+## 12. MIL-00-UX compatibility (v1 now, v2 later)
+
+MIL-00-UX ships on `strategic-land-v1`. The approved C rules arrive later as `strategic-land-v2`, and the interface should not need a redesign when they do.
+
+**Checked on main `9c00c36`:**
+- The merged interface reads formation strength and status from `militarySelection` (`src/ui/formationSelection.ts`).
+- No file in `src/ui` hardcodes the 80% rule.
+- The MIL-00-UX acceptance criteria already require `militarySelection`, `collectivePreview` and `stageCollective`, with the engine owning eligibility.
+
+| Topic | v1 today | v2 later | What MIL-00-UX should do now |
 |---|---|---|---|
-| R-3 | Readiness bar for new attacks | — | **Withdrawn**, replaced by R-27 |
-| R-24 | Retreat architecture | A (nominal), B (engagement-relative), C (hybrid) | **C** |
-| R-25 | Side retreat after losing … of committed strength | 10%, 20%, 30%, 40% | **20%**: approved calibration unchanged |
-| R-26 | Individual division withdrawal | None; at the side threshold (20%); at 30% | **30%** of its own committed strength |
-| R-27 | Minimum strength to attack or reinforce | 10%, 25%, 40%, 50%, 70%, 90% | **25%** (40% as the conservative alternative) |
-| R-28 | Absolute floor (disorganised) | 10%, 15%, 25%, 40%, 50% | **25%**, equal to R-27 |
-| R-29 | Effectiveness penalties by band | None; penalties | **None** |
-| R-30 | Recovery after retreat or withdrawal | 1, 2 or 4 weeks | **1 week** (unchanged) |
-| R-31 | Fatigue, morale or campaign loss indicator | None; fatigue meter; morale | **None**; bands shown against full strength |
-| R-32 | Overrun of weak defenders | None; defenders below 25% of the attackers step back | **None now**; playtest |
-| R-33 | Symmetry | Same rules for attackers and defenders | **Yes** (MIL-00 principle) |
-| R-34 | Rules identity | New pinned `strategic-land-v2` for new matches with `mil00r-v1` | **Yes** |
-| R-35 | Strength bands | The five bands of the brief, labels only | **Yes**, labels only |
+| Eligibility | Engine: more than 80% of the retained baseline, and the recovery week has passed | At least 25% of nominal, and the recovery week has passed | Take eligibility and reasons only from `collectiveReasons` and `collectivePreview`. **Select all eligible** asks the engine for each formation and never compares strengths |
+| Reason text | "Division is recovering or depleted." | Separate reasons for recovering and disorganised | Show the engine's reasons as given; never parse them |
+| Operational status | `available`, `depleted` (80% or less of the baseline), `recovering`, `engaged`, `suspended`, `displaced`, `in-transit`, `surrendered` | `disorganised` (below 25%) replaces `depleted`; a `band` is added | Map statuses through one label table with a neutral fallback for unknown values |
+| Strength | `strength` is remaining manpower | Same, plus `band` | Show remaining strength and its share of the nominal 25,000. Do not label 80% as a retreat line |
+| Retreat point | 80% of the summed retained baselines | 80% of the summed committed strengths, a 70% limit per division, and the floor | Do not preview retreat points in MIL-00-UX. If wanted later, add an engine helper |
+| Report events | `loss`, `retreat`, `capture`, `prisoners`, `moved`, `suspended`, `blocked`, `rejected`, `contested` | Adds individual withdrawal and disorganised defenders stepping back | Show an unknown event kind as a plain line instead of failing |
+| National recruitment level | None | **Hold / Peacetime / Increased** (MIL-00R) | Placeholder only, visibly disabled (for example "Available with MIL-00R"), with no game state and no stored value |
+| Division refit priority | None | **First / Normal / Hold** | The same: a disabled placeholder. Keep space for it in the division sheet and in collective selection |
+| Saves | Strategic version 2 with `strategic-land-v1` | v2 matches pin `strategic-land-v2` and store `committed` per front participant | Keep the current save path. Never resume a v1 save under v2 rules |
+
+**Points this design must settle before implementation:**
+1. **Two meanings of "Hold".**
+   - National "Hold" stops new recruitment.
+   - A division's "Hold" priority means "do not refit this division".
+
+   Proposed wording: **Recruitment: Hold** and **Refit: Hold** (decision R-36 in [MIL-00R-DESIGN.md](MIL-00R-DESIGN.md)).
+2. **Stable read model.** v2 must keep v1's field names and only add to them (section 9, last row).
+3. **What national Hold does.** Defined in [MIL-00R-DESIGN.md](MIL-00R-DESIGN.md) section 4.2.
+4. **Acceptance tests.** Under v2, **Select all eligible** will include divisions between 25% and 80% that v1 excludes. MIL-00-UX tests should derive expectations from the engine's answers, not from fixed lists of eligible divisions, so they stay valid when v2 lands.
 
 ## Reproduce
 

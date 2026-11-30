@@ -249,18 +249,18 @@ If the recruits are **above funded strength** (a mobilised reserve or new divisi
 
 ## 6. Mobilisation and wartime policy (MIL-ECO-03)
 
-MIL-00R proposes two national recruitment levels. MIL-ECO-03 would add two mobilisation levels. The candidate ladder is:
+MIL-00R plans three national recruitment levels (owner direction, 2026-11-30: Hold, Peacetime, Increased). MIL-ECO-03 would add two mobilisation levels. The candidate ladder is:
 
-| | Peacetime | Increased | Partial mobilisation | General mobilisation |
-|---|---|---|---|---|
-| Milestone | MIL-00R | MIL-00R | MIL-ECO-03 | MIL-ECO-03 |
-| Training intake per week | 0.25% of establishment | 0.5% | 1% | 2% |
-| Recruitable pool | 1% of population | 2% | 3% | 6% |
-| Depot of trained replacements | 2% | 7% | 10% | 15% |
-| Reservists called up | — | — | 20% of establishment over 4 weeks | 50% |
-| New divisions allowed | — | — | +20% | +60% |
-| One-time cost per recruit | 1 year of budget per PE | × 1.5 | × 1.5 | × 2 |
-| Stability modifier | 0 | 0 | −2 | −6 |
+| | Hold | Peacetime | Increased | Partial mobilisation | General mobilisation |
+|---|---|---|---|---|---|
+| Milestone | MIL-00R | MIL-00R | MIL-00R | MIL-ECO-03 | MIL-ECO-03 |
+| Training intake per week | 0 | 0.25% of establishment | 0.5% | 1% | 2% |
+| Recruitable pool | Not drawn | 1% of population | 2% | 3% | 6% |
+| Depot of trained replacements | Not topped up | 2% | 7% | 10% | 15% |
+| Reservists called up | — | — | — | 20% of establishment over 4 weeks | 50% |
+| New divisions allowed | — | — | — | +20% | +60% |
+| One-time cost per recruit | None | 1 year of budget per PE | × 1.5 | × 1.5 | × 2 |
+| Stability modifier | 0 | 0 | 0 | −2 | −6 |
 
 All values are illustrative gameplay assumptions (P0). The trained reserve (50% of the establishment) is a uniform assumption: the draft.3 package has no reserve data and the licensed sources do not cover it.
 
