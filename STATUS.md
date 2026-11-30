@@ -500,6 +500,7 @@ Historical first implementation/validation follows. The physical-iPhone-feedback
   - no extra effectiveness penalties.
 
   Symmetry, informational strength bands, no independent morale/fatigue and deferral of overrun are also explicitly approved. B1 and national Hold are approved for future recovery. Neither v2 nor recovery is implemented; strategic matches use `strategic-land-v1` and legacy matches retain legacy rules. The owner approved joint activation for new matches only, distinct Recruitment/Refit Hold wording, E-14 model B and B1 defaults including provisional 0.6 recurring cost. See [final decision matrix and handoff](docs/military/MIL-00R-FINAL.md). Design approval and squash merge authorization recorded in PR #44; no production implementation in that PR. [Readiness and retreat](docs/military/MIL-00R-READINESS.md)
+- A review-only follow-up runs the three delivery models on the unchanged economy engine (24 runs). It supports approved E-14 B and verifies national Hold, including the standing military budget. It found that value-based receipts hide military shortages and that fixed-quantity orders need a maximum unit price. Nothing is implemented, and no decision is reopened. [Delivery gating on the real economy engine](docs/military/MIL-00R-DELIVERY-ECONOMY.md)
 
 ## GEO-01 — Unified geography
 

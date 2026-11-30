@@ -40,6 +40,8 @@ const FIXED = [...PLAYABLE, SMALL];
 // P0: illustrative parameters (all gameplay assumptions unless stated). bp = basis points (1/10,000).
 // ---------------------------------------------------------------------------------------------------------
 type PolicyId = 'peacetime' | 'increased' | 'partial' | 'general';
+/** National recruitment level: the four P0 policies, plus Hold (owner direction 2026-11-30; kept outside P0). */
+type LevelId = PolicyId | 'hold';
 interface Policy {
   /** Weekly training intake capacity, bp of the base establishment. */
   intakeBp: number;
@@ -74,6 +76,16 @@ interface Params {
   procurementPriority?: boolean;
   /** Economic review: record military pay, for a GDP measure that counts it as government output. */
   sna?: boolean;
+  /**
+   * Equipment study (absent in P0): how undelivered replacement equipment affects deployable replacements.
+   * 'backlog' (A): money only; 'proportional' (B): a trained replacement deploys only once its own equipment is
+   * delivered; 'separate' (C): a national equipment reserve with its own stock target, one set per deployment.
+   */
+  equipment?: 'backlog' | 'proportional' | 'separate';
+  /** Equipment study: check that national Hold keeps cohorts, reserves, orders and recurring costs. */
+  verifyHold?: boolean;
+  /** Equipment study: maximum unit price as a multiple of the reference price (absent: PRICE_CAP_X; 0: no maximum). */
+  priceCapX?: number;
 }
 const P0: Params = {
   full: 25000,            // approved M-2: personnel equivalents (PE) of a full-strength division
@@ -99,6 +111,12 @@ const P0: Params = {
     general: { intakeBp: 200, costX: 2.0, poolBp: 600, depotBp: 1500, expansionBp: 6000, callBp: 5000, stability: -6 },
   },
 };
+/**
+ * Hold: no new recruitment. Recruits in training finish, the depot and reservists already called keep serving,
+ * undelivered orders stay owed, and recurring costs continue while the personnel serve.
+ */
+const HOLD: Policy = { intakeBp: 0, costX: 1, poolBp: 0, depotBp: 0, expansionBp: 0, callBp: 0, stability: 0 };
+const policyOf = (p: Params, id: LevelId): Policy => id === 'hold' ? HOLD : p.policies[id];
 const MILITARY_GOODS = ['small_arms', 'munitions', 'military_vehicles', 'military_aircraft', 'naval_vessels'];
 const OIL = ['crude_oil', 'natural_gas', 'fuels'];
 const DUAL_USE = ['electronic_components', 'semiconductors', 'strategic_minerals'];
@@ -107,7 +125,13 @@ const DUAL_USE = ['electronic_components', 'semiconductors', 'strategic_minerals
 // Scenarios: a weekly schedule of policy, engaged divisions and economic shocks for one focal country.
 // ---------------------------------------------------------------------------------------------------------
 interface Week {
-  policy: PolicyId; engaged: number; lossBp?: number; milShareX?: number;
+  policy: LevelId; engaged: number; lossBp?: number; milShareX?: number;
+  /** Equipment study: a production shock on the five military goods in the focal country's provinces, applied once. */
+  militaryShock?: { factor: number; recoveryWeeks: number };
+  /** Equipment study: multiply the military goods' yield by this factor once (ends a shock). */
+  militaryRestore?: number;
+  /** Equipment study: the focal country may not borrow this week (funding shortfall). */
+  noBorrowing?: boolean;
   embargoMilitary?: boolean; embargoDualUse?: boolean; embargoOil?: boolean; occupy?: boolean; destroy?: number;
   /** Economic review: an embargo on these goods by every other country ('all') or by every other European country. */
   embargoGoods?: string[]; embargoBy?: 'all' | 'europe';
@@ -182,14 +206,31 @@ const REVIEW: ScenarioDef[] = [
   { id: 'sanction-dual-world-26', title: 'Worldwide dual-use embargo for 26 weeks', schedule: week => ({ policy: 'peacetime', engaged: 0, embargoGoods: week >= 13 && week <= 38 ? DUAL_USE : undefined, embargoBy: 'all' }),
     text: 'As the worldwide dual-use embargo, lifted after week 38.' },
 ];
-const ALL_SCENARIOS = () => [...SCENARIOS, ...EXTRAS, ...READINESS, ...REVIEW];
+/** Equipment-shortage study (France unless stated; rule set C; Increased recruitment; three divisions engaged from week 13). */
+const war3 = (patch: (week: number) => Partial<Week>): Schedule => week => week >= 13 ? { policy: 'increased', engaged: 3, ...patch(week) } : { policy: 'peacetime', engaged: 0 };
+const EQUIPMENT: ScenarioDef[] = [
+  { id: 'equip-none', title: 'No shortage', schedule: war3(() => ({})),
+    text: 'Prolonged war with every order delivered (reference).' },
+  { id: 'equip-moderate', title: 'Moderate shortage absorbed by prices', schedule: war3(() => ({ embargoMilitary: true, militaryShock: { factor: 0.3, recoveryWeeks: 0 } })),
+    text: 'From week 13 the military industry keeps 30% of its yield for the rest of the match, and every other country refuses to sell military goods.' },
+  { id: 'equip-prolonged', title: 'Prolonged shortage (partial deliveries)', schedule: war3(() => ({ embargoMilitary: true, militaryShock: { factor: 0.1, recoveryWeeks: 0 } })),
+    text: 'From week 13 the military industry keeps 10% of its yield for the rest of the match, and the embargo never ends.' },
+  { id: 'equip-recovery', title: 'Shortage, then recovery', schedule: war3(week => ({ embargoMilitary: week <= 64, militaryShock: { factor: 0.1, recoveryWeeks: 0 }, militaryRestore: week >= 65 ? 10 : undefined })),
+    text: 'As the prolonged shortage until week 64; in week 65 the military industry\'s yield is restored and the embargo ends.' },
+  { id: 'equip-funding', title: 'Funding shortfall', schedule: war3(week => ({ noBorrowing: week >= 26 && week <= 78 })),
+    text: 'No equipment shortage, but the government may not borrow in weeks 26-78, so planned spending is only partly paid.' },
+  { id: 'equip-hold', title: 'Hold during a shortage', schedule: week => week < 13 ? { policy: 'peacetime', engaged: 0 } : {
+      policy: week <= 52 ? 'increased' : week <= 104 ? 'hold' : 'increased', engaged: 3, embargoMilitary: week <= 64, militaryShock: { factor: 0.1, recoveryWeeks: 0 }, militaryRestore: week >= 65 ? 10 : undefined },
+    text: 'As shortage then recovery, with national Hold in weeks 53-104 between two periods of Increased recruitment.' },
+];
+const ALL_SCENARIOS = () => [...SCENARIOS, ...EXTRAS, ...READINESS, ...REVIEW, ...EQUIPMENT];
 
 // ---------------------------------------------------------------------------------------------------------
 // Run specifications.
 // ---------------------------------------------------------------------------------------------------------
 interface Spec { key: string; scenario: string; country: string; params: Params; note?: string; small?: number }
 const variant = (patch: Partial<Params>): Params => ({ ...P0, ...patch });
-type Study = 'revision2' | 'readiness' | 'review';
+type Study = 'revision2' | 'readiness' | 'review' | 'equipment';
 const scaledPools = (factor: number) => Object.fromEntries(Object.entries(P0.policies).map(([k, v]) => [k, { ...v, poolBp: v.poolBp * factor }])) as Record<PolicyId, Policy>;
 /** Rule sets compared in every readiness scenario and country. */
 const READINESS_RULES = ['A80-E90', 'A80', 'B20', 'C'];
@@ -224,8 +265,22 @@ function reviewSpecs(): Spec[] {
   out.push({ key: 'determinism', scenario: 'general', country: 'fra', params: fx(), note: 'repeat of cap:general:0' });
   return out;
 }
+const EQUIPMENT_MODELS = ['backlog', 'proportional', 'separate'] as const;
+function equipmentSpecs(): Spec[] {
+  const fx = (equipment: Params['equipment'], patch: Partial<Params> = {}): Params => variant({ fixture: 'engine', rules: 'C', opponentPct: 100, equipment, ...patch });
+  const out: Spec[] = [{ key: 'baseline', scenario: 'peacetime', country: 'fra', params: fx('backlog') }];
+  for (const sc of ['equip-none', 'equip-moderate', 'equip-prolonged', 'equip-recovery', 'equip-funding']) for (const m of EQUIPMENT_MODELS) {
+    out.push({ key: `${sc}:${m}:fra`, scenario: sc, country: 'fra', params: fx(m) });
+  }
+  for (const m of EQUIPMENT_MODELS) out.push({ key: `equip-prolonged:${m}:${SMALL}`, scenario: 'equip-prolonged', country: SMALL, params: fx(m), small: 1 });
+  for (const m of EQUIPMENT_MODELS) out.push({ key: `equip-hold:${m}:fra`, scenario: 'equip-hold', country: 'fra', params: fx(m, { verifyHold: true }) });
+  // The maximum unit price switched off: evidence for the price-formation question in ECO-REVIEW-01.
+  out.push({ key: 'equip-prolonged:proportional:fra:nocap', scenario: 'equip-prolonged', country: 'fra', params: fx('proportional', { priceCapX: 0 }), note: 'no maximum unit price' });
+  out.push({ key: 'determinism', scenario: 'equip-recovery', country: 'fra', params: fx('proportional'), note: 'repeat of equip-recovery:proportional:fra' });
+  return out;
+}
 function specsFor(study: Study): Spec[] {
-  return study === 'readiness' ? readinessSpecs() : study === 'review' ? reviewSpecs() : specs();
+  return study === 'readiness' ? readinessSpecs() : study === 'review' ? reviewSpecs() : study === 'equipment' ? equipmentSpecs() : specs();
 }
 function specs(): Spec[] {
   const out: Spec[] = [{ key: 'baseline', scenario: 'peacetime', country: 'fra', params: P0 }];
@@ -271,7 +326,7 @@ interface Military {
   divs: Division[]; forming: number[]; depot: number; pipeline: number[];
   poolUsed: number; reserveLeft: number; callTarget: number; callQueue: number; callPerWeek: number;
   recruits: number; called: number; released: number; losses: number; replenished: number;
-  lastIntake: number; demobilising: boolean; demobPerWeek: number; policy: PolicyId;
+  lastIntake: number; demobilising: boolean; demobPerWeek: number; policy: LevelId;
   recoveries: number[]; demand: number; met: number; engagedWeeks: number; engagedLoss: number;
   /** Engine fixture: captures, losses inflicted, commitments and their strength, engaged weeks below 70% and 50%. */
   captures: number; inflicted: number; commits: number; commitSum: number; weak70: number; weak50: number;
@@ -301,7 +356,7 @@ const fundedStrength = (k: Military, policy: Policy, wk: Week) => k.funded0 + (w
 
 /** planRecovery: this week's call-up arrivals and training intake, before the economy and land settle. */
 function planRecovery(k: Military, p: Params, wk: Week, capPe = Number.POSITIVE_INFINITY) {
-  const policy = p.policies[wk.policy];
+  const policy = policyOf(p, wk.policy);
   // Policy change: schedule reservist call-ups; a step down to peacetime with excess starts demobilisation.
   if (wk.policy !== k.policy) {
     const before = k.policy;
@@ -428,8 +483,12 @@ function settleCombat(k: Military, p: Params, wk: Week, week: number) {
 }
 
 /** applyRecovery: graduates, call-up arrivals, refits, new divisions and demobilisation, after land combat. */
-function applyRecovery(k: Military, p: Params, wk: Week, week: number, intake: number, arrivals: number) {
-  const policy = p.policies[wk.policy];
+/**
+ * applyRecovery: graduates, call-up arrivals, refits, new divisions and demobilisation, after land combat.
+ * `gate` (equipment study, models B and C) limits deployments from the depot to equipped replacements.
+ */
+function applyRecovery(k: Military, p: Params, wk: Week, week: number, intake: number, arrivals: number, gate?: { equipped: number }) {
+  const policy = policyOf(p, wk.policy);
   k.depot += k.pipeline.shift()! + arrivals;
   k.pipeline.push(intake);
   // Divisions finishing formation join at full strength.
@@ -442,15 +501,17 @@ function applyRecovery(k: Military, p: Params, wk: Week, week: number, intake: n
   const cap = floorDiv(p.full * p.refitBp, 10000);
   const wants = k.divs.map(d => !d.engaged && d.refitFrom <= week && d.m < d.base ? Math.min(cap, d.base - d.m) : 0);
   const total = wants.reduce((n, x) => n + x, 0);
+  const avail = gate ? Math.min(k.depot, gate.equipped) : k.depot;
   if (total > 0) {
-    const give = total <= k.depot ? wants : wants.map(x => floorDiv(k.depot * x, total));
-    k.divs.forEach((d, i) => { d.m += give[i]; k.depot -= give[i]; k.replenished += give[i]; });
+    const give = total <= avail ? wants : wants.map(x => floorDiv(avail * x, total));
+    k.divs.forEach((d, i) => { d.m += give[i]; k.depot -= give[i]; k.replenished += give[i]; if (gate) gate.equipped -= give[i]; });
   }
   // New divisions from trained surplus beyond every division's shortfall, up to the allowed expansion.
   const maxDivs = k.baseDivs + (k.demobilising ? 0 : expansionDivs(k, policy, wk));
   const shortfall = () => k.divs.reduce((n, d) => n + (d.base - d.m), 0);
-  while (k.divs.length + k.forming.length < maxDivs && k.depot - shortfall() >= p.full) {
+  while (k.divs.length + k.forming.length < maxDivs && (gate ? Math.min(k.depot, gate.equipped) : k.depot) - shortfall() >= p.full) {
     k.depot -= p.full;
+    if (gate) gate.equipped -= p.full;
     k.forming.push(p.formingWeeks);
   }
   // Demobilisation: new divisions disband into the depot (their veterans refill the base divisions first),
@@ -492,6 +553,20 @@ const MILITARY_MIX = (() => {
   return first.config.goods.map(g => g.militaryShare / total);
 })();
 const INDUSTRY = new Set(['heavy_industry', 'manufacturing', 'military_industry']);
+/** Equipment study: the replacement mix split into equipment (military industry) and training (everything else). */
+const EQUIP_SHARE = MILITARY_MIX.reduce((n, x, g) => n + (sectorOf[g] === 'military_industry' ? x : 0), 0);
+const MIX_EQUIP = MILITARY_MIX.map((x, g) => sectorOf[g] === 'military_industry' ? x / EQUIP_SHARE : 0);
+const MIX_TRAIN = MILITARY_MIX.map((x, g) => sectorOf[g] === 'military_industry' ? 0 : x / (1 - EQUIP_SHARE));
+/** Model C: equipment sets kept in reserve beyond the depot target, bp of the establishment (assumption). */
+const C_BUFFER_BP = 200;
+/**
+ * Equipment study: a maximum unit price for replacement equipment, as a multiple of the first observed price.
+ * A good priced above it is not bought that week; the sets stay owed. Without it, fixed-quantity orders meeting a
+ * collapsed supply drive the engine's moving price ceiling upwards without bound (see the study's notes).
+ */
+const PRICE_CAP_X = 4;
+/** An equipment order in physical sets (one set equips one PE); `delivered` counts sets, possibly fractional. */
+interface EquipEntry { pe: number; delivered: number; released: number }
 
 function countryInputs(id: string) {
   const c = first.countries.findIndex(x => x.id === id);
@@ -534,6 +609,20 @@ function economyOf(r: TurnReport['countries'][number]) {
   };
 }
 
+/** National Hold must keep training cohorts, reserves, undelivered orders and recurring costs. Throws otherwise. */
+function checkHold(h: { weeks: number; intake: number; graduates: number; pipelineAtStart: number; released: number; deliveredEquipment: number; backlogAtStart: number; recurringPaid: number; recurringWeeks: number; budgetKeptWeeks: number; budgetPaidWeeks: number; militaryPaid: number; payPaid: number; depotAtStart: number; depotAtEnd: number }) {
+  const problems: string[] = [];
+  if (h.weeks === 0) problems.push('no Hold weeks');
+  if (h.intake !== 0) problems.push(`recruited ${h.intake} during Hold`);
+  if (h.graduates !== h.pipelineAtStart) problems.push(`${h.pipelineAtStart} in training at the start but ${h.graduates} graduated`);
+  if (h.released !== 0) problems.push(`${h.released} released from the reserves`);
+  if (h.backlogAtStart > 0 && !(h.deliveredEquipment > 0)) problems.push('undelivered orders were not honoured');
+  if (h.budgetKeptWeeks !== h.weeks) problems.push(`the standing military budget was cut in ${h.weeks - h.budgetKeptWeeks} Hold weeks`);
+  if (h.budgetPaidWeeks !== h.weeks) problems.push(`military pay and upkeep went unpaid in ${h.weeks - h.budgetPaidWeeks} Hold weeks`);
+  if (problems.length) throw new Error(`Hold check failed: ${problems.join('; ')}`);
+  return { ...h, passed: true };
+}
+
 function runSpec(spec: Spec) {
   const def = ALL_SCENARIOS().find(s => s.id === spec.scenario)!;
   const p = spec.params;
@@ -565,6 +654,19 @@ function runSpec(spec: Spec) {
   let stabilitySent = 0;
   let cohortCuts = 0;
   let worstAudit = 0;
+  // Equipment study state (unused unless p.equipment is set).
+  const eq = {
+    queue: [] as EquipEntry[], trainBacklog: 0, ordered: 0, delivered: 0, released: 0, peakBacklog: 0, fillMin: 1,
+    gate: { equipped: k.depot + (p.equipment === 'separate' ? floorDiv(k.est * C_BUFFER_BP, 10000) : 0) },
+    setQty: null as number[] | null, refPrice: null as number[] | null, setValueRef: 0, setValueNow: 0, peakSets: 0, deliveredUnitsWeek: 0, cappedWeeks: 0,
+    limitedWeeks: 0, lastBacklogWeek: 0, unequippedPeak: 0, aheadPeak: 0, weekShare: 1, pricePeak: 0, series: [] as { week: number; backlogPctGdp: number; unequipped: number; avgStrengthPct: number; fill: number }[],
+  };
+  const equipped0 = eq.gate.equipped;
+  let shockSent = false;
+  let restoreSent = false;
+  let borrowingOff = false;
+  // Hold verification (equipment study).
+  const hold = { weeks: 0, intake: 0, graduates: 0, pipelineAtStart: -1, releasedAtStart: 0, released: 0, deliveredEquipment: 0, backlogAtStart: 0, recurringPaid: 0, recurringWeeks: 0, budgetKeptWeeks: 0, budgetPaidWeeks: 0, militaryPaid: 0, payPaid: 0, depotAtStart: 0, depotAtEnd: 0 };
   // The baseline records every fixed-policy country, so each focal country is compared with its own baseline.
   const tracked = spec.key === 'baseline' ? FIXED : [spec.country];
   const weekly: Record<string, { week: number; realGdp: number }[]> = Object.fromEntries(tracked.map(id => [id, []]));
@@ -575,7 +677,7 @@ function runSpec(spec: Spec) {
     if (last) cohortCuts += correctCohort(k, last.budget.fundedShare);
     // Economic review: a ceiling on one-time replacement spending limits the intake (in PE) this week.
     const indexNow = last ? last.gdpNominal / last.gdpReal / deflator0 : 1;
-    const capPe = p.costCapPct ? Math.floor(p.costCapPct / 100 * k0.gdpYear / 52 * indexNow / (p.recruitCostYears * p.policies[wk.policy].costX * perPe * indexNow)) : Number.POSITIVE_INFINITY;
+    const capPe = p.costCapPct ? Math.floor(p.costCapPct / 100 * k0.gdpYear / 52 * indexNow / (p.recruitCostYears * policyOf(p, wk.policy).costX * perPe * indexNow)) : Number.POSITIVE_INFINITY;
     const plan = planRecovery(k, p, wk, capPe);
     const effects: ExternalEffect[] = [];
     const commands: EconomyCommand[] = autopilotCommands(state, auto);
@@ -593,11 +695,59 @@ function runSpec(spec: Spec) {
     // recurring pay and upkeep of personnel above funded strength through the military spending line.
     const priceIndex = last ? last.gdpNominal / last.gdpReal / deflator0 : 1;
     const fresh = (plan.intake * p.recruitCostYears * plan.policy.costX + plan.arrivals * p.callupCostYears) * perPe * priceIndex;
-    const order = p.money ? fresh + backlog : 0;
+    const order = p.money && !p.equipment ? fresh + backlog : 0;
     if (order > 0 && last) {
       for (let g = 0; g < MILITARY_MIX.length; g++) {
         if (MILITARY_MIX[g] > 0) effects.push({ type: 'military-procurement', countryId: spec.country, goodId: first.config.goods[g].id, quantity: order * MILITARY_MIX[g] / last.buyPrices[g] });
       }
+    }
+    // Equipment study: the one-time cost splits into equipment and training. Equipment is ordered in physical sets,
+    // one per entrant: a fixed quantity of each military good, sized at the first observed prices to the
+    // military-industry share of one year's budget per PE. It is paid at current prices on delivery, so a shortage
+    // shows both as higher cost and as undelivered sets. Training stays a value order. Everything undelivered
+    // stays owed, except the unfunded part of this week's own order, cancelled with the recruits it would train.
+    if (p.equipment && last && !eq.setQty) {
+      eq.setQty = MILITARY_MIX.map((_, g) => EQUIP_SHARE * p.recruitCostYears * perPe * priceIndex * MIX_EQUIP[g] / last!.buyPrices[g]);
+      eq.refPrice = [...last.buyPrices];
+      eq.setValueRef = eq.setQty.reduce((n, q, g) => n + q * last!.buyPrices[g], 0);
+    }
+    // Maximum unit price: a good priced above PRICE_CAP_X times its reference price is not bought this week.
+    const capX = p.priceCapX ?? PRICE_CAP_X;
+    const capScale = MILITARY_MIX.map((_, g) => !p.equipment || !last || !eq.refPrice || capX <= 0 ? 1 : last.buyPrices[g] <= capX * eq.refPrice[g] ? 1 : 0);
+    const unitEquip = EQUIP_SHARE * p.recruitCostYears * perPe * priceIndex;
+    const entrants = plan.intake + plan.arrivals;
+    const freshTrain = p.equipment ? Math.max(0, fresh - entrants * unitEquip) : 0;
+    let freshEntry: EquipEntry | null = null;
+    if (p.equipment && p.money) {
+      if (p.equipment === 'separate') {
+        const target = depotTarget(k, plan.policy) + floorDiv(k.est * C_BUFFER_BP, 10000);
+        const outstanding = eq.queue.reduce((n, e) => n + e.pe - e.released, 0);
+        const deficit = Math.max(0, target - eq.gate.equipped - outstanding);
+        if (deficit > 0) eq.queue.push({ pe: deficit, delivered: 0, released: 0 });
+      } else if (entrants > 0) {
+        freshEntry = { pe: entrants, delivered: 0, released: 0 };
+        eq.queue.push(freshEntry);
+      }
+    }
+    const orderTrain = p.equipment && p.money ? freshTrain + eq.trainBacklog : 0;
+    const orderSets = p.equipment && p.money ? eq.queue.reduce((n, e) => n + e.pe - e.delivered, 0) : 0;
+    if (p.equipment && last) {
+      for (let g = 0; g < MILITARY_MIX.length; g++) {
+        const q = orderTrain * MIX_TRAIN[g] / last.buyPrices[g] + orderSets * eq.setQty![g] * capScale[g];
+        if (q > 0) effects.push({ type: 'military-procurement', countryId: spec.country, goodId: first.config.goods[g].id, quantity: q });
+      }
+    }
+    if (wk.militaryShock && !shockSent) {
+      shockSent = true;
+      for (const z of zones) for (const good of MILITARY_GOODS) effects.push({ type: 'production-shock', zoneId: z.id, goodId: good, factor: wk.militaryShock.factor, recoveryWeeks: wk.militaryShock.recoveryWeeks });
+    }
+    if (wk.militaryRestore && !restoreSent) {
+      restoreSent = true;
+      for (const z of zones) for (const good of MILITARY_GOODS) effects.push({ type: 'production-shock', zoneId: z.id, goodId: good, factor: wk.militaryRestore, recoveryWeeks: 0 });
+    }
+    if (Boolean(wk.noBorrowing) !== borrowingOff) {
+      borrowingOff = Boolean(wk.noBorrowing);
+      commands.push({ type: 'set-borrowing', countryId: spec.country, enabled: !borrowingOff });
     }
     const extra = Math.max(0, held(k) - fundedStrength(k, plan.policy, wk));
     const extraWeekly = p.money ? extra * perPe / 52 * p.extraCostFactor * priceIndex : 0;
@@ -645,6 +795,48 @@ function runSpec(spec: Spec) {
       oneTime += paid;
       fillMin = Math.min(fillMin, fill);
     } else backlog = order;   // no prices observed yet (week 2): the order waits one week
+    if (p.equipment && last && eq.setQty) {
+      const f = r.budget.fundedShare;
+      let fillTrain = 0, fillSets = 0, paidEquip = 0;
+      for (let g = 0; g < MILITARY_MIX.length; g++) {
+        fillTrain += MIX_TRAIN[g] * r.governmentFill[g];
+        fillSets += MIX_EQUIP[g] * capScale[g] * r.governmentFill[g];
+        paidEquip += orderSets * eq.setQty[g] * capScale[g] * f * r.governmentFill[g] * r.buyPrices[g];
+      }
+      if (capScale.some(x => x < 1)) eq.cappedWeeks++;
+      eq.pricePeak = Math.max(eq.pricePeak, MILITARY_MIX.reduce((n, _, g) => n + (sectorOf[g] === 'military_industry' ? MIX_EQUIP[g] * r.buyPrices[g] : 0), 0));
+      const deliveredTrain = orderTrain * f * fillTrain;
+      eq.trainBacklog = Math.max(0, orderTrain - deliveredTrain - freshTrain * (1 - f));
+      if (eq.trainBacklog < 1e-12 * Math.max(1e-300, orderTrain)) eq.trainBacklog = 0;
+      let deliveredSets = orderSets * f * fillSets;
+      eq.deliveredUnitsWeek = MILITARY_MIX.reduce((n, _, g) => n + (sectorOf[g] === 'military_industry' ? orderSets * eq.setQty![g] * capScale[g] * f * r.governmentFill[g] * basePrice[g] : 0), 0);
+      if (freshEntry && f < 1) freshEntry.pe -= plan.intake - Math.floor(plan.intake * f);   // as correctCohort will cut
+      eq.ordered += freshEntry ? freshEntry.pe : 0;
+      oneTime += deliveredTrain + paidEquip;
+      eq.delivered += deliveredSets;
+      eq.setValueNow = eq.setQty.reduce((n, q, g) => n + q * r.buyPrices[g], 0);
+      eq.weekShare = orderSets > 0 ? fillSets * f : 1;
+      if (orderSets > 0) eq.fillMin = Math.min(eq.fillMin, fillSets * f);
+      if (hold.pipelineAtStart >= 0 && wk.policy === 'hold') hold.deliveredEquipment += deliveredSets;
+      for (const e of eq.queue) {
+        if (!(deliveredSets > 0)) break;
+        const take = Math.min(deliveredSets, e.pe - e.delivered);
+        e.delivered += take;
+        deliveredSets -= take;
+      }
+      for (const e of eq.queue) {
+        const now = e.delivered >= e.pe - 1e-9 ? e.pe : Math.floor(e.delivered);
+        if (now > e.released) { eq.gate.equipped += now - e.released; eq.released += now - e.released; e.released = now; }
+      }
+      eq.queue = eq.queue.filter(e => e.released < e.pe);
+      const owedSets = eq.queue.reduce((n, e) => n + e.pe - e.delivered, 0);
+      const owed = owedSets * eq.setValueRef + eq.trainBacklog;
+      eq.peakBacklog = Math.max(eq.peakBacklog, owed);
+      eq.peakSets = Math.max(eq.peakSets, owedSets);
+      if (owed > 1e-6 * k0.gdpYear / 52) eq.lastBacklogWeek = week;
+    } else if (p.equipment) {
+      eq.trainBacklog = orderTrain;
+    }
     recurring += extraWeekly * r.budget.fundedShare;
     fundedMin = Math.min(fundedMin, r.budget.fundedShare);
     pay = payPlanned * r.budget.fundedShare;
@@ -652,7 +844,39 @@ function runSpec(spec: Spec) {
     last = r;
     for (const id of tracked) weekly[id].push({ week, realGdp: result.report.countries[first.countries.findIndex(x => x.id === id)].gdpReal });
     settleCombat(k, p, wk, week);
-    applyRecovery(k, p, wk, week, plan.intake, plan.arrivals);
+    if (p.verifyHold && wk.policy === 'hold') {
+      if (hold.pipelineAtStart < 0) {
+        hold.pipelineAtStart = k.pipeline.reduce((n, x) => n + x, 0);
+        hold.releasedAtStart = k.released;
+          hold.backlogAtStart = eq.queue.reduce((n, e) => n + e.pe - e.delivered, 0);
+        hold.depotAtStart = k.depot;
+      }
+      hold.weeks++;
+      hold.intake += plan.intake;
+      hold.graduates += k.pipeline[0];
+      if (extraWeekly > 0) { hold.recurringPaid += extraWeekly * r.budget.fundedShare; hold.recurringWeeks++; }
+      // Recurring costs: the standing military line (pay and upkeep of the serving forces) is neither cut nor left unpaid.
+      if (share >= k0.militaryShare * (wk.milShareX ?? 1)) hold.budgetKeptWeeks++;
+      if (r.budget.military > 0 && payPlanned * r.budget.fundedShare > 0) hold.budgetPaidWeeks++;
+      hold.militaryPaid += r.budget.military;
+      hold.payPaid += payPlanned * r.budget.fundedShare;
+    }
+    applyRecovery(k, p, wk, week, plan.intake, plan.arrivals, p.equipment === 'proportional' || p.equipment === 'separate' ? eq.gate : undefined);
+    if (p.verifyHold && wk.policy === 'hold') { hold.released = k.released - hold.releasedAtStart; hold.depotAtEnd = k.depot; }
+    if (p.equipment) {
+      // Trained replacements waiting for equipment while divisions out of combat still need them.
+      const gated = p.equipment !== 'backlog';
+      const unequipped = gated ? Math.max(0, k.depot - eq.gate.equipped) : 0;
+      const short = k.divs.some(d => !d.engaged && d.refitFrom <= week && d.m < d.base);
+      if (gated && unequipped > 0 && short) eq.limitedWeeks++;
+      eq.unequippedPeak = Math.max(eq.unequippedPeak, unequipped);
+      // Model A: replacements deployed although their equipment has not been delivered yet.
+      if (!gated) eq.aheadPeak = Math.max(eq.aheadPeak, Math.max(0, k.replenished - (equipped0 + eq.released)));
+      if (week % 4 === 0) {
+        const owed = eq.queue.reduce((n, e) => n + e.pe - e.delivered, 0) * eq.setValueRef + eq.trainBacklog;
+        eq.series.push({ week, backlogPctGdp: round(100 * owed / k0.gdpYear, 4), unequipped, avgStrengthPct: round(100 * k.divs.reduce((n, d) => n + d.m, 0) / Math.max(1, k.divs.length * NOMINAL), 1), fill: round(eq.weekShare, 4) });
+      }
+    }
 
     if ((CHECKPOINTS as readonly number[]).includes(week)) {
       const ready = k.divs.filter(d => canAttack(d, p, week + 1)).length;
@@ -663,7 +887,7 @@ function runSpec(spec: Spec) {
           refitting: k.divs.filter(d => !d.engaged && d.m * 10000 < d.base * p.readinessBp).length,
           avgStrengthPct: round(100 * k.divs.reduce((n, d) => n + d.m, 0) / Math.max(1, k.divs.length * p.full), 1),
           depot: k.depot, inTraining: k.pipeline.reduce((n, x) => n + x, 0),
-          poolLeft: Math.max(0, floorDiv(Math.floor(k.population) * p.policies[wk.policy].poolBp, 10000) - k.poolUsed),
+          poolLeft: Math.max(0, floorDiv(Math.floor(k.population) * policyOf(p, wk.policy).poolBp, 10000) - k.poolUsed),
           trainedReserveLeft: k.reserveLeft, losses: k.losses, recruits: k.recruits, calledUp: k.called, released: k.released,
           replenished: k.replenished, mobilized: mobilized(k),
           labourWithdrawnPct: round(100 * mobilized(k) / k0.labourForce, 3),
@@ -684,6 +908,16 @@ function runSpec(spec: Spec) {
           } : {}),
         },
         ...(p.sna ? { sna: { militaryPay: pay, gdpNominal: r.gdpNominal, gdpReal: r.gdpReal } } : {}),
+        ...(p.equipment ? { equipment: {
+          backlogPctGdpYear: round(100 * (eq.queue.reduce((n, e) => n + e.pe - e.delivered, 0) * eq.setValueRef + eq.trainBacklog) / k0.gdpYear, 4),
+          owedSets: Math.round(eq.queue.reduce((n, e) => n + e.pe - e.delivered, 0)),
+          militaryGoodsBought: r.governmentPurchases.reduce((n, x, g) => n + (sectorOf[g] === 'military_industry' ? x * basePrice[g] : 0), 0),
+          replacementUnits: eq.deliveredUnitsWeek,
+          militaryPriceIndex: round(MILITARY_MIX.reduce((n, x, g) => n + (sectorOf[g] === 'military_industry' ? MIX_EQUIP[g] * r.buyPrices[g] : 0), 0), 3),
+          equippedWaiting: p.equipment === 'backlog' ? null : eq.gate.equipped, trainedDepot: k.depot,
+          unequipped: p.equipment === 'backlog' ? 0 : Math.max(0, k.depot - eq.gate.equipped),
+          deliveredSharePct: eq.ordered > 0 ? round(100 * eq.delivered / eq.ordered, 2) : null,
+        } } : {}),
         costs: {
           oneTimePctGdpYear: round(100 * oneTime / k0.gdpYear, 3), recurringPctGdpYear: round(100 * recurring / k0.gdpYear, 3),
           backlogPctGdpYear: round(100 * backlog / k0.gdpYear, 4), militaryPctGdp: round(100 * r.budget.military / r.gdpNominal, 3),
@@ -700,6 +934,9 @@ function runSpec(spec: Spec) {
     inputs: { divisions: k0.divisions, source: k0.source, establishment: k.est, population: Math.round(k0.population), labourForce: Math.round(k0.labourForce),
       militarySharePct: round(100 * k0.militaryShare, 3), perPePctGdp: k0.militaryYear / k.est / k0.gdpYear * 100 },
     checkpoints, weekly, cohortCuts, undeliveredUnfunded: undelivered, audit: worstAudit, ...(p.sna ? { defaults } : {}),
+    ...(p.equipment ? { equipment: { model: p.equipment, fillMin: round(eq.fillMin, 4), peakBacklogPctGdpYear: round(100 * eq.peakBacklog / k0.gdpYear, 4),
+      lastBacklogWeek: eq.lastBacklogWeek, peakOwedSets: Math.round(eq.peakSets), cappedWeeks: eq.cappedWeeks, militaryPricePeak: round(eq.pricePeak, 3), limitedWeeks: eq.limitedWeeks, unequippedPeak: eq.unequippedPeak, deployedAheadPeak: eq.aheadPeak, fundedMin: round(fundedMin, 4), series: eq.series } } : {}),
+    ...(p.verifyHold ? { holdCheck: checkHold(hold) } : {}),
     hash: `${hashEconomy(state)}:${JSON.stringify([k.divs.map(d => d.m), k.depot, k.pipeline, k.recruits, k.losses])}`,
   };
 }
@@ -930,11 +1167,69 @@ function markdownReview(result: any) {
   return L.join('\n');
 }
 
+/** Equipment-shortage study tables. */
+function markdownEquipment(result: any) {
+  const L: string[] = [];
+  const t = (xs: unknown[]) => `| ${xs.map(x => x === null || x === undefined ? '–' : String(x)).join(' | ')} |`;
+  const trio = (r: any, f: (w: any) => any) => CHECKPOINTS.map(w => f(r[`w${w}`]) ?? '–').join(' / ');
+  const runs = result.runs;
+  const name: Record<string, string> = { backlog: 'A · financial backlog only', proportional: 'B · deploy only when equipped', separate: 'C · separate equipment reserve' };
+  L.push('# MIL-00R equipment shortages: replacement availability (generated)', '');
+  L.push('Generated by `docs/military/tools/mileco_scenarios.ts --study equipment` on the unchanged economy engine and the immutable draft.3 save. Do not edit by hand. Approved combat rules (model C) with the engine-arithmetic fixture; Increased recruitment; three divisions engaged from week 13. Values at weeks 52 / 104 / 156 unless stated; economic changes against the shared peacetime baseline.', '');
+  L.push(`Runs: ${runs.length}. Worst audit error ${result.audit.toExponential(2)}. Repeat run identical: ${result.deterministic}. Equipment share of the replacement cost: ${round(100 * EQUIP_SHARE, 1)}%. Model C keeps a reserve of ${C_BUFFER_BP / 100}% of the establishment beyond the depot target.`, '');
+  L.push('**Columns.** *Delivered, worst week* is the share of the equipment order delivered in the worst week (funded share times fill). *Owed* is undelivered replacement procurement (equipment and training) in % of one year\'s GDP. *Waiting* is trained replacements without equipment (models B and C). *Limited weeks* counts weeks in which trained replacements waited for equipment while divisions out of combat needed them. *Ahead* (model A) is the largest number of replacements deployed before their equipment was delivered.', '');
+  L.push('## Scenarios', '');
+  for (const sc of EQUIPMENT) L.push(`- **${sc.title}** (\`${sc.id}\`): ${sc.text}`);
+  L.push('');
+  const head = ['Model', 'Delivered, worst week', 'Owed: peak / at 156', 'Owed clear after week', 'Waiting 52 / 104 / 156', 'Limited weeks', 'Ahead (A)', 'Filled %', 'Average strength 156', 'Own / inflicted', 'Cost, % of a year\'s GDP', 'Debt pp', 'Real GDP %', 'Lowest funded share'];
+  for (const group of [...EQUIPMENT.filter(x => x.id !== 'equip-hold').map(x => ({ id: x.id, country: 'fra', title: `${x.title} (France)` })), { id: 'equip-prolonged', country: SMALL, title: 'Prolonged shortage (small country, one division engaged)' }, { id: 'equip-hold', country: 'fra', title: 'Hold during a shortage (France)' }]) {
+    L.push(`## ${group.title}`, '');
+    L.push(t(head));
+    L.push(t(Array(head.length).fill('---')));
+    for (const m of EQUIPMENT_MODELS) {
+      const r = runs.find((x: any) => x.key === `${group.id}:${m}:${group.country}`);
+      const e = r.equipment; const last = r.checkpoints.w156; const mil = last.military; const c = last.costs;
+      L.push(t([name[m], `${round(100 * e.fillMin, 1)}%`, `${e.peakBacklogPctGdpYear} / ${last.equipment.backlogPctGdpYear}`, e.lastBacklogWeek || 'never owed', trio(r.checkpoints, w => w.equipment.unequipped),
+        e.limitedWeeks, m === 'backlog' ? e.deployedAheadPeak : '–', mil.commitmentMetPct, `${mil.avgStrengthAllPct}%`, `${mil.losses} / ${mil.inflicted} (${mil.ownPerInflicted})`,
+        round(c.oneTimePctGdpYear + c.recurringPctGdpYear, 2), r.vsBaseline.w156.debtPp, r.vsBaseline.w156.realGdpPct, e.fundedMin]));
+    }
+    L.push('');
+  }
+  L.push('## National Hold check (weeks 53-104)', '');
+  L.push(t(['Model', 'Hold weeks', 'New recruits', 'In training at the start', 'Graduated during Hold', 'Released from reserves', 'Sets owed at the start', 'Sets delivered during Hold', 'Weeks with the military budget kept / paid', 'Military spending paid (of which pay)', 'Upkeep above funded strength (weeks)', 'Depot start → end', 'Check']));
+  L.push(t(Array(13).fill('---')));
+  for (const m of EQUIPMENT_MODELS) {
+    const h = runs.find((x: any) => x.key === `equip-hold:${m}:fra`).holdCheck;
+    L.push(t([name[m], h.weeks, h.intake, h.pipelineAtStart, h.graduates, h.released, Math.round(h.backlogAtStart), Math.round(h.deliveredEquipment), `${h.budgetKeptWeeks} / ${h.budgetPaidWeeks}`, `${round(h.militaryPaid, 1)} (${round(h.payPaid, 1)})`, `${round(h.recurringPaid, 4)} (${h.recurringWeeks})`, `${h.depotAtStart} → ${h.depotAtEnd}`, h.passed ? 'passed' : 'FAILED']));
+  }
+  L.push('', 'Spending in model money units, summed over the Hold weeks (France\'s weekly GDP is about 68). *Kept* counts weeks in which the planned military share stayed at its standing level; *paid* counts weeks in which military pay and upkeep were actually paid. *Upkeep above funded strength* is the extra recurring cost of personnel held beyond the funded establishment (none in these runs). The check fails the study if Hold recruits, loses a training cohort, releases reserves, stops honouring undelivered orders, or cuts or leaves unpaid the recurring military budget.', '');
+  L.push('## Without a maximum unit price (France, prolonged shortage, model B)', '');
+  L.push(t(['Run', 'Weeks with a good above its maximum price', 'Military price index: peak / week 52 / 104 / 156', 'Owed at 156, % of a year\'s GDP', 'Waiting at 156', 'Average strength 156', 'Cost, % of a year\'s GDP', 'Debt pp', 'Real GDP %']));
+  L.push(t(Array(9).fill('---')));
+  for (const key of ['equip-prolonged:proportional:fra', 'equip-prolonged:proportional:fra:nocap']) {
+    const r = runs.find((x: any) => x.key === key); const e = r.equipment; const c = r.checkpoints.w156.costs;
+    L.push(t([key.endsWith('nocap') ? 'No maximum price' : `Maximum ${PRICE_CAP_X} × the reference price`, e.cappedWeeks, `${e.militaryPricePeak} / ${trio(r.checkpoints, w => w.equipment.militaryPriceIndex)}`, r.checkpoints.w156.equipment.backlogPctGdpYear, r.checkpoints.w156.equipment.unequipped, `${r.checkpoints.w156.military.avgStrengthAllPct}%`, round(c.oneTimePctGdpYear + c.recurringPctGdpYear, 2), r.vsBaseline.w156.debtPp, r.vsBaseline.w156.realGdpPct]));
+  }
+  L.push('', 'The military price index is the equipment-weighted price of the military-industry goods (about 1 in peacetime). Sets are paid at the delivery week\'s price. Without a maximum, the fixed-quantity order meets an inelastic market and the engine\'s price rises far above any other good\'s; this is an economy-engine question recorded as ECO-REVIEW-01, and the maximum price is an adapter-side safeguard, not a fix.', '');
+  L.push('## Recovery timeline (France, every 4 weeks)', '', '*Delivered share* is the share of the sets owed that week that were delivered (0 when every military good is above its maximum price). *Owed* is in % of one year\'s GDP at reference prices; *waiting* counts trained replacements without equipment; *average strength* is the mean strength of all divisions in % of nominal.', '');
+  for (const sc of ['equip-recovery', 'equip-prolonged']) {
+    L.push(`### ${EQUIPMENT.find(x => x.id === sc)!.title}`, '');
+    L.push(t(['Week', ...EQUIPMENT_MODELS.flatMap(m => [`${m}: delivered share`, `${m}: owed % GDP`, `${m}: waiting`, `${m}: average strength`])]));
+    L.push(t(Array(1 + 4 * EQUIPMENT_MODELS.length).fill('---')));
+    const series = EQUIPMENT_MODELS.map(m => runs.find((x: any) => x.key === `${sc}:${m}:fra`).equipment.series as any[]);
+    for (let i = 0; i < series[0].length; i += 2) {
+      L.push(t([series[0][i].week, ...series.flatMap(sr => [sr[i].fill, sr[i].backlogPctGdp, sr[i].unequipped, sr[i].avgStrengthPct])]));
+    }
+    L.push('');
+  }
+  return L.join('\n');
+}
+
 async function main() {
   const args = process.argv.slice(2);
   const opt = (name: string, fallback: string) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : fallback; };
   const study = opt('--study', 'revision2') as Study;
-  if (!['revision2', 'readiness', 'review'].includes(study)) throw new Error(`Unknown study ${study}`);
+  if (!['revision2', 'readiness', 'review', 'equipment'].includes(study)) throw new Error(`Unknown study ${study}`);
   const all = specsFor(study);
   const runAt = args.indexOf('--run');
   if (runAt >= 0) {
@@ -955,7 +1250,7 @@ async function main() {
   const base = runs[0];
   const audit = Math.max(...runs.map(r => r.audit));
   if (audit > 1e-6) throw new Error(`Audit error ${audit}`);
-  const original = runs.find(r => r.key === (study === 'readiness' ? 'prolonged:C:fra' : study === 'review' ? 'cap:general:0' : 'general:fra'))!;
+  const original = runs.find(r => r.key === (study === 'readiness' ? 'prolonged:C:fra' : study === 'review' ? 'cap:general:0' : study === 'equipment' ? 'equip-recovery:proportional:fra' : 'general:fra'))!;
   const repeat = runs.find(r => r.key === 'determinism')!;
   const deterministic = original.hash === repeat.hash;
   if (!deterministic) throw new Error('Non-deterministic run.');
@@ -969,7 +1264,7 @@ async function main() {
   };
   const out = opt('--out', '');
   const md = opt('--md', '');
-  const render = study === 'readiness' ? markdownReadiness : study === 'review' ? markdownReview : markdown;
+  const render = study === 'readiness' ? markdownReadiness : study === 'review' ? markdownReview : study === 'equipment' ? markdownEquipment : markdown;
   if (out) writeFileSync(out, JSON.stringify(result, null, 1) + '\n');
   if (md) writeFileSync(md, render(result));
   if (!out && !md) console.log(render(result));
