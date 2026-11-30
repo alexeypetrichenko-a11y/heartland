@@ -157,7 +157,7 @@ This is a separate UI milestone. UI-01A, UI-01A.2, UI-01B.1 and UI-01B.2 are mer
 
 ### HOME-01 — Minimal cinematic main menu
 
-The owner approved a dedicated home screen. Begin implementation after the owner completes physical GEO-01 acceptance on iPhone, including Stage A stability and Stage B interactions. Keep HOME-01 in its own review-only draft PR. [GEO-01 stability review](https://github.com/alexeypetrichenko-a11y/heartland/pull/43)
+The owner approved a dedicated home screen. Physical GEO-01 acceptance is complete. HOME-01 remains deferred while MIL-00-UX is in review. Keep HOME-01 in its own review-only draft PR. [GEO-01 stability review](https://github.com/alexeypetrichenko-a11y/heartland/pull/43)
 
 - [ ] Open on a fullscreen composition containing only the **HEARTLAND** title, a cinematic geopolitical background, **Start game** and **Resume game**. Follow the owner's visual reference with dark cartographic imagery and restrained gold accents. Keep the background lightweight for iPhone Safari.
 - [ ] **Start game** opens the existing interactive 3D globe for country selection and campaign configuration. Keep the same geographic interface as the match starts. The globe, geographic toolbar, campaign controls, navigation and technical identifiers belong on the subsequent screens.
@@ -324,13 +324,14 @@ The owner merged the atlas through MAP-01C. MAP-01D administrative region inspec
 
 ### MIL-00 — Strategic land combat
 
-- [ ] After physical GEO-01 acceptance, replace the single-division dropdown in Military orders with the shared multi-division picker and verify collective staging on iPhone. [MIL-00-UX acceptance criteria](docs/military/MIL-00-DESIGN.md#mil-00-ux-acceptance-criteria-for-collective-orders)
+- [ ] Review MIL-00-UX collective staging through the shared formation picker and verify the complete order flow on the physical iPhone. [MIL-00-UX acceptance criteria](docs/military/MIL-00-DESIGN.md#mil-00-ux-acceptance-criteria-for-collective-orders)
 - [x] Record owner approval of Model B and the initial calibration. [Design](docs/military/MIL-00-DESIGN.md)
 - [x] Record owner approval of the MIL-00 safeguards.
 - [x] Accept MIL-00-ENGINE on physical iPhone Safari and merge PR #41. [Measurements and loading anomaly](docs/military/MIL-00-ENGINE.md#benchmark-measurements)
 - [x] Record physical Stage A navigation, French flags and Home at `811d71c`. At `c27e3cd` the owner passed eight Stage B checks, including numbered flags, multiple selection, Military synchronisation, Locate, Orders, Details, landscape usability and overall interface ergonomics. [Owner results](docs/world/GEO-01-TRACEABILITY.md#stage-b-physical-results)
-- [ ] Retest smoothness of the detailed 2D map on iPhone SE 2022, iOS 26.2 Safari. The owner reported a smooth 3D globe at `c27e3cd`. Keep GEO-01 in draft until owner acceptance. MIL-00-UX and MIL-01A follow approval. Retest Continuing attacks during MIL-00-UX and keep PR #39 separate. [Physical 2D retest](docs/world/GEO-01-STABILITY.md#physical-2d-retest) · [2D performance investigation](docs/world/GEO-01-2D-PERFORMANCE.md)
-- [ ] HOME-01 follows physical GEO-01 acceptance in a separate draft PR. Provide a lightweight cinematic title screen with Start game and compatible-save Resume game on desktop and iPhone. Preserve the globe entry, save replacement confirmation and disabled Resume in isolated reviews.
+- [x] Accept the six final detailed 2D fluidity checks at `b4f8e52` on iPhone SE 2022, iOS 26.2 Safari. The owner accepted residual jumps during rapid intercontinental navigation and abrupt direction changes. [Final GEO-01 acceptance](docs/world/GEO-01-TRACEABILITY.md#physical-review-history)
+- [ ] Complete MIL-00-UX owner review and retest Continuing attacks. Keep MIL-01A and PR #39 separate.
+- [ ] Defer HOME-01 implementation. Its approved design remains a separate milestone. Provide a lightweight cinematic title screen with Start game and compatible-save Resume game on desktop and iPhone. Preserve the globe entry, save replacement confirmation and disabled Resume in isolated reviews.
 
 ### MIL-00R — Recovery and replenishment
 

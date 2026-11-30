@@ -179,7 +179,15 @@ test('suspended checkpoint preserves survivors, then resolves a reopened route b
   const encoded = await encodeGameSave(runtime, { game, economy, drafts: emptyDrafts() });
   const restored = restoreGameSave(runtime, await decodeGameSave(encoded));
   assert.deepEqual(restored.game, game);
+  const playerUnits = restored.game.divisions.filter(d => d.ownerId === 'alden').map(d => d.id);
+  const ownFront = militarySelection(restored.game, 'alden', playerUnits).filter(unit => unit.status === 'suspended');
+  assert.deepEqual(ownFront.map(unit => unit.id), ['alden-first']);
+  assert.equal(ownFront[0].engagementId, front.id);
+  assert.equal(ownFront[0].destination, front.target);
   const resumed = advanceGameWeek(runtime, restored.game, restored.economy, []);
+  const uninterrupted = advanceGameWeek(runtime, game, economy, []);
+  assert.deepEqual(resumed.game, uninterrupted.game);
+  assert.equal(api.economyFingerprint(resumed.economy.session), api.economyFingerprint(uninterrupted.economy.session));
   assert.equal(resumed.game.strategicLand!.fronts.length, 0);
   assert.equal(resumed.game.divisions.find(d => d.id === 'belora-first')!.regionId, 'silver-hills');
   assert.equal(resumed.game.regions.find(r => r.id === 'amber-plain')!.ownerId, 'belora');

@@ -5,9 +5,10 @@ import type { GeographicBounds, GeographicCountryId, GeographicRegionId, Geograp
 import type { EuropeScenario } from '../game/europeScenario';
 import type { GameState } from '../game/models';
 import type { PlayerDrafts } from '../game/playerDrafts';
+import { pendingFormations } from './strategicDrafts';
 import { NationalFlag } from './NationalFlag';
 import { campaignUnits, openingNumbers } from './formationSelection';
-import { militaryEvents } from '../game/strategicLand';
+import { strategicOrderRoutes, type StrategicRoute } from '../game/strategicCommandView';
 import { projectWorld, type WorldCamera } from '../geography/worldCamera';
 import type { AtlasSize } from '../geography/atlas';
 
@@ -239,43 +240,31 @@ const orderStyle = {
   move: { symbol: '→', label: 'Pending move', dash: '7 4' },
   attack: { symbol: '×', label: 'Pending attack', dash: '2 4' },
   active: { symbol: '!', label: 'Active engagement', dash: '' },
-  reinforce: { symbol: '+', label: 'Reinforcement', dash: '10 4 2 4' },
-  retreat: { symbol: '↶', label: 'Retreat', dash: '4 5' },
+  reinforce: { symbol: '+', label: 'Pending reinforcement', dash: '10 4 2 4' },
+  retreat: { symbol: '↶', label: 'Completed retreat', dash: '4 5' },
+  withdraw: { symbol: '⇤', label: 'Pending withdrawal', dash: '3 6' },
+  defend: { symbol: '◇', label: 'Pending defence', dash: '3 3' },
+  suspended: { symbol: 'Ⅱ', label: 'Suspended engagement', dash: '12 6' },
 };
-type Route = { kind: keyof typeof orderStyle; origin?: string | null; destination: string; fixture?: boolean };
+type Route = StrategicRoute;
 
 function campaignRoutes(campaign: Campaign, units: Unit[]): Route[] {
   const { state, drafts } = campaign;
   const viewer = state.playerCountryId;
   if (!viewer) return [];
   const roster = new Map(units.map(unit => [unit.id, unit]));
-  const routes: Route[] = [];
-  for (const { divisionId, countryId, order } of drafts.military) {
-    if (countryId === viewer && roster.has(divisionId) && order.kind !== 'defend') {
-      routes.push({ kind: order.kind, origin: roster.get(divisionId)?.regionId, destination: order.targetRegionId });
-    }
-  }
-  for (const unit of units) {
-    const order = state.divisions.find(division => division.id === unit.id)?.order;
-    const destination = unit.destination ?? (order?.kind === 'attack' ? order.targetRegionId : undefined);
-    if (destination && unit.regionId) routes.push({ kind: 'active', origin: unit.regionId, destination });
-  }
-  for (const order of drafts.collective ?? []) {
-    if (order.countryId !== viewer) continue;
-    for (const id of order.divisionIds) {
-      const unit = roster.get(id);
-      if (!unit?.regionId) continue;
-      const action = order.action;
-      if (action.kind === 'move' || action.kind === 'attack') routes.push({ kind: action.kind, origin: unit.regionId, destination: action.targetRegionId });
-      if (action.kind === 'reinforce') {
-        const front = state.strategicLand?.fronts.find(front => front.id === action.engagementId && front.countries.includes(viewer));
-        if (front) routes.push({ kind: 'reinforce', origin: unit.regionId, destination: front.target });
+  const routes: Route[] = state.strategicLand ? strategicOrderRoutes(state, viewer, pendingFormations(drafts, state.week).orders) : [];
+  if (!state.strategicLand) {
+    for (const { divisionId, countryId, order } of drafts.military) {
+      if (countryId === viewer && roster.has(divisionId) && order.kind !== 'defend') {
+        routes.push({ kind: order.kind, origin: roster.get(divisionId)?.regionId, destination: order.targetRegionId });
       }
-      if (action.kind === 'disengage' && action.fallbackRegionId) routes.push({ kind: 'retreat', origin: unit.regionId, destination: action.fallbackRegionId });
     }
-  }
-  for (const event of militaryEvents(state, viewer)) {
-    if (event.kind === 'retreat' && event.regionId) routes.push({ kind: 'retreat', destination: event.regionId });
+    for (const unit of units) {
+      const order = state.divisions.find(division => division.id === unit.id)?.order;
+      const destination = unit.destination ?? (order?.kind === 'attack' ? order.targetRegionId : undefined);
+      if (destination && unit.regionId) routes.push({ kind: 'active', origin: unit.regionId, destination });
+    }
   }
   if (campaign.fixtures) {
     const origin = units.find(unit => unit.regionId && state.regions.find(region => region.id === unit.regionId)?.adjacentRegionIds.length)?.regionId;
@@ -343,11 +332,12 @@ export function CampaignMarkers({ campaign, view, size, anchors, orders, located
   const examples = routes.filter(route => route.fixture);
   const regionName = (id?: string | null) => campaign.state.regions.find(region => region.id === id)?.name;
   const reportRoute = liveRoutes[0] ?? examples[0];
+  const routeLanes = new Map<string, number>();
   return <>
     {orders && <div className="geo-order-feedback" role="status">
       <strong>{liveRoutes.length ? `${liveRoutes.length} order route${liveRoutes.length === 1 ? '' : 's'}` : 'No current orders'}</strong>
       {examples.length > 0 && <span> · {examples.length} review fixtures</span>}
-      {reportRoute && <span className="geo-route-description">{orderStyle[reportRoute.kind].label} · {regionName(reportRoute.origin)} → {regionName(reportRoute.destination)}</span>}
+      {reportRoute && <span className="geo-route-description">{orderStyle[reportRoute.kind].label} · {reportRoute.origin && regionName(reportRoute.origin) + ' → '}{regionName(reportRoute.destination)}</span>}
     </div>}
     {orders && <svg className="geo-orders" viewBox={`0 0 ${size.width} ${size.height}`} aria-hidden="true">
       {routes.map((route, i) => {
@@ -356,11 +346,16 @@ export function CampaignMarkers({ campaign, view, size, anchors, orders, located
         const style = orderStyle[route.kind];
         const dx = end.x - (start?.x ?? end.x), dy = end.y - (start?.y ?? end.y);
         const length = Math.hypot(dx, dy) || 1;
+        const key = JSON.stringify([route.origin ?? null, route.destination]);
+        const lane = routeLanes.get(key) ?? 0;
+        routeLanes.set(key, lane + 1);
         // Opposing routes bend to their own left, separating their symbols.
-        const bend = start ? Math.min(34, Math.max(18, length / 3)) : 0;
-        const midX = end.x - dx / 2 - dy / length * bend;
-        const midY = end.y - dy / 2 + dx / length * bend;
-        return <g key={i} data-geo-order={route.kind} data-fixture={route.fixture || undefined}><title>{style.label}{route.fixture ? ' (fixture)' : ''}</title>
+        const bend = start ? Math.min(34, Math.max(18, length / 3)) + 25 * lane : 0;
+        const midX = start ? end.x - dx / 2 - dy / length * bend : end.x + (lane % 2 ? 1 : -1) * Math.ceil(lane / 2) * 23;
+        // A local order gets a badge beside the province flag. No line implies a
+        // fallback or enemy approach that has not been observed.
+        const midY = start ? end.y - dy / 2 + dx / length * bend : (end.y < 48 ? end.y + 44 : end.y - 30);
+        return <g key={i} data-geo-order={route.kind} data-fixture={route.fixture || undefined}><title>{style.label} · {regionName(route.destination)}{route.fixture ? ' (fixture)' : ''}</title>
           {start && <path d={`M${start.x} ${start.y}Q${midX} ${midY} ${end.x} ${end.y}`} strokeDasharray={style.dash} />}
           <text x={midX} y={midY} textAnchor="middle">{style.symbol}</text>
         </g>;

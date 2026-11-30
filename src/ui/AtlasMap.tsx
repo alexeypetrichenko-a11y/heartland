@@ -41,8 +41,8 @@ function labels(catalog: AtlasCatalog | null, camera: WorldCamera, size: AtlasSi
   });
 }
 
-export default function AtlasMap({ active: visible, onSettled, campaign, setup, reviewCommit, terrainStorage = true }: {
-  active: boolean; onSettled: () => void; campaign?: Campaign; reviewCommit?: string; terrainStorage?: boolean;
+export default function AtlasMap({ active: visible, onSettled, campaign, setup, reviewCommit, reviewMilestone = 'GEO-01-STABILITY', terrainStorage = true }: {
+  active: boolean; onSettled: () => void; campaign?: Campaign; reviewCommit?: string; reviewMilestone?: string; terrainStorage?: boolean;
   setup?: { scenario: EuropeScenario; choice: string; onChoose: (id: string) => void };
 }) {
   const [revision, setRevision] = useState(0);
@@ -483,7 +483,7 @@ export default function AtlasMap({ active: visible, onSettled, campaign, setup, 
             {selectedCountry && <details><summary>Advanced information</summary><code>{selectedCountry.id}</code></details>}
           </section>}
           {reviewCommit && <>
-            <p className="geo-review-build">GEO-01-STABILITY owner review · {reviewCommit} · Saves disabled</p>
+            <p className="geo-review-build">{reviewMilestone} owner review · {reviewCommit} · Saves disabled</p>
             <details><summary>Map diagnostics</summary>
               <p>{projectionLabel} · {Math.round(size.width)} × {Math.round(size.height)} CSS pixels · {view.zoom.toFixed(1)}×</p>
               <p>Center {view.focus[1].toFixed(3)}° latitude, {view.focus[0].toFixed(3)}° longitude</p>

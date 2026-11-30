@@ -1,8 +1,9 @@
+import { compareStrategicWeek } from './strategicCommandView.ts';
 import type { CollectiveOrder } from './strategicLand.ts';
 import type * as EconomyApi from '../../economy-engine/src/integration/index.ts';
 import type { CountryEconomyView, EconomyCommand, EconomyNotice, EconomySession, RegionEconomyView } from '../../economy-engine/src/integration/index.ts';
 import type { EuropeScenario } from './europeScenario.ts';
-import { advanceTurn } from './advanceTurn.ts';
+import { advanceTurn, strategicTurnOrders } from './advanceTurn.ts';
 import type { CountryId, GameState, TurnCommand } from './models.ts';
 import type { ReportBaseline } from './reportBaseline.ts';
 
@@ -76,7 +77,9 @@ export function advanceGameWeek(runtime: LoadedEconomy, game: GameState, economy
   const next = runtime.api.advanceWeekTogether({
     game, session: economy.session, advanceGame: state => advanceTurn(state, commands, Boolean(runtime.europe), collective), economyCommands,
   });
-  return { game: next.game, economy: economySnapshot(runtime, next.session, economy.player) };
+  const strategic = game.strategicLand ? compareStrategicWeek(game, next.game, strategicTurnOrders(game.week, commands, collective)) : undefined;
+  const previous = strategic ? { ...economy.player, strategic } : economy.player;
+  return { game: next.game, economy: economySnapshot(runtime, next.session, previous) };
 }
 
 /** The economy of one region (controller, legal owner, occupation, sectors) for the interface. */

@@ -34,6 +34,14 @@ function validateCommand(value: unknown): TurnCommand {
   throw new Error('Invalid turn command.');
 }
 
+/** Convert individual orders from older strategic saves using the resolver's original identity. */
+export function strategicTurnOrders(week: number, commands: readonly TurnCommand[], collective: readonly CollectiveOrder[]) {
+  const individual = commands.flatMap(command => command.type === 'set-military-order' ? [{
+    id: command.divisionId, countryId: command.countryId, divisionIds: [command.divisionId], week, action: command.order,
+  }] : []);
+  return [...collective, ...individual];
+}
+
 /**
  * Resolve one local week, atomically. Commands apply in supplied array order:
  * set inserts/replaces an owned order by ID; cancel removes an owned order.
@@ -93,12 +101,8 @@ export function advanceTurn(state: GameState, commands: readonly TurnCommand[] =
   if (state.strategicLand && collective.some(order => order.countryId !== player.id)) {
     throw new Error('Collective orders must belong to the selected player country.');
   }
-  const converted = state.strategicLand ? commands.flatMap(command => command.type === 'set-military-order' ? [{
-    id: command.divisionId, countryId: command.countryId, divisionIds: [command.divisionId], week: state.week,
-    action: command.order,
-  }] : []) : [];
   const military = state.strategicLand
-    ? resolveStrategicLand(diplomacy, [...collective, ...converted])
+    ? resolveStrategicLand(diplomacy, strategicTurnOrders(state.week, commands, collective))
     : resolveMilitary({ ...state, divisions });
   return { ...state, week: state.week + 1, standingOrders: orders, ...military,
     relations: diplomacy.relations, diplomaticMessages: diplomacy.diplomaticMessages };

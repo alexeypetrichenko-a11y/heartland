@@ -8,12 +8,14 @@ import type { createLocalSaves, SaveAvailability, SaveStatus } from '../game/loc
 import type { CountryId, TurnCommand } from '../game/models';
 import { emptyDrafts, type PlayerDrafts } from '../game/playerDrafts';
 import type { EuropeScenario } from '../game/europeScenario';
+import type { WeeklyReport } from '../ui/weeklyReport';
 import type { PlayableSession } from '../game/saveFormat';
 
 const AtlasMap = lazy(() => import('../ui/AtlasMap'));
 const PrototypePage = lazy(() => import('../ui/PrototypePage').then(module => ({ default: module.PrototypePage })));
 const CountrySetup = lazy(() => import('../ui/PrototypePage').then(module => ({ default: module.CountrySetup })));
-const isolatedReview = import.meta.env.PROD && import.meta.env.MODE === 'geo01-local';
+const strategicReview = import.meta.env.PROD && import.meta.env.MODE === 'mil00-ux-local';
+const isolatedReview = strategicReview || (import.meta.env.PROD && import.meta.env.MODE === 'geo01-local');
 const europeEnabled = import.meta.env.PROD && (import.meta.env.MODE === 'world04-local' || isolatedReview);
 const storageUnavailable = { kind: 'unavailable', message: 'Local storage is unavailable.' } as const;
 
@@ -41,6 +43,10 @@ export function App() {
   const [gameAtlasVisible, setGameAtlasVisible] = useState(false);
   const [europeChoice, setEuropeChoice] = useState('');
   const [selectedUnits, setSelectedUnits] = useState<string[]>([]);
+  const [checkpoint, setCheckpoint] = useState<{ record: string; selected: string[]; week: number; history: WeeklyReport[] } | null>(null);
+  const [restoredReports, setRestoredReports] = useState<WeeklyReport[]>([]);
+  const [checkpointNote, setCheckpointNote] = useState('');
+  const checkpointBusy = useRef(false);
   const [locate, setLocate] = useState<{ id: string; unitId?: string } | null>(null);
   const toggleUnit = useCallback((id: string) => setSelectedUnits(ids => ids.includes(id) ? ids.filter(item => item !== id) : [...ids, id]), []);
   const requestLocate = useCallback((id: string, unitId?: string) => setLocate({ id, unitId }), []);
@@ -196,7 +202,12 @@ export function App() {
       const start = async () => {
         if (scenarioChoice === 'europe-2023') {
           const [runtime, { startEuropeGame }] = await Promise.all([loadEuropeRuntime(), import('../game/europeScenario')]);
-          return { runtime, ...startEuropeGame(runtime, countryId) };
+          const opening = startEuropeGame(runtime, countryId);
+          if (strategicReview) {
+            const { startStrategicLand } = await import('../game/strategicLand');
+            return { runtime, ...opening, game: startStrategicLand(opening.game) };
+          }
+          return { runtime, ...opening };
         }
         const runtime = await loadEconomyRuntime();
         const game = selectCountry(createInitialState(), countryId);
@@ -205,6 +216,9 @@ export function App() {
       const { runtime, game, economy } = await start();
       if (token !== opening.current) return;
       const session = { game, economy, drafts: emptyDrafts() };
+      setRestoredReports([]);
+      setCheckpoint(null);
+      setCheckpointNote('');
       openGame(runtime, session);
       save(session);
     } catch (error) {
@@ -244,6 +258,38 @@ export function App() {
       setOpeningError('The economy could not load. Check your connection and try Resume game again.');
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function reviewCheckpoint(operation: 'save' | 'restore', history: readonly WeeklyReport[] = []) {
+    const session = sessionRef.current;
+    const runtime = runtimeRef.current;
+    if (!strategicReview || !session?.game.strategicLand || !runtime?.europe || checkpointBusy.current) return;
+    if (operation === 'restore' && (!checkpoint || !window.confirm('Restore this checkpoint and replace the current review turn and drafts?'))) return;
+    checkpointBusy.current = true;
+    setCheckpointNote(operation === 'save' ? 'Saving checkpoint…' : 'Restoring checkpoint…');
+    try {
+      const { encodeGameSave, decodeGameSave, restoreGameSave } = await import('../game/saveFormat');
+      if (operation === 'save') {
+        const record = await encodeGameSave(runtime, session);
+        if (sessionRef.current !== session) throw new Error('Review state changed while saving. Save the current turn again.');
+        setCheckpoint({ record, selected: [...selectedUnits], week: session.game.week, history: structuredClone([...history]) });
+        setCheckpointNote('Week ' + session.game.week + ' checkpoint saved for this tab.');
+      } else if (checkpoint) {
+        const europe = runtime.europe;
+        const saved = await decodeGameSave(checkpoint.record, async () => europe);
+        const restored = restoreGameSave(runtime, saved);
+        if (sessionRef.current !== session) throw new Error('Review state changed while restoring. Restore again to confirm.');
+        setRestoredReports(structuredClone(checkpoint.history));
+        openGame(runtime, restored);
+        const owned = new Set(restored.game.divisions.filter(d => d.ownerId === restored.game.playerCountryId).map(d => d.id));
+        setSelectedUnits(checkpoint.selected.filter(id => owned.has(id)));
+        setCheckpointNote('Week ' + restored.game.week + ' checkpoint restored.');
+      }
+    } catch (error) {
+      setCheckpointNote(error instanceof Error ? error.message : 'Checkpoint operation failed.');
+    } finally {
+      checkpointBusy.current = false;
     }
   }
 
@@ -289,8 +335,8 @@ export function App() {
   const campaign = view === 'game' && playing && runtime?.europe ? {
     scenario: runtime.europe, state: playing.game, drafts: playing.drafts, selectedUnits, toggleUnit,
     selectUnits: (ids: string[]) => setSelectedUnits(current => [...new Set([...current, ...ids])]),
-    clearSelection: () => setSelectedUnits([]), locate, matchKey: gameKey, fixtures: isolatedReview && new URLSearchParams(window.location.search).get('orders') !== 'live',
-    markerStress: isolatedReview && new URLSearchParams(window.location.search).get('marker-stress') === '90',
+    clearSelection: () => setSelectedUnits([]), locate, matchKey: gameKey, fixtures: isolatedReview && !strategicReview && new URLSearchParams(window.location.search).get('orders') !== 'live',
+    markerStress: isolatedReview && !strategicReview && new URLSearchParams(window.location.search).get('marker-stress') === '90',
   } : undefined;
   return (
     <main
@@ -314,7 +360,7 @@ export function App() {
         </div>
       </div>
       {view === 'setup' && <ScreenBoundary><Suspense fallback={<div className="atlas-startup" role="status">Opening local game…</div>}>
-        <CountrySetup diagnosticTrigger={diagnosticTrigger} busy={busy} error={openingError} onSelectCountry={id => void beginNewGame(id)} onBack={returnToGlobe}
+        <CountrySetup strategicReview={strategicReview} diagnosticTrigger={diagnosticTrigger} busy={busy} error={openingError} onSelectCountry={id => void beginNewGame(id)} onBack={returnToGlobe}
           europeEnabled={europeEnabled} scenarioChoice={scenarioChoice} europe={setupEurope} onScenarioChoice={choice => void chooseScenario(choice)}
           atlasSlot={atlasSlot} europeChoice={europeChoice} onEuropeChoice={setEuropeChoice} />
       </Suspense></ScreenBoundary>}
@@ -334,6 +380,8 @@ export function App() {
           lastSaved={lastSaved}
           onSave={isolatedReview ? undefined : () => { if (sessionRef.current) save(sessionRef.current); }}
           atlasSlot={atlasSlot} onAtlasVisible={setGameAtlasVisible} onLocate={requestLocate}
+          initialReports={restoredReports} onSetSelected={setSelectedUnits}
+          checkpoint={strategicReview && playing.game.strategicLand ? { week: checkpoint?.week, note: checkpointNote, operate: reviewCheckpoint } : undefined}
           selectedUnits={selectedUnits} onToggleUnit={toggleUnit} onClearSelection={() => setSelectedUnits([])}
           onBack={returnToGlobe}
         /></Suspense></ScreenBoundary>
@@ -343,6 +391,7 @@ export function App() {
           state={playing?.game} selected={selectedUnits.length} busy={busy} />}
       {createPortal(<ScreenBoundary><Suspense fallback={<div className="atlas-startup" role="status">Loading Earth…</div>}>
         <AtlasMap active={view === 'atlas' || (view === 'setup' && scenarioChoice === 'europe-2023') || Boolean(campaign && gameAtlasVisible)}
+          reviewMilestone={strategicReview ? 'MIL-00-UX' : undefined}
           reviewCommit={isolatedReview ? import.meta.env.VITE_GEO_REVIEW_COMMIT ?? 'local build' : undefined}
           onSettled={atlasSettled} campaign={campaign} terrainStorage={!isolatedReview}
           setup={setupAtlas ? { scenario: setupAtlas, choice: europeChoice, onChoose: setEuropeChoice } : undefined} />
