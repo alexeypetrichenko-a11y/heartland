@@ -1,10 +1,12 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { DetailPanel } from './DetailPanel';
 import { militaryBriefing } from './militaryBriefing';
 import type { GameState, MilitaryCommand, MilitaryOrder } from '../game/models';
 
 type MilitaryPanelProps = {
   state: GameState;
+  mapSelection?: ReactNode;
+  showMapSelection?: boolean;
   forceNote?: string;
   pendingOrders: readonly MilitaryCommand[];
   onStageOrder: (command: MilitaryCommand) => void;
@@ -12,8 +14,15 @@ type MilitaryPanelProps = {
   onDiscardOrders: () => void;
 };
 
-export function MilitaryPanel({ state, forceNote, pendingOrders, onStageOrder, onRemoveOrder, onDiscardOrders }: MilitaryPanelProps) {
+export function MilitaryPanel({ mapSelection, showMapSelection, state, forceNote, pendingOrders, onStageOrder, onRemoveOrder, onDiscardOrders }: MilitaryPanelProps) {
   const [panel, setPanel] = useState<{ kind: 'orders' | 'results'; week: number } | null>(null);
+  const overview = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (showMapSelection) {
+      setPanel(null);
+      if (overview.current) overview.current.scrollTop = 0;
+    }
+  }, [showMapSelection]);
   const detail = panel?.week === state.week ? panel.kind : null;
   function setDetail(kind: 'orders' | 'results' | null) {
     setPanel(kind ? { kind, week: state.week } : null);
@@ -46,7 +55,8 @@ export function MilitaryPanel({ state, forceNote, pendingOrders, onStageOrder, o
   return (
     <section className="compact-section" aria-labelledby="military-title">
       <h2 id="military-title" className="sr-only">Military</h2>
-      <div key={state.week} className="overview overview-grid military-overview" hidden={detail !== null}>
+      <div key={state.week} ref={overview} className="overview overview-grid military-overview" hidden={detail !== null}>
+        {mapSelection}
         <section className="military-active card" aria-label="Active attacks">
           <h3>Continuing attacks</h3>
           {activeAttacks.length === 0 ? <p>No attacks are currently active.</p> :

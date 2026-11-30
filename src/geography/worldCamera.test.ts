@@ -5,7 +5,7 @@ import { projectPolygonParts } from './atlas.ts';
 import { createGlobeMesh, globeRenderSize, globeRotationMatrix } from './globeMesh.ts';
 import { cameraFocus, cameraRotation, MAX_FOCUS_LATITUDE, desiredProjection, dragWorldCamera, flatFallback, geographicVector,
   globeRadius, globeViewportBounds, initialWorldCamera, moveWorldCamera, projectWorld, rotateVector, transitionZoom, unprojectWorld,
-  vectorGeography, worldLayout, wrapLongitude, northScale, type WorldCamera } from './worldCamera.ts';
+  resizeWorldCamera, vectorGeography, worldLayout, wrapLongitude, northScale, type WorldCamera } from './worldCamera.ts';
 import type { GeographicFeature, GeographicPosition } from './types';
 
 const size = { width: 356, height: 610 };
@@ -259,5 +259,83 @@ test('real date-line/polar multipolygons retain fills and holes without artifici
         assert.ok(!((y === 0 || y === 180) && y === yy), 'pole cuts are not national borders');
       }
     }
+  }
+});
+
+test('outward pinches at either hard limit consume translation without moving the focus', () => {
+  for (const [zoom, request] of [[1, .8], [128, 170]]) {
+    const view = camera([18, 67], zoom, zoom === 1 ? 'globe' : 'flat');
+    assert.equal(moveWorldCamera(view, size, center, { x: center.x + 40, y: center.y + 20 }, request), view);
+  }
+});
+
+test('repeated diagonal drags keep north up with bounded polar yaw', () => {
+  let view = camera([32, 78], 1);
+  for (let i = 0; i < 1000; i++) {
+    const before = view;
+    view = dragWorldCamera(view, size, center, { x: center.x + 8, y: center.y + Math.sin(i) * 4 });
+    northUp(view);
+    assert.ok(Math.abs(wrapLongitude(view.focus[0] - before.focus[0])) <= 8 / (.6 * northScale(view, size)) + 1e-8);
+  }
+});
+
+test('resizing a detailed province to a short landscape viewport preserves focus and detail', () => {
+  const start = camera([2, 46], 8, 'flat');
+  const resized = resizeWorldCamera(start, { width: 667, height: 220 });
+  assert.equal(resized.projection, 'flat');
+  samePlace(resized.focus, start.focus);
+});
+
+test('one continuous pinch keeps its initial anchor and the last frame’s handoff state', () => {
+  const start = camera([2.2,46.2], 1);
+  const threshold = transitionZoom(start, size);
+  start.zoom = threshold * .9;
+  let previous = start;
+  for (const [ratio, expected] of [[1.01,'flat'], [.99,'flat'], [1.005,'flat'], [.995,'flat'], [.8,'globe'], [.85,'globe']] as const) {
+    const view = moveWorldCamera(start, size, center, center, threshold * ratio, previous);
+    samePlace(view.focus, start.focus);
+    assert.equal(view.projection, expected);
+    previous = view;
+  }
+});
+
+test('a one-pixel resize near the landscape handoff does not zoom a stationary map', () => {
+  const camera = { ...initialWorldCamera(), focus: [2.2, 46.2] as GeographicPosition, projection: 'flat' as const, zoom: 9.85434 };
+  assert.equal(desiredProjection(camera, { width: 667, height: 201 }), 'flat');
+  const short = { width: 667, height: 200 };
+  assert.equal(desiredProjection(camera, short), 'globe');
+  const resized = resizeWorldCamera(camera, short);
+  assert.equal(resized.projection, 'flat');
+  assert.equal(resized.zoom, camera.zoom);
+  samePlace(resized.focus, camera.focus);
+  assert.equal(resizeWorldCamera(resized, { ...short, height: 201 }).zoom, camera.zoom);
+  assert.equal(moveWorldCamera(resized, short, center, center, 1).projection, 'globe');
+});
+
+test('an outward pinch sample at a hard stop retains the translated focus', () => {
+  const frame = { width: 375, height: 520 };
+  for (const limit of [1, 128]) {
+    const start = camera([12, 20], limit, limit === 1 ? 'globe' : 'flat');
+    const from = { x: 130, y: 220 }, to = { x: 168, y: 245 };
+    const translated = moveWorldCamera(start, frame, from, to, limit);
+    assert.notDeepEqual(translated.focus, start.focus);
+    const outward = limit === 1 ? .999 : 128.001;
+    assert.equal(moveWorldCamera(start, frame, from, to, outward, translated), translated);
+    const inward = limit === 1 ? 1.001 : 127.999;
+    const resumed = moveWorldCamera(start, frame, from, to, inward, translated);
+    assert.equal(resumed.zoom, inward);
+    assert.ok(Math.abs(wrapLongitude(resumed.focus[0] - translated.focus[0])) < .05);
+  }
+});
+
+test('a slowly widening pinch near the globe horizon has no meridian jump', () => {
+  const view = camera([2, 46], 1), viewport = { width: 375, height: 520 }, pivot = { x: 33, y: 237 };
+  let previous = view;
+  for (let step = 1; step <= 10; step++) {
+    const next = moveWorldCamera(view, viewport, pivot, pivot, 1 + step / 1000, previous);
+    assert.ok(Math.abs(wrapLongitude(next.focus[0] - previous.focus[0])) < .1);
+    assert.ok(Math.abs(next.focus[1] - previous.focus[1]) < .1);
+    assert.equal(next.projection, 'globe');
+    previous = next;
   }
 });

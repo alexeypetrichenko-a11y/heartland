@@ -4,7 +4,7 @@ import type { GeographicBounds, GeographicPosition } from './types';
 export type Vector3 = [number, number, number];
 export type Quaternion = [number, number, number, number];
 // Geographic focus is the entire orientation state. There is no accumulated roll.
-export type WorldCamera = { zoom: number; focus: GeographicPosition; projection: 'globe' | 'flat'; flatOnly: boolean };
+export type WorldCamera = { zoom: number; focus: GeographicPosition; projection: 'globe' | 'flat'; flatOnly: boolean; regionalExitZoom?: number };
 export const RADIANS = Math.PI / 180;
 export const MAX_FOCUS_LATITUDE = 89.9;
 export const wrapLongitude = (lon: number) => ((lon + 180) % 360 + 360) % 360 - 180;
@@ -34,7 +34,7 @@ export const initialWorldCamera = (flatOnly = false): WorldCamera => ({ zoom: 1,
 export const globeRadius = (camera: WorldCamera, size: AtlasSize) => Math.min(size.width, size.height) * .42 * camera.zoom;
 const fitScale = (size: AtlasSize) => Math.min(size.width / 360, size.height / 180);
 export const northScale = (camera: WorldCamera, size: AtlasSize) => camera.flatOnly ? fitScale(size) * camera.zoom : globeRadius(camera, size) * RADIANS;
-const longitudeFactor = (camera: WorldCamera, latitude: number) => camera.flatOnly ? 1 : Math.max(.1, Math.cos(latitude * RADIANS));
+export const longitudeFactor = (camera: WorldCamera, latitude = camera.focus[1]) => camera.flatOnly ? 1 : Math.max(.1, Math.cos(latitude * RADIANS));
 
 export function transitionZoom(camera: WorldCamera, size: AtlasSize): number {
   const radius = Math.min(size.width, size.height) * .42;
@@ -45,7 +45,20 @@ export function desiredProjection(camera: WorldCamera, size: AtlasSize): WorldCa
   const latitude = Math.abs(camera.focus[1]);
   if (latitude >= 82 || (camera.projection === 'globe' && latitude >= 80)) return 'globe';
   if (latitude + size.height / (2 * northScale(camera, size)) >= 89.5) return 'globe';
-  return camera.zoom >= transitionZoom(camera, size) * (camera.projection === 'flat' ? .82 : 1) ? 'flat' : 'globe';
+  const threshold = transitionZoom(camera, size);
+  const exit = Math.min(threshold * .82, camera.regionalExitZoom ?? Infinity);
+  return camera.zoom >= (camera.projection === 'flat' ? exit : threshold) ? 'flat' : 'globe';
+}
+/** Keep a detailed selection inspectable when a wider viewport raises the handoff threshold. */
+export function resizeWorldCamera(camera: WorldCamera, size: AtlasSize): WorldCamera {
+  const projection = desiredProjection(camera, size);
+  if (!camera.flatOnly && camera.projection === 'flat' && projection === 'globe') {
+    // A new aspect ratio can raise the handoff threshold without a zoom gesture.
+    // Use the regional hysteresis band, while still honoring the polar limits.
+    const retained = { ...camera, regionalExitZoom: Math.min(camera.regionalExitZoom ?? Infinity, camera.zoom * .82) };
+    if (desiredProjection(retained, size) === 'flat') return retained;
+  }
+  return { ...camera, projection };
 }
 export function projectWorld(camera: WorldCamera, size: AtlasSize, point: GeographicPosition, projection = camera.projection): AtlasPoint | null {
   if (projection === 'globe') {
@@ -68,6 +81,7 @@ export function unprojectWorld(camera: WorldCamera, size: AtlasSize, p: AtlasPoi
   return latitude < -90 || latitude > 90 ? null : [wrapLongitude(lon + (p.x - size.width / 2) / (scale * longitudeFactor(camera, lat))), latitude];
 }
 function boundedFallback(camera: WorldCamera, size: AtlasSize): WorldCamera {
+  if (camera.projection === 'globe' && camera.regionalExitZoom !== undefined) return { ...camera, regionalExitZoom: undefined };
   if (!camera.flatOnly) return camera;
   const [lon, lat] = camera.focus;
   const bounded = constrainAtlasView({ zoom: camera.zoom, center: { x: lon + 180, y: 90 - lat } }, size);
@@ -79,7 +93,7 @@ export function positionWorldCamera(camera: WorldCamera, size: AtlasSize, focus:
   return boundedFallback({ ...next, projection: desiredProjection(next, size) }, size);
 }
 
-/** Solve a north-up orthographic anchor. Prefer the nearest valid meridian branch. */
+/** Solve the north-up anchor on the meridian branch where the gesture began. */
 function globeAnchor(camera: WorldCamera, size: AtlasSize, anchor: GeographicPosition, to: AtlasPoint): GeographicPosition {
   const radius = globeRadius(camera, size), phi = anchor[1] * RADIANS, cosine = Math.cos(phi);
   // Constrained north-up navigation cannot place a near-polar anchor arbitrarily
@@ -89,14 +103,12 @@ function globeAnchor(camera: WorldCamera, size: AtlasSize, anchor: GeographicPos
   const length = Math.sqrt(Math.max(1e-12, 1 - x * x));
   const y = clamp((size.height / 2 - to.y) / radius, -length, length);
   const beta = Math.asin(clamp(y / length, -1, 1));
-  const candidates = [delta, delta >= 0 ? Math.PI - delta : -Math.PI - delta].map(offset => {
-    const latitude = (Math.atan2(Math.sin(phi), cosine * Math.cos(offset)) - beta) / RADIANS;
-    const focus = geographicFocus([anchor[0] - offset / RADIANS, latitude]);
-    const error = Math.abs(latitude - focus[1]) * 1000;
-    const distance = Math.abs(wrapLongitude(focus[0] - camera.focus[0])) * Math.max(.1, Math.cos(camera.focus[1] * RADIANS)) + Math.abs(focus[1] - camera.focus[1]);
-    return { focus, score: error + distance };
-  });
-  return candidates.sort((a, b) => a.score - b.score)[0].focus;
+  // Both meridians can satisfy the same screen x near the limb. Selecting
+  // by distance after each zoom sample can jump between the two solutions.
+  const originalOffset = wrapLongitude(anchor[0] - camera.focus[0]);
+  const offset = Math.abs(originalOffset) <= 90 ? delta : (originalOffset > 0 ? Math.PI : -Math.PI) - delta;
+  const latitude = (Math.atan2(Math.sin(phi), cosine * Math.cos(offset)) - beta) / RADIANS;
+  return geographicFocus([anchor[0] - offset / RADIANS, latitude]);
 }
 
 function pointFocus(camera: WorldCamera, size: AtlasSize, anchor: GeographicPosition, point: AtlasPoint): GeographicPosition {
@@ -111,14 +123,28 @@ export function placeWorldPoint(camera: WorldCamera, size: AtlasSize, anchor: Ge
   return boundedFallback({ ...camera, focus: pointFocus(camera, size, anchor, point) }, size);
 }
 
-export function moveWorldCamera(camera: WorldCamera, size: AtlasSize, from: AtlasPoint, to: AtlasPoint, zoom = camera.zoom): WorldCamera {
+export function moveWorldCamera(camera: WorldCamera, size: AtlasSize, from: AtlasPoint, to: AtlasPoint, zoom = camera.zoom, previousView = camera): WorldCamera {
+  // The anchor comes from the beginning of a pinch. Its hard stop belongs
+  // to the most recent camera, which may already have moved under the fingers.
+  if ((zoom > ATLAS_MAX_ZOOM && previousView.zoom === ATLAS_MAX_ZOOM) || (zoom < 1 && previousView.zoom === 1)) return previousView;
+  const previousProjection = previousView.projection;
+  if (camera.projection === 'globe') {
+    // At the horizon the orthographic inverse is singular. Ease the zoom
+    // pivot toward the center in the outer fifth, retaining two-finger pan.
+    const dx = from.x - size.width / 2, dy = from.y - size.height / 2;
+    const radiusFraction = Math.hypot(dx, dy) / globeRadius(camera, size);
+    const edge = clamp((radiusFraction - .8) / .2, 0, 1);
+    const shift = edge * edge * (3 - 2 * edge);
+    from = { x: from.x - dx * shift, y: from.y - dy * shift };
+    to = { x: to.x - dx * shift, y: to.y - dy * shift };
+  }
   let anchor = unprojectWorld(camera, size, from);
   if (!anchor) { anchor = camera.focus; to = { x: size.width / 2, y: size.height / 2 }; }
-  let next: WorldCamera = { ...camera, zoom: clamp(zoom, 1, ATLAS_MAX_ZOOM) };
+  let next: WorldCamera = { ...camera, projection: previousProjection, zoom: clamp(zoom, 1, ATLAS_MAX_ZOOM) };
   let projection = desiredProjection(next, size);
   for (let i = 0; i < 3; i++) {
-    next.focus = pointFocus({ ...next, projection }, size, anchor, to);
-    const candidate = desiredProjection({ ...next, projection: camera.projection }, size);
+    next.focus = pointFocus({ ...next, projection, focus: camera.focus }, size, anchor, to);
+    const candidate = desiredProjection({ ...next, projection: previousProjection }, size);
     if (candidate === projection) break;
     projection = candidate;
   }
@@ -126,7 +152,10 @@ export function moveWorldCamera(camera: WorldCamera, size: AtlasSize, from: Atla
 }
 export function dragWorldCamera(camera: WorldCamera, size: AtlasSize, from: AtlasPoint, to: AtlasPoint): WorldCamera {
   const scale = northScale(camera, size), [lon, lat] = camera.focus;
-  const focus = geographicFocus([lon - (to.x - from.x) / (scale * longitudeFactor(camera, lat)), lat + (to.y - from.y) / scale]);
+  // Limit yaw sensitivity near the poles, where parallels converge.
+  const gain = camera.projection === 'globe' ? .8 : 1;
+  const parallel = camera.projection === 'globe' ? Math.max(.6, longitudeFactor(camera, lat)) : longitudeFactor(camera, lat);
+  const focus = geographicFocus([lon - gain * (to.x - from.x) / (scale * parallel), lat + gain * (to.y - from.y) / scale]);
   const next = { ...camera, focus };
   return boundedFallback({ ...next, projection: desiredProjection(next, size) }, size);
 }
@@ -148,12 +177,14 @@ export function globeViewportBounds(camera: WorldCamera, size: AtlasSize): Geogr
   });
 }
 
-export function worldLayout(camera: WorldCamera, size: AtlasSize) {
+export function worldLayout(camera: WorldCamera, size: AtlasSize, padding = { x: 0, y: 0 }) {
   const focus = camera.focus, scale = northScale(camera, size), longitudeScale = longitudeFactor(camera, focus[1]);
   const loadSize = { width: size.width / longitudeScale, height: size.height };
   const view: AtlasView = { zoom: scale / fitScale(loadSize), center: { x: focus[0] + 180, y: 90 - focus[1] } };
-  const west = focus[0] - loadSize.width / (2 * scale), east = focus[0] + loadSize.width / (2 * scale);
-  const south = clamp(focus[1] - loadSize.height / (2 * scale), -90, 90), north = clamp(focus[1] + loadSize.height / (2 * scale), -90, 90);
+  const halfWidth = (size.width / 2 + padding.x) / (scale * longitudeScale);
+  const halfHeight = (size.height / 2 + padding.y) / scale;
+  const west = focus[0] - halfWidth, east = focus[0] + halfWidth;
+  const south = clamp(focus[1] - halfHeight, -90, 90), north = clamp(focus[1] + halfHeight, -90, 90);
   const bounds: GeographicBounds[] = [], offsets: number[] = [];
   for (const offset of [-360, 0, 360]) {
     if (camera.flatOnly && camera.zoom === 1 && offset !== 0) continue;

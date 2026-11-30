@@ -489,5 +489,13 @@ Historical first implementation/validation follows. The physical-iPhone-feedback
 
 ## MIL-00-ENGINE and MIL-00R
 
-- The strategic ruleset is ready for engine review through an explicit new-match initializer. Existing matches and the current interface retain legacy combat entry behavior. [Engine review and reproduction](docs/military/MIL-00-ENGINE.md)
+- The owner accepted MIL-00-ENGINE on physical iPhone Safari and PR #41 is merged. The accepted runs passed all five simulation limits. A first calm run took 4,128 ms to initialize, and its cause remains unconfirmed. The strategic ruleset is available through an explicit new-match initializer. Existing matches and the current interface retain legacy combat entry behavior. [Engine review and reproduction](docs/military/MIL-00-ENGINE.md)
 - MIL-00R will address manpower replenishment, recruitment and recovery duration, budget and logistics integration, and military sustainability. MIL-00-ENGINE records depletion and recovery eligibility without regenerating manpower.
+
+## GEO-01 — Unified geography
+
+- Europe uses one interactive atlas across exploration, country selection and the campaign map. Geography review runs use a dedicated no-save build. [GEO-01 review](docs/world/GEO-01.md)
+
+- GEO-01-FINAL incorporates the first physical iPhone review and revises geographic gestures, the campaign layout and shared formation selection. The owner approved the map-first layout. The opening globe, Europe setup and campaign now share five persistent geographic controls. Physical Safari verified the persistent buttons, north-up navigation, minimum-zoom gesture isolation and map size. The owner rejected the other eight checks at `8d6b725`. At b1207e0 the owner confirmed Regions and Home but reported missing campaign navigation and flags. At `811d71c` the owner passed all five navigation/flag observations and failed pan/zoom smoothness on iPhone SE 2022 Safari. [Requirements matrix](docs/world/GEO-01-TRACEABILITY.md) · [Earlier review evidence](docs/world/GEO-01.md)
+
+- At `c27e3cd` the owner passed all eight Stage B checks on the iPhone SE 2022 with iOS 26.2 Safari. The 3D globe was smooth. Detailed 2D navigation still jumped and remains the final physical acceptance item. [2D performance investigation](docs/world/GEO-01-2D-PERFORMANCE.md) [Physical 2D retest](docs/world/GEO-01-STABILITY.md#physical-2d-retest)
