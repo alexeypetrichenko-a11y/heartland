@@ -50,6 +50,27 @@ async function overlay(page, kind, minimum = 1) {
   assert.equal(await page.locator('.geo-orders').count(), 0);
   assert.equal(await markers.getAttribute('data-marker-visible'), idsBefore);
 }
+async function checkOpeningBadges(page) {
+  const routes = await page.locator('.geo-orders [data-geo-order=attack]').evaluateAll(nodes => {
+    const viewport = document.querySelector('.atlas-viewport').getBoundingClientRect();
+    const flags = [...document.querySelectorAll('.geo-counters .flag-counter')].map(node => node.getBoundingClientRect());
+    const overlaps = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+    return nodes.map(route => {
+      const badge = route.querySelector('[data-route-badge]');
+      const arrow = badge?.querySelector('[data-route-direction]')?.getBoundingClientRect();
+      if (!badge) return { fullBadge: false, flagCollisions: null, direction: false };
+      const box = badge.getBoundingClientRect();
+      return {
+        fullBadge: box.width > 0 && box.height > 0 && box.left >= viewport.left && box.top >= viewport.top &&
+          box.right <= viewport.right && box.bottom <= viewport.bottom,
+        flagCollisions: flags.filter(flag => overlaps(box, flag)).length,
+        direction: Boolean(arrow && arrow.width > 1 && arrow.height > 1),
+      };
+    });
+  });
+  assert.equal(routes.length, 2);
+  assert.ok(routes.every(r => r.fullBadge && r.flagCollisions === 0 && r.direction), JSON.stringify(routes));
+}
 async function report(page, week, expected, screenshotName, open) {
   await button(page, 'Next week').tap();
   await page.getByRole('heading', { name: 'Week ' + week + ' report', exact: true }).waitFor();
@@ -191,9 +212,23 @@ async function checkCommands(page, name) {
   assert.match(await bundle.innerText(), /Attack/);
   assert.match(await bundle.innerText(), /Division 12, Division 14 · Week 1/);
   await button(page, 'World').tap();
+  await button(page, 'Home territory').tap();
+  await page.waitForFunction(() => Number(document.querySelector('.geo-counters')?.dataset.markerVisible) === 15 &&
+    document.querySelector('.atlas-viewport')?.dataset.flying === 'false');
   await overlay(page, 'attack', 2);
   await button(page, 'Show orders').tap();
+  await checkOpeningBadges(page);
   await capture(page, name + '-pending-map');
+  if (name === 'portrait') {
+    await button(page, 'Military').tap();
+    await openDetails(page, 'Choose formations');
+    await button(page, 'Locate Division 12').tap();
+    await page.waitForFunction(() => document.querySelector('[data-located=true][data-representative="fra-ara-division-1"]') &&
+      Number(document.querySelector('.atlas-viewport')?.dataset.zoom) >= 27.99 && document.querySelector('.atlas-viewport').dataset.flying === 'false');
+    await button(page, 'Zoom in atlas').tap();
+    await page.waitForFunction(() => Number(document.querySelector('.atlas-viewport')?.dataset.zoom) >= 41.9);
+    await capture(page, 'portrait-order-detail');
+  }
   await button(page, 'Hide orders').tap();
   await report(page, 1, /Active engagement/, undefined, 'engagement');
   await button(page, 'Military').tap();

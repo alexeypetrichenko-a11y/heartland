@@ -10,7 +10,7 @@ import { NationalFlag } from './NationalFlag';
 import { campaignUnits, openingNumbers } from './formationSelection';
 import { strategicOrderRoutes, type StrategicRoute } from '../game/strategicCommandView';
 import { projectWorld, type WorldCamera } from '../geography/worldCamera';
-import type { AtlasSize } from '../geography/atlas';
+import type { AtlasPoint, AtlasSize } from '../geography/atlas';
 
 const bounds: GeographicBounds = [-13, 33, 47, 62];
 const colors: Record<string, string> = {
@@ -281,6 +281,24 @@ export function DivisionFlag({ country, number, count = 1 }: { country: string; 
   </span>;
 }
 
+// Keep short order routes legible even when the origin and destination fit under
+// one formation counter. Only viewer-visible counters participate in placement.
+function placeOrderBadge(start: AtlasPoint | null, end: AtlasPoint, size: AtlasSize,
+  flags: readonly AtlasPoint[], badges: readonly AtlasPoint[]) {
+  const dx = end.x - (start?.x ?? end.x), dy = end.y - (start?.y ?? end.y);
+  const mid = { x: end.x - dx / 2, y: end.y - dy / 2 };
+  const length = Math.hypot(dx, dy);
+  const nx = length ? -dy / length : 0, ny = length ? dx / length : -1;
+  for (const offset of [16, -16, 36, -36, 58, -58, 82, -82, 108, -108]) {
+    const x = mid.x + nx * offset, y = mid.y + ny * offset;
+    if (x < 19 || y < 19 || x > size.width - 19 || y > size.height - 19) continue;
+    if (flags.some(flag => Math.abs(flag.x - x) < 48 && Math.abs(flag.y - y) < 40)) continue;
+    if (badges.some(badge => Math.hypot(badge.x - x, badge.y - y) < 38)) continue;
+    return { x, y };
+  }
+  return mid;
+}
+
 export function CampaignMarkers({ campaign, view, size, anchors, orders, locatedId, onInspect, onOpen }: {
   campaign: Campaign; view: WorldCamera; size: AtlasSize; anchors: Map<string, GeographicPosition>;
   orders: boolean; locatedId?: string; onInspect: (id: string) => void; onOpen: (ids: string[]) => void;
@@ -333,6 +351,7 @@ export function CampaignMarkers({ campaign, view, size, anchors, orders, located
   const regionName = (id?: string | null) => campaign.state.regions.find(region => region.id === id)?.name;
   const reportRoute = liveRoutes[0] ?? examples[0];
   const routeLanes = new Map<string, number>();
+  const badges: AtlasPoint[] = [];
   return <>
     {orders && <div className="geo-order-feedback" role="status">
       <strong>{liveRoutes.length ? `${liveRoutes.length} order route${liveRoutes.length === 1 ? '' : 's'}` : 'No current orders'}</strong>
@@ -346,6 +365,23 @@ export function CampaignMarkers({ campaign, view, size, anchors, orders, located
         const style = orderStyle[route.kind];
         const dx = end.x - (start?.x ?? end.x), dy = end.y - (start?.y ?? end.y);
         const length = Math.hypot(dx, dy) || 1;
+        if (campaign.state.strategicLand) {
+          const badge = placeOrderBadge(start, end, size, groups, badges);
+          badges.push(badge);
+          // The curve passes through the badge. Its tangent there points from the
+          // origin to the destination, so the arrow remains visible at country fit.
+          const cx = 2 * badge.x - (end.x + (start?.x ?? end.x)) / 2;
+          const cy = 2 * badge.y - (end.y + (start?.y ?? end.y)) / 2;
+          return <g key={i} data-geo-order={route.kind}><title>{style.label} · {regionName(route.destination)}</title>
+            {start && <path d={`M${start.x} ${start.y}Q${cx} ${cy} ${end.x} ${end.y}`} strokeDasharray={style.dash}/>}
+            <g data-route-badge="" transform={`translate(${badge.x} ${badge.y})`}>
+              <circle r="11" fill="#192c40" stroke="#fff5d5" strokeWidth="1.5"/>
+              <text y="6" textAnchor="middle" style={{ fontSize: 18, strokeWidth: 1 }}>{style.symbol}</text>
+              {start && length > 1 && <polygon data-route-direction="" points="11,-5 18,0 11,5"
+                transform={`rotate(${Math.atan2(dy, dx) * 180 / Math.PI})`} fill="#fff5d5" stroke="#192c40"/>}
+            </g>
+          </g>;
+        }
         const key = JSON.stringify([route.origin ?? null, route.destination]);
         const lane = routeLanes.get(key) ?? 0;
         routeLanes.set(key, lane + 1);

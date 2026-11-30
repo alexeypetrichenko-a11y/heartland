@@ -72,20 +72,24 @@ The earlier physical MIL-00-ENGINE runs on iPhone SE 2022 and iOS 26.2 measured 
 
 ### Geographic input with live orders
 
+At country-fit zoom the first screenshot showed two short order symbols behind formation flags. The review renderer now places the symbols and direction arrows clear of visible flags. Curved connectors identify the origin and destination. Their shape does not specify a travel path. The browser test checks the actual bounds of both badges and arrows.
+
 The touch run panned the detailed map with selected flags and real engagement routes visible. It verified that longitude changed, the active route remained visible and Home retained the selected division. Measurements below are animation-frame callback intervals. Control latency runs from a click to the second animation callback.
 
 | Chromium layout | Samples | Median / P95 / maximum frame interval | Orders toggle | Formation selection |
 |---|---:|---|---:|---:|
-| 375 × 667 portrait | 30 | 16.7 / 16.8 / 16.8 ms | 87.2 ms | 30.1 ms |
-| 667 × 375 landscape | 32 | 16.7 / 16.8 / 16.8 ms | 27.2 ms | 29.1 ms |
-| 1280 × 800 desktop | 31 | 16.7 / 49.9 / 50.0 ms | 30.5 ms | 30.7 ms |
+| 375 × 667 portrait | 34 | 16.7 / 16.8 / 16.8 ms | 29.6 ms | 30.3 ms |
+| 667 × 375 landscape | 34 | 16.7 / 33.4 / 99.9 ms | 28.2 ms | 29.8 ms |
+| 1280 × 800 desktop | 31 | 16.7 / 49.9 / 50 ms | 31.1 ms | 27.7 ms |
 
-One development run overlapped a local rebuild and requested a superseded JavaScript chunk. All three final layouts ran against one frozen artifact. They also restored both the latest completed report and a previous report and recorded zero persistent storage accesses across reload. These measurements do not measure display presentation or iPhone Safari’s frame pacing. The earlier geographic acceptance and the owner-accepted rapid-navigation limitations remain recorded. [Geographic traceability](../world/GEO-01-TRACEABILITY.md)
+One development run overlapped a local rebuild and requested a superseded JavaScript chunk. All three final layouts ran against one frozen artifact. They also restored both the latest completed report and a previous report and recorded zero persistent storage accesses across reload. These measurements do not measure display presentation or iPhone Safari’s frame pacing. The landscape run included one interval of 99.9 ms. Physical Safari fluidity with the new overlays still requires review. The earlier geographic acceptance and the owner-accepted rapid-navigation limitations remain recorded. [Geographic traceability](../world/GEO-01-TRACEABILITY.md)
 
 ### Development-browser screenshots
 
 | Layout | Evidence |
 |---|---|
 | Desktop | [Shared picker](mil00-ux/desktop-formation-picker.png) · [Coordinated order confirmation](mil00-ux/desktop-confirmation.png) |
-| Portrait | [Numbered formations](mil00-ux/portrait-formation-picker.png) · [Whole-order rejection](mil00-ux/portrait-rejected-bundle.png) · [Two-origin pending attack](mil00-ux/portrait-pending-map.png) · [Weekly report](mil00-ux/portrait-weekly-report.png) |
+| Portrait | [Numbered formations](mil00-ux/portrait-formation-picker.png) · [Whole-order rejection](mil00-ux/portrait-rejected-bundle.png) · [Two-origin pending attack](mil00-ux/portrait-pending-map.png) · [Close view of the routes](mil00-ux/portrait-order-detail.png) · [Weekly report](mil00-ux/portrait-weekly-report.png) |
 | Landscape | [Picker](mil00-ux/landscape-formation-picker.png) · [Order overlays](mil00-ux/landscape-pending-map.png) · [Continuing engagement](mil00-ux/landscape-engagement.png) |
+
+The European data and map credits accompany the review build and are available from the scenario information button. [Europe 2023 notice](../../scenarios/europe-2023/1.0.0-draft.3/NOTICE.md) · [Attribution](../../scenarios/europe-2023/1.0.0-draft.3/ATTRIBUTION.json)
