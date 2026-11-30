@@ -70,7 +70,7 @@
 | Refitted division attacks a fresh defender | Repeats the approved result exactly: 7 weeks, 5,583 lost |
 | Python mirror (`tools/mil00r_calibrate.py`) | Identical to the resolver on every case checked, on main `3b75461` |
 
-**Re-entry strength decides how long a refitted division lasts.** The retreat floor stays at 80% of the 25,000 baseline, whatever strength the division attacks with.
+**Historical revision-2 finding (v1 only):** re-entry strength decided how long a refitted division lasted because the retreat floor was 80% of the 25,000 baseline, whatever strength it attacked with. The approved v2 rule uses engagement-committed strength instead.
 
 | Strength at re-entry vs. a fresh defender | Weeks before retreat | PE lost |
 |---|---:|---:|
@@ -587,7 +587,7 @@ Three divisions attack two fresh defenders each time (the defender has deep rese
 
 **Method** (`tools/mileco_scenarios.ts`; tables in [MIL-00R-data/SCENARIOS.md](MIL-00R-data/SCENARIOS.md), every value in [MIL-00R-data/scenarios.json](MIL-00R-data/scenarios.json)):
 - **Economy:** the unchanged engine on the immutable draft.3 week-1 save, through existing effects only. Each week runs with the conservation audit.
-- **Manpower:** an integer prototype of the adapter: policy ladder, pool, intake, 12-week pipeline, depot, refits at 10% a week from the settlement after leaving combat, the 90% readiness bar, reservists, new divisions, demobilisation, the funded-share cut and the delivery backlog.
+- **Historical simulation assumptions (revision 2):** an integer prototype of the adapter: policy ladder, pool, intake, 12-week pipeline, depot, refits at 10% a week from the settlement after leaving combat, the now-withdrawn 90% readiness bar, reservists, new divisions, demobilisation, the funded-share cut and the delivery backlog.
 - **Combat fixture, not the resolver:** a scenario sets how many divisions are engaged each week. An engaged division loses 3.45% of its strength a week, the approved arithmetic at parity (min(600, ⌊300 × 1.15⌋) basis points), or 6% under high attrition. It retreats at 80% of its baseline. The strongest ready divisions fill the slots.
 - **Isolation:** one focal country changes per run. The six playable countries and the small country keep fixed fiscal policy in every run (no autopilot), the other 14 economies use the autopilot, and each focal country is compared with its own result in one shared peacetime baseline.
 - **Illustrative small country:** Czechia's economy with 2 divisions from draft.3's median rule (personnel equivalents per inhabitant). It is not in the scenario and has no divisions in the game; it tests whether the rules work for a country without military data.
