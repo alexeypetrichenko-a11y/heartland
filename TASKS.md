@@ -155,6 +155,15 @@ This is a separate UI milestone. UI-01A, UI-01A.2, UI-01B.1 and UI-01B.2 are mer
 
 - [ ] Deferred. Detailed scope and acceptance criteria require a separate owner assignment. No implementation is included in UI-01A.
 
+### HOME-01 — Minimal cinematic main menu
+
+The owner approved a dedicated home screen. Begin implementation after the owner completes physical GEO-01 acceptance on iPhone, including Stage A stability and Stage B interactions. Keep HOME-01 in its own review-only draft PR. [GEO-01 stability review](https://github.com/alexeypetrichenko-a11y/heartland/pull/43)
+
+- [ ] Open on a fullscreen composition containing only the **HEARTLAND** title, a cinematic geopolitical background, **Start game** and **Resume game**. Follow the owner's visual reference with dark cartographic imagery and restrained gold accents. Keep the background lightweight for iPhone Safari.
+- [ ] **Start game** opens the existing interactive 3D globe for country selection and campaign configuration. Keep the same geographic interface as the match starts. The globe, geographic toolbar, campaign controls, navigation and technical identifiers belong on the subsequent screens.
+- [ ] **Resume game** restores a compatible saved match. Keep it disabled for an empty or incompatible save and throughout isolated reviews with persistent saves disabled. Preserve the existing confirmation before replacing a saved match, including the ability to cancel and resume it.
+- [ ] Verify both buttons are visible and reachable on desktop and on iPhone Safari in portrait and landscape. Exercise compatible legacy and strategic saves, an incompatible save, an empty slot and the storage-disabled review. Recheck the physically accepted GEO-01 flow from country selection into play.
+
 ## Geographic foundation milestone — Data before rendering
 
 This assignment prepares a separate geographic reference. It does not replace the fictional scenario or authorize political/gameplay ownership decisions. Full source, coverage, processing and size documentation: [docs/geography/README.md](docs/geography/README.md).
