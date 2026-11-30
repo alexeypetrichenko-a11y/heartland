@@ -19,7 +19,7 @@ This document changes no production code, no economy engine file, no scenario pa
 - The owner disagrees with revision 2's 90% minimum strength for new offensives (decision R-3).
 - The owner agrees the automatic retreat threshold should be reconsidered.
 - Players should be able to take risks with weakened formations instead of being blocked from attacking.
-- The 25% minimum offensive strength and the 20% engagement-relative loss threshold are **candidates for study, not approved values.**
+- Historical study candidates (25% minimum offensive strength and 20% engagement-relative losses) were subsequently approved by the owner on 2026-11-30.
 
 **Scope.** This revision covers:
 - offensive eligibility;
@@ -162,7 +162,7 @@ Values: outcome and week; attacker / defender losses in PE.
 **C: engagement-relative side retreat at 20%, a 30% per-division limit, a 25% absolute floor and the existing recovery week.**
 - **Player freedom:** any formation from 25% can attack, alone or in a coalition.
 - **Combat duration:** fresh-division engagements keep the approved durations, and weak attacks end quickly because their loss rate is higher.
-- **Formation survival:** no division can be ground below 25% by staying in combat, and the floor also removes near-empty defenders.
+- **Formation survival:** the 25% floor triggers withdrawal; losses may cross it and blocked withdrawals may continue to incur losses, and the floor also removes near-empty defenders.
 
 ## 5. Coordinated attacks
 
@@ -268,7 +268,7 @@ C makes weakened defenders hold longer, as it lets weakened attackers fight. Sur
 
 | Area | Change |
 |---|---|
-| Rules identity | A new pinned rules id (`strategic-land-v2`) for new matches only, bundled with the MIL-00R rules (`mil00r-v1`). Saves on `strategic-land-v1` and legacy saves replay unchanged |
+| Rules identity | A new pinned rules id (`strategic-land-v2`) for new matches only. Joint activation with `mil00r-v1` is recommended pending owner confirmation. Saves on `strategic-land-v1` and legacy saves replay unchanged |
 | `LAND_RULES` | Add `minOffensive: 25`, `divisionLimit: 70`, `floor: 25`. `retreat: 80` now means 80% of the committed strength |
 | Front record | Add `committed: Record<divisionId, number>`: strength when each participant joined (attacker at commitment, defender when assigned or when it joins later). Removed when the division leaves |
 | Side retreat | `strength(ids) × 100 ≤ retreat × Σ committed` instead of `Σ readiness.baseline`. Progress retreat unchanged |
@@ -298,7 +298,9 @@ C makes weakened defenders hold longer, as it lets weakened attackers fight. Sur
 - **AI recruitment policy:** switch to Increased when the average strength of committed divisions falls below 70%, as well as when the depot cannot cover the shortfall.
 - **Budget:** no change while the war lasts. After a war, the larger personnel gap is a one-time rebuilding bill (France 1.0% of a year's GDP after a war with insufficient replacements, against 0.3%).
 
-## 11. Owner decisions (revision 3)
+## 11. Owner decisions (reconciled)
+
+The consolidated authority for approved, proposed and deferred decisions is [MIL-00R-FINAL.md](MIL-00R-FINAL.md). Earlier numeric studies remain historical evidence.
 
 | ID | Decision | Options | Proposal | Status (2026-11-30) |
 |---|---|---|---|---|
@@ -310,11 +312,11 @@ C makes weakened defenders hold longer, as it lets weakened attackers fight. Sur
 | R-28 | Absolute floor (disorganised) | 10%, 15%, 25%, 40%, 50% | **25%**, equal to R-27 | **Approved: below 25%** |
 | R-29 | Effectiveness penalties by band | None; penalties | **None** | **Approved: none** |
 | R-30 | Recovery after retreat or withdrawal | 1, 2 or 4 weeks | **1 week** (unchanged) | **Approved: one full week** |
-| R-31 | Fatigue, morale or campaign loss indicator | None; fatigue meter; morale | **None**; bands shown against full strength | Open (not part of the approval message) |
-| R-32 | Overrun of weak defenders | None; defenders below 25% of the attackers step back | **None now**; playtest | Open |
-| R-33 | Symmetry | Same rules for attackers and defenders | **Yes** (MIL-00 principle) | Open; model C as studied is symmetric |
-| R-34 | Rules identity | New pinned `strategic-land-v2` for new matches with `mil00r-v1` | **Yes** | **Approved: `strategic-land-v2`**. Bundling with `mil00r-v1` still open |
-| R-35 | Strength bands | The five bands of the brief, labels only | **Yes**, labels only | Open |
+| R-31 | Fatigue, morale or campaign loss indicator | None; fatigue meter; morale | **None**; bands shown against full strength | **Approved: no independent fatigue or morale** |
+| R-32 | Overrun of weak defenders | None; defenders below 25% of the attackers step back | **None now**; playtest | **Approved: defer overrun** |
+| R-33 | Symmetry | Same rules for attackers and defenders | **Yes** (MIL-00 principle) | **Approved: symmetric rules** |
+| R-34 | Rules identity | New pinned `strategic-land-v2` for new matches with `mil00r-v1` | **Yes** | **Approved: `strategic-land-v2`**. Joint activation with `mil00r-v1` is recommended, pending explicit owner confirmation |
+| R-35 | Strength bands | The five bands of the brief, labels only | **Yes**, labels only | **Approved: labels only** |
 
 ## 12. MIL-00-UX compatibility (v1 now, v2 later)
 
@@ -337,12 +339,12 @@ MIL-00-UX ships on `strategic-land-v1`. The approved C rules arrive later as `st
 | Division refit priority | None | **First / Normal / Hold** | The same: a disabled placeholder. Keep space for it in the division sheet and in collective selection |
 | Saves | Strategic version 2 with `strategic-land-v1` | v2 matches pin `strategic-land-v2` and store `committed` per front participant | Keep the current save path. Never resume a v1 save under v2 rules |
 
-**Points this design must settle before implementation:**
+**Implementation notes and outstanding decisions:**
 1. **Two meanings of "Hold".**
    - National "Hold" stops new recruitment.
    - A division's "Hold" priority means "do not refit this division".
 
-   Proposed wording: **Recruitment: Hold** and **Refit: Hold** (decision R-36 in [MIL-00R-DESIGN.md](MIL-00R-DESIGN.md)).
+   Recommended wording (awaiting explicit approval): **Recruitment: Hold** and **Refit: Hold** (decision R-36 in [MIL-00R-DESIGN.md](MIL-00R-DESIGN.md)).
 2. **Stable read model.** v2 must keep v1's field names and only add to them (section 9, last row).
 3. **What national Hold does.** Defined in [MIL-00R-DESIGN.md](MIL-00R-DESIGN.md) section 4.2.
 4. **Acceptance tests.** Under v2, **Select all eligible** will include divisions between 25% and 80% that v1 excludes. MIL-00-UX tests should derive expectations from the engine's answers, not from fixed lists of eligible divisions, so they stay valid when v2 lands.

@@ -499,7 +499,7 @@ Historical first implementation/validation follows. The physical-iPhone-feedback
   - one recovery week;
   - no extra effectiveness penalties.
 
-  It is not implemented, and current matches use `strategic-land-v1`. The MIL-00R design, its combat and economic studies and the war-economy architecture are review drafts in PR #44. [Readiness and retreat](docs/military/MIL-00R-READINESS.md)
+  Symmetry, informational strength bands, no independent morale/fatigue and deferral of overrun are also explicitly approved. B1 and national Hold are approved for future recovery. Neither v2 nor recovery is implemented; strategic matches use `strategic-land-v1` and legacy matches retain legacy rules. Joint activation and wording of the two Hold controls remain recommendations, and equipment-delivery gating remains open. See [final decision matrix and handoff](docs/military/MIL-00R-FINAL.md). The design and its studies remain in review-only PR #44. [Readiness and retreat](docs/military/MIL-00R-READINESS.md)
 
 ## GEO-01 — Unified geography
 

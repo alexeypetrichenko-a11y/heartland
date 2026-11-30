@@ -7,12 +7,12 @@
 - **Scope:** this document is the **immediate** milestone. Future war-economy features (military industry, inventories, mobilisation, research) are in [MIL-ECO-ARCHITECTURE.md](MIL-ECO-ARCHITECTURE.md) and are not proposed for implementation now.
 - **Revision 3** ([MIL-00R-READINESS.md](MIL-00R-READINESS.md)) follows the owner's feedback on readiness and retreat.
   - It **withdraws the 90% readiness bar (R-3)**.
-  - It proposes a hybrid retreat model: retreat after losing 20% of the strength committed to the engagement, a 30% limit per division, a 25% floor, attacks allowed from 25%, and no extra penalty.
-  - It adds decisions R-24 to R-35. Where this document still mentions the 90% bar, revision 3 takes precedence.
+  - The owner approved the studied hybrid retreat model: retreat after losing 20% of the strength committed to the engagement, a 30% limit per division, a 25% floor, attacks allowed from 25%, and no extra penalty.
+  - R-24 to R-35 are reconciled in the readiness report and final decision matrix. Any references to a 90% bar in historical simulation results are historical only.
 - **Owner decisions recorded (2026-11-30):**
   - **Model C is approved** for future implementation as `strategic-land-v2` ([MIL-00R-READINESS.md](MIL-00R-READINESS.md)), but not implemented. MIL-00-UX continues on `strategic-land-v1`.
   - **The planned controls are:** national recruitment levels **Hold, Peacetime and Increased**, and division refit priorities **First, Normal and Hold**. This design restores Hold (revision 1's "Off") in section 4.
-- **P0 numbers:** illustrative proposals. None is adopted until the owner decides (section 7).
+- **Decision reconciliation:** the owner approved B1 and initial recruitment/training parameters, national Hold, and hybrid C. The consolidated [MIL-00R-FINAL.md](MIL-00R-FINAL.md) distinguishes approved decisions, remaining proposals and historical P0 assumptions; it takes precedence over earlier study descriptions.
 
 ## Summary
 
@@ -27,7 +27,7 @@
   - **Controls (hybrid model):** one national recruitment level, **Hold**, **Peacetime** or **Increased** (revision 1 called them Off, Replace losses and Surge), plus an optional refit priority per division (**First / Normal / Hold**). Nothing needs attention in an ordinary week.
   - Partial and general mobilisation are studied here but belong to a later milestone (MIL-ECO-03), because new divisions need map placement and a political cost needs its own design.
 - **What P0 gives in simulation.**
-  - **The repelled division** can attack again in week 10 and reaches full strength in week 11. The cost is 1.5% of France's annual military budget.
+  - **Historical P0 result (old eligibility rule): the repelled division** can attack again in week 10 and reaches full strength in week 11. The cost is 1.5% of France's annual military budget.
   - **A three-division offensive** stops after one capture without recovery. With B1 it captures 4, 7 and 11 regions by weeks 52, 104 and 156.
   - **A limited war** (two divisions for 12 weeks) is fully replaced in every playable country for 0.06–0.13% of one year's GDP.
   - **A prolonged war** (three divisions engaged for three years) under Increased recruitment costs 1.3–2.5% of one year's GDP and 0.14–0.33% of real GDP by week 156. Only Türkiye's larger army keeps all its divisions operational. The other five are down to the 2–3 divisions actually engaged by week 156, so such a war is sustainable only at lower intensity or with mobilisation.
@@ -286,7 +286,7 @@ No new dataset is introduced and no restricted dataset is read.
 
 **Recommended: the hybrid.** The national level is a policy rather than a money amount, because it fixes the three things a player should feel together: the weekly cost, the workers withdrawn and how fast divisions come back. The military budget control stays as it is (decision R-15).
 
-### 4.2 National recruitment policy ladder (candidates)
+### 4.2 National recruitment policy ladder (initial MIL-00R levels approved; later mobilisation illustrative)
 
 | | **Hold** | **Peacetime** | **Increased** | Partial mobilisation | General mobilisation |
 |---|---|---|---|---|---|
@@ -300,14 +300,14 @@ No new dataset is introduced and no restricted dataset is read.
 | New divisions | — | — | — | up to +20% | up to +60% |
 | Stability modifier | 0 | 0 | 0 | −2 | −6 |
 
-All values are P0 gameplay assumptions.
+These are gameplay assumptions, not observed manpower data. The owner approved the initial recruitment/training package; partial and general mobilisation values remain illustrative.
 
 **Hold** (restored in line with the owner's planned controls) works as follows:
 - It stops new recruitment.
-- Recruits already in training finish and join the depot; their cost was paid when they started.
-- The depot keeps refitting divisions until it is empty, so no further workers leave the economy and no new one-time costs arise.
-- Recurring pay for personnel above funded strength continues while they serve.
-- Switching back to Peacetime or Increased resumes recruitment the next week.
+- Previously funded trainees finish their training; deployability is subject to the final equipment-delivery decision. Hold creates no new intake or new intake obligation.
+- Existing trained reserves continue to refit eligible divisions according to their priorities. Prior delivery obligations and unpaid procurement backlog remain valid and are settled on delivery, even during Hold; earlier procurement may not have been fully paid.
+- Recurring costs for personnel above funded strength continue while they serve. Hold does not demobilise or destroy personnel or release already withdrawn labour automatically.
+- Switching back to Peacetime or Increased resumes recruitment at the next settlement, subject to funding and the remaining finite pool. Policy changes never reset cumulative pool use, training or procurement state.
 
 **Evidence.** Revision 1 measured Hold as "B Off" (sections 6.2–6.4): it pays nothing but replaces almost nothing (1–8% of losses at one engagement). Under the approved model C a country on Hold keeps fighting with weakening divisions; the "insufficient replacements" results in [MIL-00R-READINESS.md](MIL-00R-READINESS.md) section 8 show where that leads.
 
@@ -414,12 +414,12 @@ The plan is computed once and given to both sides, so the game and the economy a
 
 - **What a replacement changes.** A replacement raises manpower only.
   - The retained baseline (25,000) and the earliest commitment week do not change.
-  - The retreat floor stays at 80% of the baselines.
+  - Under v2 the side retreat threshold is 80% of engagement-committed strength; the individual withdrawal threshold is 70% of its own committed strength. The nominal baseline remains 25,000, including the absolute disorganisation trigger below 25%. v1 stays unchanged.
 - **Eligibility for a new attack or reinforcement (revision 3).** Under recovery rules it requires both of these:
   - the earliest commitment week has been reached;
-  - manpower is at least the minimum attack strength (candidate 25% of the baseline; revision 2's 90% bar is withdrawn).
+  - manpower is at least 25% of the nominal baseline (approved; revision 2's 90% bar is withdrawn).
 - **Engine change.** The retreat and eligibility changes are listed in [MIL-00R-READINESS.md](MIL-00R-READINESS.md) section 9. They are used only when the new rules are pinned.
-- **Defence.** Recovering and depleted divisions still defend, as in MIL-00.
+- **Defence.** Under v2, recovering formations can defend; disorganised defenders attempt withdrawal before fighting if an eligible exit exists, otherwise the existing blocked/encirclement logic applies. Full-map and same-settlement behavior require integration tests.
 - **Reorganising at a lower strength (resetting the baseline) is not proposed** (decision R-12). It would let worn divisions fight on until they are ground away.
 
 ### 5.5 Determinism and replay
@@ -658,7 +658,9 @@ Limited conflict (all six): every loss replaced, 0.06–0.13% of one year's GDP,
 - The trained reserve, pools, intakes, costs and modifiers are uniform gameplay assumptions.
 - Combat consumes no goods; casualties do not reduce population; prisoners are not modelled in the fixture.
 
-## 7. Owner decisions required before implementation
+## 7. Historical alternatives and owner decisions
+
+The table below retains the original options and P0 proposals for traceability. **Current decision status is authoritative in [MIL-00R-FINAL.md](MIL-00R-FINAL.md).**
 
 | ID | Decision | Options | Proposal (P0) |
 |---|---|---|---|
@@ -692,7 +694,7 @@ Limited conflict (all six): every loss replaced, 0.06–0.13% of one year's GDP,
 1. **MIL-00R-ENGINE**, on top of merged MIL-00-ENGINE, following the checklist in section 5.9:
    - pure `planRecovery` and `applyRecovery`;
    - the save block and its validation;
-   - the readiness bar parameter;
+   - the approved v2 retreat and eligibility rules, not the withdrawn readiness bar;
    - the economy channel chosen in R-14;
    - the delivery backlog (R-19).
 2. **Tests:**
