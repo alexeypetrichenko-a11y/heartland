@@ -324,7 +324,7 @@ Labour withdrawal drives the GDP loss; money drives the debt (sensitivity, secti
 
 ### 4.3 Controls proposed for MIL-00R
 
-- **Recruitment (one per country):** **Hold**, **Peacetime** (default) or **Increased**. The screen should say **Recruitment: Hold** and **Refit: Hold**, so that the national level and the division priority cannot be confused (decision R-36).
+- **Recruitment (one per country):** **Hold**, **Peacetime** (default) or **Increased**. The approved screen wording is **Recruitment: Hold** and **Refit: Hold**, so that the national level and the division priority cannot be confused (decision R-36).
 - **The setting's preview shows:**
   - the cost per week and its share of GDP;
   - recruits in training and the depot;
@@ -433,7 +433,7 @@ The plan is computed once and given to both sides, so the game and the economy a
 
 ### 5.6 Saves and rules identity
 
-- **Which matches use it.** Only new matches that offer recovery pin `recovery.rules = 'mil00r-v1'` at creation.
+- **Which matches use it.** Only new matches using the approved paired `strategic-land-v2` and `mil00r-v1` rules pin recovery at creation; existing saves never convert.
 - **Older saves.**
   - A strategic save without the block (any PR #41 version-2 save) replays exactly, with no recovery.
   - Legacy version-1 saves are untouched.

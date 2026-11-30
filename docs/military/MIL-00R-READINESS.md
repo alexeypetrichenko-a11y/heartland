@@ -268,7 +268,7 @@ C makes weakened defenders hold longer, as it lets weakened attackers fight. Sur
 
 | Area | Change |
 |---|---|
-| Rules identity | A new pinned rules id (`strategic-land-v2`) for new matches only. Joint activation with `mil00r-v1` is recommended pending owner confirmation. Saves on `strategic-land-v1` and legacy saves replay unchanged |
+| Rules identity | A new pinned rules id (`strategic-land-v2`) for new matches only. Joint activation with `mil00r-v1` for new matches only is approved. Saves on `strategic-land-v1` and legacy saves replay unchanged |
 | `LAND_RULES` | Add `minOffensive: 25`, `divisionLimit: 70`, `floor: 25`. `retreat: 80` now means 80% of the committed strength |
 | Front record | Add `committed: Record<divisionId, number>`: strength when each participant joined (attacker at commitment, defender when assigned or when it joins later). Removed when the division leaves |
 | Side retreat | `strength(ids) × 100 ≤ retreat × Σ committed` instead of `Σ readiness.baseline`. Progress retreat unchanged |
@@ -315,7 +315,7 @@ The consolidated authority for approved, proposed and deferred decisions is [MIL
 | R-31 | Fatigue, morale or campaign loss indicator | None; fatigue meter; morale | **None**; bands shown against full strength | **Approved: no independent fatigue or morale** |
 | R-32 | Overrun of weak defenders | None; defenders below 25% of the attackers step back | **None now**; playtest | **Approved: defer overrun** |
 | R-33 | Symmetry | Same rules for attackers and defenders | **Yes** (MIL-00 principle) | **Approved: symmetric rules** |
-| R-34 | Rules identity | New pinned `strategic-land-v2` for new matches with `mil00r-v1` | **Yes** | **Approved: `strategic-land-v2`**. Joint activation with `mil00r-v1` is recommended, pending explicit owner confirmation |
+| R-34 | Rules identity | New pinned `strategic-land-v2` for new matches with `mil00r-v1` | **Yes** | **Approved: `strategic-land-v2` and joint activation with `mil00r-v1` for new matches only** |
 | R-35 | Strength bands | The five bands of the brief, labels only | **Yes**, labels only | **Approved: labels only** |
 
 ## 12. MIL-00-UX compatibility (v1 now, v2 later)
@@ -344,7 +344,7 @@ MIL-00-UX ships on `strategic-land-v1`. The approved C rules arrive later as `st
    - National "Hold" stops new recruitment.
    - A division's "Hold" priority means "do not refit this division".
 
-   Recommended wording (awaiting explicit approval): **Recruitment: Hold** and **Refit: Hold** (decision R-36 in [MIL-00R-DESIGN.md](MIL-00R-DESIGN.md)).
+   Approved wording: **Recruitment: Hold** and **Refit: Hold** (decision R-36 in [MIL-00R-DESIGN.md](MIL-00R-DESIGN.md)).
 2. **Stable read model.** v2 must keep v1's field names and only add to them (section 9, last row).
 3. **What national Hold does.** Defined in [MIL-00R-DESIGN.md](MIL-00R-DESIGN.md) section 4.2.
 4. **Acceptance tests.** Under v2, **Select all eligible** will include divisions between 25% and 80% that v1 excludes. MIL-00-UX tests should derive expectations from the engine's answers, not from fixed lists of eligible divisions, so they stay valid when v2 lands.

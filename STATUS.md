@@ -499,7 +499,7 @@ Historical first implementation/validation follows. The physical-iPhone-feedback
   - one recovery week;
   - no extra effectiveness penalties.
 
-  Symmetry, informational strength bands, no independent morale/fatigue and deferral of overrun are also explicitly approved. B1 and national Hold are approved for future recovery. Neither v2 nor recovery is implemented; strategic matches use `strategic-land-v1` and legacy matches retain legacy rules. Joint activation and wording of the two Hold controls remain recommendations, and equipment-delivery gating remains open. See [final decision matrix and handoff](docs/military/MIL-00R-FINAL.md). The design and its studies remain in review-only PR #44. [Readiness and retreat](docs/military/MIL-00R-READINESS.md)
+  Symmetry, informational strength bands, no independent morale/fatigue and deferral of overrun are also explicitly approved. B1 and national Hold are approved for future recovery. Neither v2 nor recovery is implemented; strategic matches use `strategic-land-v1` and legacy matches retain legacy rules. The owner approved joint activation for new matches only, distinct Recruitment/Refit Hold wording, E-14 model B and B1 defaults including provisional 0.6 recurring cost. See [final decision matrix and handoff](docs/military/MIL-00R-FINAL.md). Design approval and squash merge authorization recorded in PR #44; no production implementation in that PR. [Readiness and retreat](docs/military/MIL-00R-READINESS.md)
 
 ## GEO-01 — Unified geography
 
