@@ -34,7 +34,7 @@ export const initialWorldCamera = (flatOnly = false): WorldCamera => ({ zoom: 1,
 export const globeRadius = (camera: WorldCamera, size: AtlasSize) => Math.min(size.width, size.height) * .42 * camera.zoom;
 const fitScale = (size: AtlasSize) => Math.min(size.width / 360, size.height / 180);
 export const northScale = (camera: WorldCamera, size: AtlasSize) => camera.flatOnly ? fitScale(size) * camera.zoom : globeRadius(camera, size) * RADIANS;
-const longitudeFactor = (camera: WorldCamera, latitude: number) => camera.flatOnly ? 1 : Math.max(.1, Math.cos(latitude * RADIANS));
+export const longitudeFactor = (camera: WorldCamera, latitude = camera.focus[1]) => camera.flatOnly ? 1 : Math.max(.1, Math.cos(latitude * RADIANS));
 
 export function transitionZoom(camera: WorldCamera, size: AtlasSize): number {
   const radius = Math.min(size.width, size.height) * .42;
@@ -177,12 +177,14 @@ export function globeViewportBounds(camera: WorldCamera, size: AtlasSize): Geogr
   });
 }
 
-export function worldLayout(camera: WorldCamera, size: AtlasSize) {
+export function worldLayout(camera: WorldCamera, size: AtlasSize, padding = { x: 0, y: 0 }) {
   const focus = camera.focus, scale = northScale(camera, size), longitudeScale = longitudeFactor(camera, focus[1]);
   const loadSize = { width: size.width / longitudeScale, height: size.height };
   const view: AtlasView = { zoom: scale / fitScale(loadSize), center: { x: focus[0] + 180, y: 90 - focus[1] } };
-  const west = focus[0] - loadSize.width / (2 * scale), east = focus[0] + loadSize.width / (2 * scale);
-  const south = clamp(focus[1] - loadSize.height / (2 * scale), -90, 90), north = clamp(focus[1] + loadSize.height / (2 * scale), -90, 90);
+  const halfWidth = (size.width / 2 + padding.x) / (scale * longitudeScale);
+  const halfHeight = (size.height / 2 + padding.y) / scale;
+  const west = focus[0] - halfWidth, east = focus[0] + halfWidth;
+  const south = clamp(focus[1] - halfHeight, -90, 90), north = clamp(focus[1] + halfHeight, -90, 90);
   const bounds: GeographicBounds[] = [], offsets: number[] = [];
   for (const offset of [-360, 0, 360]) {
     if (camera.flatOnly && camera.zoom === 1 && offset !== 0) continue;

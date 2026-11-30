@@ -106,6 +106,26 @@ async function check(browser) {
   await page.waitForFunction(() => document.querySelector('.geo-drawer').scrollTop > 0);
   assert.equal((await read()).scroll, 0);
   await button('Close panel').tap();
+  await button('Home territory').tap();
+  await page.waitForFunction(() => document.querySelector('.atlas-viewport').dataset.flying === 'false' &&
+    document.querySelector('.atlas-flat-surface').style.willChange === 'transform');
+  await settle();
+  const geometry = page.locator('.atlas-camera');
+  const before = await geometry.getAttribute('transform');
+  await touch('touchStart', [point(-30, 1)]);
+  await touch('touchMove', [point(-10, 1)]);
+  await settle();
+  assert.equal(await geometry.getAttribute('transform'), before, 'a small drag reuses painted geometry');
+  const displacement = await viewport.evaluate(n => {
+    const rect = n.getBoundingClientRect();
+    const center = new DOMPoint(180 + Number(n.dataset.longitude), 90 - Number(n.dataset.latitude));
+    const drawn = center.matrixTransform(n.querySelector('.atlas-camera').getScreenCTM());
+    return Math.hypot(drawn.x - rect.left - rect.width / 2, drawn.y - rect.top - rect.height / 2);
+  });
+  assert.ok(displacement < 1, 'painted geographic center follows the live camera');
+  await touch('touchEnd', []);
+  await page.waitForFunction(old => document.querySelector('.atlas-camera').getAttribute('transform') !== old, before);
+  console.log('PASS retained SVG follows the live 2D camera and repaints at rest');
   console.log('PASS native panel scrolling on touch with fixed campaign viewport');
   console.log('PASS native two-contact zoom, stable center, north-up, both hard limits and viewport isolation');
   await page.close();

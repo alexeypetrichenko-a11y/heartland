@@ -2,6 +2,16 @@
 
 The owner rejected revision `b1207e0` on an iPhone SE 2022 running iOS 26.2 Safari. Navigation, the five toolbar blocks, Regions and Home passed. Division visibility, selection, Military, Orders, Details and overall usability failed. Locate and landscape were untested on the phone. That report led to the Stage A investigation below.
 
+## Physical Stage B result
+
+The owner tested `c27e3cd761b32a2904c3c0cdf2f77c289e6cee22` on an iPhone SE 2022 running iOS 26.2 Safari. Numbered division flag readability, multiple division selection, synchronisation with Military, Locate, Orders, Details, landscape usability and overall interface ergonomics passed. The owner reported that the 3D globe was smooth with no noticeable problems. Map navigation smoothness failed specifically in detailed 2D, where the owner observed instability and jumps. This remains the open GEO-01 acceptance item. [Stage B results](GEO-01-TRACEABILITY.md#stage-b-physical-results) · [2D performance investigation](GEO-01-2D-PERFORMANCE.md)
+
+### Physical 2D retest
+
+1. Open the private candidate directly in Safari and check its build label. Start France, tap **Home** and wait for province borders and numbered flags.
+2. Keep the map in detailed 2D. Drag slowly across several provinces, then change direction. Spread and pinch two fingers through nearby zoom levels. Watch whether the map, flags and selection track your fingers together.
+3. Repeat in landscape. Record **pass** if the view follows the gestures smoothly, or **fail** if it visibly jumps or stalls. On failure, copy **Diagnostics** before using Home and note the orientation and gesture.
+
 ## Physical Stage A result
 
 The owner tested `811d71cf42e9fd4d40ec3eb73e5a1c07e51b4e12` on an iPhone SE 2022 running iOS 26.2 Safari.
@@ -15,7 +25,7 @@ The owner tested `811d71cf42e9fd4d40ec3eb73e5a1c07e51b4e12` on an iPhone SE 2022
 | Bottom navigation stayed visible during geographic interactions | Pass |
 | Panning and zooming were consistently smooth | **Fail.** The owner observed occasional jumps. |
 
-The two critical visibility regressions are physically resolved on this revision. Smoothness remains open. The owner requested Stage B preparation. Flag legibility, exact selections and landscape still require separate physical checks. [Cumulative requirements and owner evidence](GEO-01-TRACEABILITY.md)
+At this revision the owner had confirmed both critical visibility fixes and requested Stage B. Flag legibility, exact selections and landscape had yet to be tested. [Cumulative requirements and owner evidence](GEO-01-TRACEABILITY.md)
 
 ## Camera and frame-time investigation after Stage A
 
@@ -58,7 +68,7 @@ Diagnostics read only the player's formations. Reports are held in memory and co
 4. Pan and pinch several times, including a pinch starting on two flags. Zoom out to the globe, then tap **Home**. The map should settle on France with the flags visible again. The campaign bar should stay on screen throughout.
 5. If any check fails, copy diagnostics **while the failure is visible**, before Home or reload, and record the last action. Stop after Stage A and send its result.
 
-## Stage B on the physical iPhone
+## Original Stage B procedure
 
 1. Open the private review link in Safari in portrait. Start France and tap **Home**. Recheck that the five bottom tabs and numbered flags stay visible. Slowly pan, pinch across the globe/detail transition and lift and replace one finger mid-pinch. Report smoothness separately.
 2. Open a cluster. Read the number over the French flag and the separate group count. Select one division, then another in a different province. Note both numbers and confirm their highlights.
@@ -67,7 +77,7 @@ Diagnostics read only the player's formations. Reports are held in memory and co
 5. Open **Details** for a province or division, scroll to its advanced information, close it and tap the map again. Confirm the same location and selection.
 6. Turn to landscape. Repeat a selection, Orders and Details with Safari's bars expanded and collapsed. Check **Next week**, five map controls and five bottom tabs are reachable. If a jump recurs, copy **Diagnostics** before Home or reload and note the gesture, projection and whether this was a Safari tab or a Home Screen launch. If a standalone launch is available, repeat the same gesture there.
 
-Record each Stage B result independently. The owner decides physical acceptance. [Stage B results matrix](GEO-01-TRACEABILITY.md)
+The owner’s subsequent results are recorded against the reviewed commit. [Stage B results matrix](GEO-01-TRACEABILITY.md#stage-b-physical-results)
 
 ## Regression coverage
 

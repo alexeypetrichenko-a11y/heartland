@@ -1,10 +1,10 @@
-import { useMemo } from 'react';
+import { memo, useMemo } from 'react';
 import { intersectsGeography, type AtlasShape } from '../geography/atlas';
 import type { AtlasRegion } from '../geography/atlasRegions';
 import { COUNTRY_HIGHLIGHT, COUNTRY_HIGHLIGHT_OPACITY } from '../geography/countrySelection';
 import type { GeographicBounds, GeographicRegionId } from '../geography/types';
 
-export function AtlasRegions({ entries, parent, bounds, offsets, selectedId }: {
+export const AtlasRegions = memo(function AtlasRegions({ entries, parent, bounds, offsets, selectedId }: {
   entries: AtlasRegion[];
   parent: AtlasShape;
   bounds: GeographicBounds[];
@@ -32,4 +32,4 @@ export function AtlasRegions({ entries, parent, bounds, offsets, selectedId }: {
       </g>
     </g>)}
   </g>;
-}
+});

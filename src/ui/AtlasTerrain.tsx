@@ -1,11 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { atlasBounds, intersectsGeography, type AtlasSize, type AtlasView } from '../geography/atlas';
 import { createTerrainData, projectHydrology, terrainImageRect, terrainLevel, type HydrologyFeature, type TerrainManifest, type TerrainTile } from '../geography/terrain';
 import type { GeographicBounds } from '../geography/types';
 
-type Props = { view: AtlasView; size: AtlasSize; enabled: boolean; active: boolean; revision: number; onStatus: (status: string) => void;
+type Props = { view: AtlasView; size: AtlasSize; enabled: boolean; active: boolean; allowDetailLoads: boolean; revision: number; onStatus: (status: string) => void;
   bounds?: GeographicBounds[]; offsets?: number[] };
-export function AtlasTerrain({ view, size, enabled, active, revision, onStatus, bounds: requestedBounds, offsets = [0] }: Props) {
+export const AtlasTerrain = memo(function AtlasTerrain({ view, size, enabled, active, allowDetailLoads, revision, onStatus, bounds: requestedBounds, offsets = [0] }: Props) {
   const source = useRef<ReturnType<typeof createTerrainData> | null>(null);
   source.current ??= createTerrainData(import.meta.env.BASE_URL);
   const [manifest, setManifest] = useState<TerrainManifest | null>(null);
@@ -29,7 +29,7 @@ export function AtlasTerrain({ view, size, enabled, active, revision, onStatus, 
     return () => controller.abort();
   }, [enabled, active, revision]);
   useEffect(() => {
-    if (!manifest || !enabled || !active) return;
+    if (!manifest || !enabled || !active || !allowDetailLoads) return;
     const controller = new AbortController();
     const timer = window.setTimeout(() => {
       const bounds = requestedBounds ?? [atlasBounds(view, size)];
@@ -69,7 +69,7 @@ export function AtlasTerrain({ view, size, enabled, active, revision, onStatus, 
       hydrology().catch(() => { if (!controller.signal.aborted) setError('Some river/lake detail unavailable.'); });
     }, 240);
     return () => { clearTimeout(timer); controller.abort(); };
-  }, [manifest, view, size, enabled, active, revision, requestedBounds]);
+  }, [manifest, view, size, enabled, active, allowDetailLoads, revision, requestedBounds]);
   useEffect(() => { onStatus(enabled ? error : ''); }, [error, enabled, onStatus]);
   useEffect(() => () => source.current?.dispose(), []);
   const paths = useMemo(() => features.map(feature => ({ ...feature, path: projectHydrology(feature) })), [features]);
@@ -90,4 +90,4 @@ export function AtlasTerrain({ view, size, enabled, active, revision, onStatus, 
     </g>
     </g>)}
   </g>;
-}
+});

@@ -7,6 +7,7 @@ import { centeredCountryCamera } from '../geography/regionFraming';
 import { globeViewportBounds, positionWorldCamera, projectWorld, transitionZoom, worldLayout, type WorldCamera } from '../geography/worldCamera';
 import type { GeographicBounds, GeographicCountryId, GeographicPosition, GeographicRegion, GeographicRegionId } from '../geography/types';
 import { useAtlasCamera } from './useAtlasCamera';
+import { useFlatMapSurface } from './useFlatMapSurface';
 import { useAtlasData } from './useAtlasData';
 import { useProjectionTransition } from './useProjectionTransition';
 import { AtlasTerrain } from './AtlasTerrain';
@@ -91,32 +92,38 @@ export default function AtlasMap({ active: visible, onSettled, campaign, setup, 
   const detailVisible = Boolean(campaign && needsFlat);
   const detailedCampaignView = detailVisible && view.projection === 'flat' && flatBlend >= .5 && (!view.flatOnly || view.zoom >= 3);
   const globeVisible = !view.flatOnly && (view.projection === 'globe' || flatBlend < 1);
-  const loadBounds = needsFlat ? layout.bounds : WORLD_BOUNDS;
-  const mediumOverview = needsFlat ? layout.view.zoom >= 2.5 : view.zoom >= 2.5;
+  const buffered = visible && view.projection === 'flat' && flatBlend === 1 && !flying && (!view.flatOnly || view.zoom >= 3);
+  const surface = useFlatMapSurface(view, size, buffered, layout);
+  const paint = surface.layout;
+  // A retained paint may cover hundreds of milliseconds of finger motion.
+  // Stable paint bounds alone do not mean the user has stopped navigating.
+  const allowDetailLoads = surface.camera === view;
+  const loadBounds = needsFlat ? paint.bounds : WORLD_BOUNDS;
+  const mediumOverview = needsFlat ? paint.view.zoom >= 2.5 : view.zoom >= 2.5;
   const shortcutCountry = selectedId !== null && regionShortcut?.id === selectedId;
   const explicitRegions = !campaign && visible && showRegions && shortcutCountry;
   // A fitted view can already have useful local resolution before the normal
   // projection-relative LOD reaches 1, especially in landscape.
-  const localScale = Math.min(layout.scale, 2 * layout.scale * layout.longitudeScale);
+  const localScale = Math.min(paint.scale, 2 * paint.scale * paint.longitudeScale);
   const fitDetail = shortcutCountry && view.projection === 'flat' ? smoothDetail((localScale - 12) / 4) : 0;
-  const detailAmount = Math.max(countryDetailAmount(view, size), fitDetail);
+  const detailAmount = Math.max(countryDetailAmount(surface.camera, size), fitDetail);
   const detailEnabled = !flying && view.projection === 'flat' && flatBlend === 1 && detailAmount > 0;
   const regionalZoom = detailEnabled && detailAmount === 1;
   const automaticRegions = !campaign && visible && regionalZoom && showRegions && !explicitRegions;
   const detailCountryId = shortcutCountry && fitDetail === 1 ? selectedId ?? undefined : undefined;
   const options = useMemo(() => ({
-    bounds: loadBounds, overviewOnly: !needsFlat, overviewScale: mediumOverview ? '50m' as const : '110m' as const, detailEnabled, detailCountryId,
-  }), [loadBounds, needsFlat, mediumOverview, detailEnabled, detailCountryId]);
-  const data = useAtlasData(needsFlat ? layout.view : WORLD_VIEW, needsFlat ? layout.loadSize : WORLD_SIZE, visible, revision, options,
+    bounds: loadBounds, overviewOnly: !needsFlat, overviewScale: mediumOverview ? '50m' as const : '110m' as const, detailEnabled, detailCountryId, allowDetailLoads,
+  }), [loadBounds, needsFlat, mediumOverview, detailEnabled, detailCountryId, allowDetailLoads]);
+  const data = useAtlasData(needsFlat ? paint.view : WORLD_VIEW, needsFlat ? paint.loadSize : WORLD_SIZE, visible, revision, options,
     selectedId !== null || (automaticRegions && focusedCountry !== null));
   const [countryLabelsVisible, setCountryLabelsVisible] = useState(true);
   const pickContext = useRef<CanvasRenderingContext2D | null>(null);
   const pickPaths = useRef<WeakMap<AtlasShape['parts'][number], Path2D> | null>(null);
   const overviewFade = useGeographicFade(data.overview, visible && needsFlat);
   const detailFade = useGeographicFade(data.shapes, visible && needsFlat);
-  const layers = useMemo(() => needsFlat ? politicalLayers(overviewFade, detailFade, data.catalog, layout.bounds) : [], [needsFlat, overviewFade, detailFade, data.catalog, layout.bounds]);
-  const borders = borderStyle(view, size, window.devicePixelRatio);
-  const countryLabels = needsFlat && countryLabelsVisible ? labels(data.catalog, view, size, layout.scale ** 2 * layout.longitudeScale) : [];
+  const layers = useMemo(() => needsFlat ? politicalLayers(overviewFade, detailFade, data.catalog, paint.bounds) : [], [needsFlat, overviewFade, detailFade, data.catalog, paint.bounds]);
+  const borders = borderStyle(surface.camera, size, window.devicePixelRatio);
+  const countryLabels = needsFlat && !detailVisible && countryLabelsVisible ? labels(data.catalog, view, size, layout.scale ** 2 * layout.longitudeScale) : [];
   const terrainStatus = needsFlat ? flatTerrainStatus : globeTerrainStatus;
   const projectionLabel = view.flatOnly ? 'Flat atlas · Globe unavailable' : view.projection === 'globe' ? 'Globe' : 'Map';
   const initialLoading = !data.error && (!data.catalog || !data.overview.length || (!view.flatOnly && !globeReady));
@@ -260,7 +267,7 @@ export default function AtlasMap({ active: visible, onSettled, campaign, setup, 
   const fittingRegions = destination && (flying || view.projection !== destination.projection ||
     Math.abs(view.zoom - destination.zoom) > .0001 || Math.abs(view.focus[0] - destination.focus[0]) > .0001 ||
     Math.abs(view.focus[1] - destination.focus[1]) > .0001);
-  const requestView = fittingRegions ? destination! : view;
+  const requestView = fittingRegions ? destination! : surface.camera;
   const regionBounds = useMemo(() => requestView.projection === 'globe' ? globeViewportBounds(requestView, size) :
     worldLayout(requestView, size).bounds, [requestView, size]);
   const regional = useAtlasRegions(regionCountryId, regionCountryId ? data.countryGeography?.get(regionCountryId) : undefined,
@@ -383,21 +390,31 @@ export default function AtlasMap({ active: visible, onSettled, campaign, setup, 
             regions={globeRegions} selectedRegion={globeRegions?.find(region => region.id === inspectedRegion?.id)}
             revision={revision} onUnavailable={navigation.fallbackToFlat} onReady={setGlobeReady} onStatus={setGlobeTerrainStatus} />
         </div>}
-        <svg className={detailVisible ? 'atlas-svg europe-provinces' : 'atlas-svg'} aria-hidden={!detailVisible || undefined}
-          role={detailVisible && campaignMap ? 'group' : undefined} aria-label={detailVisible && campaignMap ? 'Map of the 46 playable provinces' : undefined} viewBox={`0 0 ${size.width} ${size.height}`} style={{ opacity: flatBlend, visibility: needsFlat ? 'visible' : 'hidden' }}>
-          <defs><pattern id="atlas-graticule" width="30" height="30" patternUnits="userSpaceOnUse">
-            <path d="M30 0H0V30" fill="none" stroke="#80a5bd" strokeWidth=".16" opacity=".16" />
-          </pattern></defs>
-          <rect width={size.width} height={size.height} fill="#182d3d" />
-          <g className="atlas-camera" transform={layout.transform} data-zoom={view.zoom}>
-            {needsFlat && <AtlasPolitical phase="fills" layers={layers} offsets={layout.offsets} detail={detailAmount} {...borders} />}
-            <AtlasTerrain view={layout.view} size={layout.loadSize} bounds={layout.bounds} offsets={layout.offsets} enabled={terrainVisible} active={visible && needsFlat}
-              revision={revision} onStatus={setFlatTerrainStatus} />
-            {!flying && needsFlat && flatRegionParent && regional && regional.entries.length > 0 && <AtlasRegions entries={regional.entries} parent={flatRegionParent}
-              bounds={layout.bounds} offsets={layout.offsets} selectedId={inspectedRegion?.id} />}
-            {needsFlat && <AtlasPolitical phase="borders" layers={layers} offsets={layout.offsets} detail={detailAmount} selectedId={inspectedRegion ? null : selectedId} {...borders} />}
-            {detailVisible && campaignMap && <ProvincePaths fills={controlFills} terrain={terrainVisible} shapes={campaignMap.regions} state={campaign!.state} selected={provinceId} />}
-          </g>
+        <div className="atlas-flat-surface" style={{
+          inset: `-${surface.padding.y}px -${surface.padding.x}px`,
+          opacity: flatBlend, visibility: needsFlat ? 'visible' : 'hidden',
+          willChange: buffered ? 'transform' : undefined, transform: surface.transform,
+        }}>
+          <svg className={detailVisible ? 'atlas-svg europe-provinces' : 'atlas-svg'} aria-hidden={!detailVisible || undefined}
+            role={detailVisible && campaignMap ? 'group' : undefined} aria-label={detailVisible && campaignMap ? 'Map of the 46 playable provinces' : undefined}
+            viewBox={`${-surface.padding.x} ${-surface.padding.y} ${size.width + 2 * surface.padding.x} ${size.height + 2 * surface.padding.y}`}>
+            <defs><pattern id="atlas-graticule" width="30" height="30" patternUnits="userSpaceOnUse">
+              <path d="M30 0H0V30" fill="none" stroke="#80a5bd" strokeWidth=".16" opacity=".16" />
+            </pattern></defs>
+            <rect x={-surface.padding.x} y={-surface.padding.y} width={size.width + 2 * surface.padding.x} height={size.height + 2 * surface.padding.y} fill="#182d3d" />
+            <g className="atlas-camera" transform={paint.transform} data-zoom={surface.camera.zoom}>
+              {needsFlat && <AtlasPolitical phase="fills" layers={layers} offsets={paint.offsets} detail={detailAmount} {...borders} />}
+              <AtlasTerrain view={paint.view} size={paint.loadSize} bounds={paint.bounds} offsets={paint.offsets} enabled={terrainVisible} active={visible && needsFlat} allowDetailLoads={allowDetailLoads}
+                revision={revision} onStatus={setFlatTerrainStatus} />
+              {!flying && needsFlat && flatRegionParent && regional && regional.entries.length > 0 && <AtlasRegions entries={regional.entries} parent={flatRegionParent}
+                bounds={paint.bounds} offsets={paint.offsets} selectedId={inspectedRegion?.id} />}
+              {needsFlat && <AtlasPolitical phase="borders" layers={layers} offsets={paint.offsets} detail={detailAmount} selectedId={inspectedRegion ? null : selectedId} {...borders} />}
+              {detailVisible && campaignMap && <ProvincePaths fills={controlFills} terrain={terrainVisible} shapes={campaignMap.regions} state={campaign!.state} selected={provinceId} />}
+            </g>
+          </svg>
+        </div>
+        <svg className="atlas-label-surface" aria-hidden="true" viewBox={`0 0 ${size.width} ${size.height}`}
+          style={{ opacity: flatBlend, visibility: needsFlat ? 'visible' : 'hidden' }}>
           <g className="atlas-labels" pointerEvents="none">
             {!detailVisible && countryLabels.map(c => <text key={c.id} x={c.x} y={c.y} textAnchor="middle">{c.name}</text>)}
             {detailVisible && showLabels && flatBlend >= .5 && view.zoom >= transitionZoom(view, size) * 1.45 &&

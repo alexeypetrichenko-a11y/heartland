@@ -2,7 +2,7 @@
 
 Europe 2023 uses the same mounted atlas, WebGL globe and geographic camera before and after selecting a country. Starting a match animates the existing camera to the selected country. A camera-matched 220 ms dissolve shares the same focus, local scale and orientation across the globe and flat view. The projection exit threshold is 82% of the viewport-adjusted entry threshold. The camera retains its geographic context across panel navigation and resizing, and the map retains its selected province. The existing Windows, Mac and fictional paths continue using their existing geographic and fictional-map controls.
 
-On physical Stage A the owner confirmed navigation and flags at `811d71c`. Intermittent pan/zoom jumps remain open. Stage B is prepared for owner testing. [Requirements traceability](GEO-01-TRACEABILITY.md) [Stability investigation and owner checklist](GEO-01-STABILITY.md)
+At Stage A the owner confirmed navigation and flags on `811d71c`. At Stage B on `c27e3cd761b32a2904c3c0cdf2f77c289e6cee22`, all eight functional checks passed on the iPhone SE 2022 with iOS 26.2 Safari, including Military selection synchronisation, Locate and landscape usability. The owner reported smooth 3D globe navigation and instability and jumps in detailed 2D. Final acceptance awaits a physical retest of 2D navigation. [All eight Stage B results](GEO-01-TRACEABILITY.md#stage-b-physical-results) · [Focused owner retest](GEO-01-STABILITY.md#physical-2d-retest) · [2D performance investigation](GEO-01-2D-PERFORMANCE.md)
 
 ## Physical Safari corrections for owner review
 
@@ -23,7 +23,7 @@ The owner tested commit `8d6b725` on an iPhone SE 2022 running iOS 26.2. Four ch
 
 ### Owner evidence
 
-The phone-sized captures below use Chromium touch input. The WebKit image uses the Linux desktop port. The next physical Safari run is pending.
+The phone-sized captures below use Chromium touch input. The WebKit image uses the Linux desktop port. The later physical Stage A and B results appear above.
 
 | Check | Evidence |
 |---|---|
@@ -77,7 +77,7 @@ The browser checks hit-test the center of each toolbar button before interacting
 
 ## Owner review of GEO-01-FINAL
 
-On the iPhone SE 2022 with iOS 26.2, the owner confirmed pre-game globe rotation, a continuous France match start, automatic projection changes, detailed-only markers and multi-province selection at `6e8e323`. Military → Map selection failed. The other checks and physical measurements of this revision are pending.
+On the iPhone SE 2022 with iOS 26.2, the owner confirmed pre-game globe rotation, a continuous France match start, automatic projection changes, detailed-only markers and multi-province selection at `6e8e323`. Military → Map selection failed. The owner did not report other checks or physical measurements for that revision.
 
 | Report | Finding and correction |
 |---|---|

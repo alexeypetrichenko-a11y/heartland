@@ -946,7 +946,8 @@ li {
 .atlas-viewport { position: absolute; inset: 0; touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; background: radial-gradient(ellipse at center, #182d43, #0b1724); }
 .atlas-viewport:focus-visible { outline: 2px solid var(--color-accent); outline-offset: -3px; }
 .atlas-viewport:active { cursor: grabbing; }
-.atlas-svg, .atlas-globe, .atlas-globe-layer { position: absolute; inset: 0; display: block; width: 100%; height: 100%; pointer-events: none; }
+.atlas-flat-surface { position: absolute; pointer-events: none; }
+.atlas-svg, .atlas-label-surface, .atlas-globe, .atlas-globe-layer { position: absolute; inset: 0; display: block; width: 100%; height: 100%; pointer-events: none; }
 .atlas-frame .atlas-controls { position: absolute; right: 6px; top: 6px; margin: 0; border: 1px solid var(--color-border); box-shadow: 0 2px 8px #0a111966; }
 .atlas-zoom { position: absolute; right: 12px; bottom: 10px; padding: 3px 7px; border-radius: 6px; background: #101b27dd; color: var(--color-muted); font-size: .75rem; pointer-events: none; }
 .atlas-layer-controls { position: absolute; left: 8px; bottom: 8px; display: flex; gap: 6px; }

@@ -5,7 +5,7 @@ import type { CountryGeography } from '../geography/countrySelection';
 import type { GeographicBounds, GeographicCountryId, OverviewScale } from '../geography/types';
 
 export function useAtlasData(view: AtlasView, size: AtlasSize, active: boolean, revision: number,
-  options: { bounds: GeographicBounds[]; overviewOnly: boolean; overviewScale: OverviewScale; detailEnabled?: boolean; detailCountryId?: GeographicCountryId },
+  options: { bounds: GeographicBounds[]; overviewOnly: boolean; allowDetailLoads: boolean; overviewScale: OverviewScale; detailEnabled?: boolean; detailCountryId?: GeographicCountryId },
   inspectCountry: boolean) {
   const source = useRef<ReturnType<typeof createAtlasData> | null>(null);
   source.current ??= createAtlasData(import.meta.env.BASE_URL);
@@ -41,7 +41,7 @@ export function useAtlasData(view: AtlasView, size: AtlasSize, active: boolean, 
   }, [active, revision]);
 
   useEffect(() => {
-    if (!active || !catalog) return;
+    if (!active || !catalog || !options.allowDetailLoads) return;
     const controller = new AbortController();
     // Settle the gesture before requesting more detail; never fetch a high-resolution world.
     const timer = window.setTimeout(async () => {

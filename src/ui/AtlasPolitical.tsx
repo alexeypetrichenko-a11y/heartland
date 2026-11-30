@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import type { AtlasCatalog, AtlasShape } from '../geography/atlas';
 import { intersectsGeography } from '../geography/atlas';
 import { COUNTRY_HIGHLIGHT, COUNTRY_HIGHLIGHT_OPACITY } from '../geography/countrySelection';
@@ -19,7 +20,7 @@ export function politicalLayers(overview: Fade, detail: Fade, catalog: AtlasCata
 }
 type Props = { layers: ReturnType<typeof politicalLayers>; offsets: number[]; detail: number; width: number; opacity: number;
   phase: 'fills' | 'borders'; selectedId?: GeographicCountryId | null };
-export function AtlasPolitical({ layers, offsets, detail, width, opacity, phase, selectedId }: Props) {
+export const AtlasPolitical = memo(function AtlasPolitical({ layers, offsets, detail, width, opacity, phase, selectedId }: Props) {
   const id = (key: string, country: string, outline = false) => 'atlas-' + key + '-' + country + (outline ? '-border' : '');
   const weight = (layer: Props['layers'][number]) => layer.border * (layer.detail ? detail : 1 - detail);
   if (phase === 'borders') return <g className="atlas-country-borders" fill="none" stroke="#243b42" strokeWidth={width} strokeLinejoin="round">
@@ -52,4 +53,4 @@ export function AtlasPolitical({ layers, offsets, detail, width, opacity, phase,
       {detail > 0 && <g opacity={detail} data-country-detail={detail}>{layers.filter(l => l.detail).map(fill)}</g>}
     </g>)}
   </>;
-}
+});
