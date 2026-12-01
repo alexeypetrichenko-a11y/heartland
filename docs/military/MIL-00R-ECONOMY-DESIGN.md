@@ -1,6 +1,18 @@
 # MIL-00R-ECONOMY-DESIGN · Physical delivery receipts and procurement safeguards
 
-**Review only, 2026-12-01. No production code.** The owner has approved four refinements of the MIL-00R economy. This document specifies them, records the evidence and sets the implementation contract between the economy engine and the game-side recovery adapter.
+**Review only, 2026-12-01; synchronised with main `8a53f76` (MIL-00-UX accepted). No production code.** The owner has approved four refinements of the MIL-00R economy. This document:
+- specifies them;
+- records the evidence;
+- sets the implementation contract between the economy engine and the game-side recovery adapter.
+
+**Final review** (section 12) answers five questions:
+- the 57% figure;
+- the three land goods;
+- aircraft and naval goods;
+- the AI hysteresis;
+- the one-week receipt contract.
+
+It also recommends a procurement basket for the owner's decision.
 
 | Decision | What is approved | Section |
 |---|---|---|
@@ -23,12 +35,14 @@ Legacy and `strategic-land-v1` saves stay unchanged.
 
 **Evidence** (all on the unchanged economy engine and the immutable draft.3 save):
 - [MIL-00R-DELIVERY-ECONOMY.md](MIL-00R-DELIVERY-ECONOMY.md) and [EQUIPMENT.md](MIL-00R-data/EQUIPMENT.md): the three delivery models;
-- [AI-RECRUITMENT.md](MIL-00R-data/AI-RECRUITMENT.md): R-37 with the E-17 and E-18 accounting.
+- [AI-RECRUITMENT.md](MIL-00R-data/AI-RECRUITMENT.md): R-37 with the E-17 and E-18 accounting;
+- [BASKET-REVIEW.md](MIL-00R-data/BASKET-REVIEW.md): procurement baskets, and the AI rule with and without hysteresis.
 
 ## 1. Plain-language summary
 
 - **A replacement soldier needs real equipment.** The game counts the pieces of equipment that actually arrived (rifles, munitions, vehicles), not the money spent on them. If prices double, the country pays twice as much, but it does not get more replacements for the same equipment.
-- **Some equipment is required for a complete set.** A land replacement needs small arms, munitions and military vehicles. A surplus of munitions cannot make up for missing vehicles. Aircraft and naval goods are still bought and paid for as part of the replacement cost, but a shortage of them does not stop land replacements.
+- **A complete set needs every kind of land equipment.** A land replacement needs small arms, munitions and military vehicles, and a surplus of munitions cannot make up for missing vehicles.
+- **Recommended, not yet decided:** land replacements stop buying aircraft and naval goods, which no formation in the game uses. Their part of the replacement cost goes to support goods such as fuel, food and services (section 3).
 - **The state will not pay any price.** Replacement equipment is not bought in a week when its price is more than four times its price at the start of the match. The order stays open and is bought automatically once the price falls back. Producers may still sell to anyone else at any price.
 - **The AI stops recruiting soldiers it cannot equip.** It resumes when equipment arrives again. Human players decide for themselves.
 
@@ -53,47 +67,84 @@ A funded order that is not delivered, or a payment at a higher price, never chan
 
 ## 3. The replacement basket and the 57% figure
 
-**Derivation.** The approved one-time cost (R-7: one year of the week-1 military budget per PE, × 1.5 under Increased) is bought as the engine's existing military goods mix. In the draft.3 economy configuration (`militaryShare` per good) that mix is:
+**Status.** The basket composition is **not an approved gameplay parameter**. This section gives the derivation and a recommendation for the owner's decision. The original proposal of this PR is kept below as an alternative, with the evidence for each option.
 
-| Part | Goods (share of the mix) | Share |
-|---|---|---:|
-| Required land equipment | Military vehicles 15, munitions 12, small arms 6 | 33% |
-| Other military equipment | Military aircraft 14, naval vessels 10 | 24% |
-| Civilian support goods | Fuels 13, general services 10, processed food 6, civilian vehicles 6, electronic components 4, tech services 4 | 43% |
+### 3.1 Where 57% comes from
 
-**The equipment study's 57% is the sum of the first two rows:** every good whose sector is `military_industry`. It is a property of the economy configuration, not a gameplay parameter.
+**The 57% is not data, and not a MIL-00R choice.** The approved one-time cost (R-7: one year of the week-1 military budget per PE, × 1.5 under Increased) is bought as the economy engine's existing **military goods mix**. That mix is a default of the engine's goods configuration: each good's `militaryShare` in `economy-engine/src/config/defaults.ts`. The engine also has a general rule: military spending is 35% pay to households and 65% goods (`militaryPayShare`; decision B11 in `economy-engine/DECISIONS_REQUIRING_APPROVAL.md`). The engine documents no external data source for the per-good shares; they are calibration defaults.
 
-**Recommended treatment for implementation:**
-1. **No stored percentage.**
-   - The shares come from the economy configuration of the match, read once at match creation.
-   - The resulting set quantities and reference prices are stored in the save. A later configuration change therefore never alters a running match.
-2. **Equipment (all `military_industry` goods, 57% in draft.3):**
-   - ordered as physical quantities, one set per recruit, sized at match-start prices;
-   - bought only at or below the reservation price (E-18);
-   - owed in quantities (R-19) and paid at the transaction price.
-3. **Required goods (versioned rules data: `small_arms`, `munitions`, `military_vehicles`; 33%).**
-   - Only these decide how many complete sets exist.
-   - Aircraft and naval goods are delivered, paid and consumed with the replacement, but they do not hold back land replacements.
-   - **Why:** land divisions do not use ships. If all five goods were required, a shortage of naval vessels alone would stop land replacements.
-4. **Support goods (the remaining 43%):** a value order at last week's prices, as approved (R-7 indexing, R-19 value backlog), with no reservation price and no effect on credits.
-5. **The Increased premium** (× 1.5) falls on the support part. Each recruit needs exactly one equipment set at any recruitment level.
+In the draft.3 configuration the goods are:
 
-**Evidence for this treatment:**
-- **Required goods.** In the prolonged shortage, requiring the land goods instead of all five gave almost the same result (army at 28.9% against 29.1% of nominal at week 156). Every military good was short together in that run. AI-RECRUITMENT.md has the table.
-- **Aircraft and naval goods.** An earlier variant of this study bought them through the uncapped value order instead of under the reservation price. In the prolonged shortage it raised France's public debt by 5.4 points of GDP by week 156, instead of 1.8. That variant was discarded during development, and the committed study uses the recommended treatment. The 5.4-point figure is a development observation, not part of the committed outputs.
+| Part | Goods (share of the mix) | Share of the goods | Share of the whole military budget |
+|---|---|---:|---:|
+| Land equipment | Military vehicles 15, munitions 12, small arms 6 | 33% | 21% |
+| Air and naval equipment | Military aircraft 14, naval vessels 10 | 24% | 16% |
+| Civilian goods | Fuels 13, general services 10, processed food 6, civilian vehicles 6, electronic components 4, tech services 4 | 43% | 28% |
+| Pay to households | — | — | 35% |
+
+- **57%** is the first two rows: every good whose sector is `military_industry`, which the engine calls its five "predefined equipment classes" (R65). It describes the whole defence goods budget of an average country, army, air force and navy together.
+- **Treatment for implementation:** derive the shares from the match's economy configuration once, at match creation, and store the resulting set quantities and reference prices in the save. No percentage is stored or tuned, and a later configuration change never alters a running match.
+
+### 3.2 Why only the three land categories decide complete sets
+
+- **The game's only formations are land divisions.** A division that loses personnel loses rifles, munitions and vehicles. It does not lose aircraft or ships.
+- **E-17 forbids substitution,** so a complete set needs every required good. If aircraft and naval goods were required, a shortage of naval vessels alone would stop land replacements, which has no military meaning.
+- **When every military good is short at once,** the choice hardly matters: in the prolonged shortage the army ended at 28.9% with three required goods and 29.1% with five ([AI-RECRUITMENT.md](MIL-00R-data/AI-RECRUITMENT.md)). The structural reason above decides it.
+
+### 3.3 Should aircraft and naval goods be bought for land replacements?
+
+**Economically, no.** Before aircraft and naval formations exist, nothing in the game uses them.
+- **What buying them does:** it becomes spending that props up the aircraft and naval industries for no military effect. It creates obligations that never matter for replacements. Under a shortage it is exactly where the price spiral appears; an earlier variant that bought them without the reservation price raised debt by 5.4 points instead of 1.8.
+- **Their only justification is as part of the approved cost** (R-7), which used the whole defence mix as a proxy. Civilian support goods can carry that cost without buying equipment no formation uses.
+
+**What to do with their 24% share** decides how fragile replacements become. The approved total cost is kept in every option ([BASKET-REVIEW.md](MIL-00R-data/BASKET-REVIEW.md), France, a human recruiting at Increased, three divisions engaged):
+
+| Basket | Land equipment per replacement (share of the cost) | Army at week 156: no shortage / moderate / prolonged / recovery | Moderate shortage: debt; real GDP | Notes |
+|---|---:|---|---|---|
+| **Land 33% (recommended)**: land goods at their own share; the 24% moves to civilian support goods | 33% | 75.1% / 72% / 28.9% / 75% | +2.68 points; −0.57% | No aircraft or naval purchases. Every bought equipment good is required |
+| Proposed (this PR as first opened): all five bought, three required | 33% | 75.1% / 73.2% / 28.9% / 75% | +2.06; −0.37% | Buys aircraft and naval goods that no formation uses |
+| Land re-weighted: aircraft and naval removed, whole mix re-weighted | 43% | 75.1% / 50.7% / 27.9% / 75% | +2.26; −0.70% | 31% more land equipment per replacement |
+| Land 57%: the 24% added to land goods | 57% | 75.1% / 46.2% / 26.8% / 75% | +7.36; −0.60% | 73% more land equipment per replacement; an unexplained debt rise |
+
+**Reading:**
+- **Without a shortage, the basket changes nothing military.**
+- **The land equipment needed per replacement is what matters under a shortage,** not whether aircraft and naval goods are bought. Raising it makes replacements fragile: under a moderate shortage, 46–51% instead of 72–73%.
+- **Land 33% keeps the requirement of the evidence base** (EQUIPMENT.md and AI-RECRUITMENT.md use it), so their credit and AI results carry over: the army is within 1.2 points of the proposal in all four cases.
+
+### 3.4 Recommendation (for the owner's decision; not approved)
+
+**Adopt "Land 33%":**
+1. **Required equipment:** small arms, munitions and military vehicles, the land goods of the engine's military goods mix (33% of the approved one-time cost in draft.3).
+   - They are bought as physical quantities, one set per recruit, fixed at match-start prices.
+   - E-18 applies, and they are owed in quantities (R-19). Every one of them is required for a complete set.
+2. **Support goods:** all civilian goods of the mix.
+   - They carry the rest of the approved cost (67% in draft.3), including the 24% previously spent on aircraft and naval goods.
+   - They are a value order with the approved backlog (R-19); no reservation price; no effect on credits.
+3. **Not bought for land replacements:** aircraft and naval goods. When air or naval formations are designed, their own replacements would buy them.
+4. **The Increased premium** (× 1.5) falls on the support goods: each recruit needs one land equipment set at any recruitment level.
+5. **Unchanged:** the total one-time cost (R-7), E-14 B, E-17, E-18, R-19 and R-37.
+
+**Trade-offs:**
+- **More cash reaches the military industry under the original proposal:** its output rose 0.74% without a shortage, against 0.36% under Land 33%.
+- **Under the moderate shortage, Land 33% was slightly weaker:** it paid less for replacements (3.02% against 3.56% of a year's GDP), but debt was higher (+2.68 against +2.06 points) and real GDP lower (−0.57% against −0.37%).
+- **The cause of the macroeconomic differences was not traced.** They are recorded for ECO-REVIEW-01.
+
+**Alternative.** If the owner prefers to keep the engine's whole defence mix, the original proposal stands: buy all five military-industry goods physically under E-18, with only the three land goods required. The ledger then also tracks obligations for aircraft and naval goods, but they never enter the stock or the credits.
 
 ## 4. E-17 accounting rules
 
 ### 4.1 National ledger (no division-level inventory)
 
-Each country with recovery rules keeps one ledger in the adapter's versioned recovery state:
+Each country with recovery rules keeps one ledger in the adapter's versioned recovery state. Under the recommended basket every equipment good is a required land good:
 - **for every equipment good:**
   - `setQty`: goods units per PE, fixed at match creation;
   - `referencePrice`: the match-start country buying price;
   - `owed`: funded obligation not yet delivered;
-- **for every required good only:** `stock`, delivered but not yet issued;
+  - `stock`: delivered but not yet issued;
 - **one support value backlog;**
 - **the reservation coefficient** from the rules.
+
+Under the alternative basket (section 3.4), aircraft and naval goods also have `setQty`, `referencePrice` and `owed`, but no `stock`: they are delivered, paid and used, and never counted for credits.
 
 Credits are never stored separately. They are always recomputed from `stock`, so they cannot drift.
 
@@ -103,7 +154,7 @@ Credits are never stored separately. They are always recomputed from `stock`, so
 2. **Order** every `owed[g]` whose price is acceptable (E-18), plus the support value and its backlog.
 3. **Receipt of delivered quantities `q[g]`:**
    - `owed[g] -= q[g]` for every equipment good;
-   - `stock[g] += q[g]` for required goods only.
+   - `stock[g] += q[g]` for required goods (every equipment good under the recommended basket).
 4. **Credits:** `A = min over required g of floor(stock[g] / setQty[g])`. The scarcest required good decides. One good never substitutes for another, and money never converts into credits.
 5. **Issue:** replacements sent to divisions this week number at most the smallest of:
    - the trained depot;
@@ -112,8 +163,8 @@ Credits are never stored separately. They are always recomputed from `stock`, so
    - 2,500 PE per division, respecting First / Normal / Hold.
 
    Issuing k replacements does `stock[g] -= k × setQty[g]` for every required good, and the depot falls by k.
-6. **Funding correction** (approved one-week correction):
-   - When last week's spending was only partly funded, last week's cohort keeps `floor(n × funded share)` recruits.
+6. **Funding correction.** This is the approved correction, applied in the post-settlement step of section 8.3, which the approved FINAL wording allows as an equivalent atomic contract.
+   - When the week's spending was only partly funded, that week's cohort keeps `floor(n × funded share)` recruits.
    - For each cut recruit, `owed[g] -= setQty[g]`, never below zero.
    - Deliveries already received stay in stock. Older obligations are never cancelled.
 7. **Opening depot:** at match creation, `stock[g] = openingDepot × setQty[g]` for required goods. This is an opening credit, with no order and no payment.
@@ -133,37 +184,45 @@ Credits are never stored separately. They are always recomputed from `stock`, so
 
 ### 4.4 Worked examples (illustrative numbers, not engine values)
 
-| Set for 1 PE | Small arms | Munitions | Military vehicles | Aircraft | Naval |
-|---|---:|---:|---:|---:|---:|
-| `setQty` (units) | 2 | 5 | 1 | 0.5 | 0.2 |
-| `referencePrice` | 3 | 2 | 10 | 20 | 30 |
-| Required? | yes | yes | yes | no | no |
+Recommended basket: every equipment good is required.
 
-The required goods of one set are worth 26 at reference prices; the whole equipment set is worth 42.
+| Set for 1 PE | Small arms | Munitions | Military vehicles |
+|---|---:|---:|---:|
+| `setQty` (units) | 2 | 5 | 1 |
+| `referencePrice` | 3 | 2 | 10 |
+
+One set is worth 26 at reference prices.
 
 1. **Normal delivery.**
-   - A funded cohort of 100 PE adds `owed` = 200 / 500 / 100 / 50 / 20.
+   - A funded cohort of 100 PE adds `owed` = 200 / 500 / 100.
    - Everything arrives at reference prices: credits = min(200/2, 500/5, 100/1) = **100**.
-   - Paid **4,200**; reference value 4,200.
+   - Paid **2,600**; reference value 2,600.
 2. **Higher prices.** As example 1, but military vehicles cost 20.
-   - Paid **5,200**; reference value still 4,200.
+   - Paid **3,600**; reference value still 2,600.
    - Credits still **100**. The higher price created no extra replacements.
 3. **Partial delivery across categories.**
-   - Small arms and munitions arrive in full, but only 40 vehicles. Credits = min(100, 100, 40) = **40**; paid 3,600; 60 vehicles stay owed.
+   - Small arms and munitions arrive in full, but only 40 vehicles. Credits = min(100, 100, 40) = **40**; paid 2,000; 60 vehicles stay owed.
    - After issuing 40 replacements, stock is 120 / 300 / 0. The depot still holds 60 trained men, now shown as waiting for equipment.
    - Credits are 0, and the next set is 62% ready (6 + 10 + 0 of 26), limited by military vehicles.
 4. **Reservation price.** The maximum vehicle price is 4 × 10 = 40.
    - **Week A:** the vehicle price is 44. The line is not bought: no payment, no credit, and the 60 vehicles stay owed.
    - **Week B:** the price is 38. The vehicles are bought automatically. Paid 2,280, reference value 600, credits **60**.
 5. **Funding shortfall.**
-   - A new cohort of 100 PE meets a funded share of 0.8. The next settlement keeps 80 recruits and cuts 20.
-   - Its obligation becomes 80 sets: 160 / 400 / 80 / 40 / 16.
+   - A new cohort of 100 PE meets a funded share of 0.8. The post-settlement step keeps 80 recruits and cuts 20.
+   - Its obligation becomes 80 sets: 160 / 400 / 80.
    - Obligations of earlier cohorts that went unbought because of the shortfall stay owed.
 6. **National Hold.** No cohort is added, so no obligation is added. Owed goods are still bought when their price is acceptable, stock and credits still rise with deliveries, refits continue, and nothing is cancelled.
 
+Under the alternative basket, add aircraft and naval columns, for example 0.5 and 0.2 units at prices 20 and 30. They raise what is owed and paid (example 1 would pay 4,200), but never the credits.
+
+All six examples were checked in fixed-point arithmetic.
+
 ### 4.5 Receipt schema (economy → adapter)
 
-One receipt per country with replacement lines, in the economy's weekly report. It is final when the week settles. The adapter applies it at the next settlement, as [MIL-00R-DELIVERY.md](MIL-00R-DELIVERY.md) requires; it never uses speculative deliveries.
+One receipt per country with replacement lines, in the economy's weekly summary (`EconomyWeekSummary`). It is final when the week settles.
+- **When it is applied:** in the same atomic turn, after the economy settles (section 8.3).
+- **When its deliveries can be used:** from the next week's refits.
+- It never uses speculative deliveries, as [MIL-00R-DELIVERY.md](MIL-00R-DELIVERY.md) requires.
 
 ```ts
 interface ReplacementReceipt {
@@ -193,7 +252,7 @@ interface ReplacementReceipt {
 
 The adapter rejects an inconsistent receipt and the whole week rolls back.
 
-A receipt for example 3 would contain, for military vehicles: `ordered 100, funded 100, rejected 0, delivered 40, paid 400, maxUnitPrice 40`.
+A receipt for example 3 would contain, for military vehicles: `ordered 100, funded 100, rejected 0, delivered 40, paid 400, maxUnitPrice 40`. It belongs to the week that settled the order, and is applied in that week's post-settlement step (section 8.3).
 
 ## 5. E-18 reservation price
 
@@ -237,9 +296,13 @@ A receipt for example 3 would contain, for military vehicles: `ordered 100, fund
   - the AI has been on Hold for at least 4 weeks.
 - **Funding.** The approved R-17 rule (Hold while spending is not fully funded) uses the same safeguard: it resumes only after 4 consecutive fully funded weeks.
 - **Why it cannot flip weekly:**
-  - the gap between the two thresholds (half the target, 13,125 PE for France);
+  - the gap between the two thresholds (half the target, 13,125 PE for France; seven weeks of Increased intake);
   - the minimum spell;
   - `waiting` only falls when equipment arrives.
+- **Evidence that it is needed** ([BASKET-REVIEW.md](MIL-00R-data/BASKET-REVIEW.md)). With the military industry at 25% of its yield, waiting settles close to the target.
+  - **Without hysteresis** (Hold above the target, resume at or below it), the AI switched 9 times. The shortest spell was 1 week (Hold weeks 79–85, 87–103, 137–141, 147–148 and 155–156).
+  - **With it,** the AI switched 3 times and the shortest spell was 29 weeks (Hold weeks 79–107 and 149–156). The army ended slightly stronger (53.4% against 51.5% at week 156).
+  - **In the other cases** (moderate shortage, recovery, two long shortages), the two rules gave identical results, so the safeguard costs nothing there.
 - **What the AI's Hold preserves:** exactly what national Hold preserves:
   - training cohorts;
   - trained reserves;
@@ -282,7 +345,7 @@ A receipt for example 3 would contain, for military vehicles: `ordered 100, fund
 
 | Component | Owner | Does | Never does |
 |---|---|---|---|
-| **Economy engine** (MIL-00R-ECONOMY) | Claude | <ul><li>Accepts the two additive effects below; buys replacement lines pro rata with other government purchases in each market.</li><li>Applies the funded share and the reservation price at clearing.</li><li>Pays at the transaction price.</li><li>Records replacement and personnel spending as military spending.</li><li>Produces the receipt and the read-only view.</li><li>Keeps the money and bond audits.</li></ul> | <ul><li>Store recruits, cohorts, credits or obligations.</li><li>Change the player's military budget share.</li><li>Change the economy save format.</li></ul> |
+| **Economy engine** (MIL-00R-ECONOMY) | Claude | <ul><li>Accepts the two additive effects below; buys replacement lines pro rata with other government purchases in each market.</li><li>Applies the funded share and the reservation price at clearing.</li><li>Pays at the transaction price.</li><li>Records replacement and personnel spending as military spending.</li><li>Produces the receipt and the read-only view.</li><li>Keeps the money and bond audits.</li></ul> | <ul><li>Store recruits, cohorts, credits or obligations.</li><li>Change the player's military budget share.</li><li>Change the economy state format; the weekly summary only gains the receipts.</li></ul> |
 | **Recovery adapter** (`mil00r-v1`) | Codex | <ul><li>Training pipeline, depot and pool; the funding cut.</li><li>The E-17 ledger (owed, stock, support backlog, set quantities, reference prices) in the versioned recovery state.</li><li>Building the effects; consuming receipts once; credits and their consumption.</li><li>Refit allocation; the R-37 and R-17 AI policy; save validation and replay.</li></ul> | <ul><li>Compute prices or payments.</li><li>Infer deliveries from aggregate government fill.</li></ul> |
 | **`strategic-land-v2`** | Codex | Combat; eligibility; how refits apply to divisions | Charge money or touch labour |
 | **Military interface** | Codex | Recruitment setting; waiting, on order and the limiting good; refit priority | Store game state outside the engine |
@@ -319,31 +382,63 @@ getMilitaryResources(session, countryId): {
 - **Funding:** subject to the funded share.
 - **The player's budget setting is left untouched;** the cost is added on top of it.
 
-### 8.3 Weekly sequence
+### 8.3 One-week receipt settlement contract
 
-1. **Freeze:** the adapter reads the frozen game state and the previous week's settled economy report, including its receipts.
-2. **`planRecovery`:**
-   - applies last week's receipt once (ledger update, rejects inconsistencies);
-   - applies the funding cut;
-   - decides the AI level (R-37 and R-17);
-   - plans intake;
-   - builds the `replacement-procurement` and `military-personnel-cost` effects and province mobilisation.
-3. **Pass the effects:** `advanceWeekTogether({ effects })` passes them through the existing atomic game-and-economy transaction.
-4. **Inside the game week:**
-   - land resolution;
-   - `applyRecovery` issues replacements limited by credits **from receipts already applied**;
-   - report events.
-5. **Economy settlement** produces this week's receipt.
-6. **Commit:** both commit, or neither does.
+**Where it runs.** On main (`8a53f76`), one week is `advanceGameWeek` in `src/game/economyBridge.ts`. It calls the economy's `advanceWeekTogether` in `economy-engine/src/integration/session.ts`:
+1. economic commands are checked;
+2. the game resolves its own week (`advanceGame`: diplomacy, AI, land);
+3. the economy settles the same week, with the regions' new owners and the given `effects`.
 
-**Timing difference.** Production applies a week's deliveries one settlement later than the study, which credits them in the same week. This adds one week to every delivery-to-deployment delay. Tests should expect it.
+**Both results are returned together. If anything throws, the caller keeps both old states.** The recovery step fits around this without changing it.
+
+**Turn of week W** (game state `G_W`, economy session `S_W`; `S_W.summary` holds the settled results of week W−1):
+1. **Preconditions.** `G_W.week = S_W.week = W`. The ledger's `lastReceiptWeek` is W−1, or 0 at match start.
+2. **Plan** (pure): `plan_W = planRecovery(G_W, S_W.summary, rules)`. It uses only:
+   - the ledger, which already contains every receipt up to week W−1;
+   - week W−1's funded share and buying prices from `S_W.summary`.
+
+   It decides the AI level (R-37 and R-17) and the intake `n_W`. It builds the effects `E_W`:
+   - `replacement-procurement` for every owed line whose last price is within its reservation price, with `requestId = "<countryId>:<W>"`;
+   - support goods as a value order at last week's prices;
+   - `military-personnel-cost`;
+   - `set-mobilization`.
+3. **Combined week:** `advanceWeekTogether({ game: G_W, session: S_W, effects: E_W, advanceGame: g => applyRecovery(advanceTurn(g, …), plan_W) })`.
+   - **Before the economy settles,** inside `advanceGame`:
+     - land resolution;
+     - `applyRecovery`: graduates join the depot; cohort `n_W` enters training and its obligations are added; refits are limited by the credits of the ledger as it stood at the start of week W; the issued sets leave the stock.
+   - **Then the economy settles week W with `E_W`.** The new session's summary carries the receipt `R_W` (section 4.5) and the funded share `f_W`.
+4. **Post-settlement step** (pure, still inside the turn): `G' = settleRecoveryWeek(next.game, next.session.summary)`.
+   - **Checks:** `R_W.requestId` and `R_W.week = W` match the plan, and every receipt identity holds. Otherwise it throws.
+   - **Ledger:**
+     - `owed −= delivered`;
+     - `stock += delivered`;
+     - the support backlog is updated (money is not stored: the economy owns it).
+   - **Funding correction:**
+     - cohort `n_W` keeps `floor(n_W × f_W)`;
+     - the cut recruits leave the newest training slot and return to the pool;
+     - the recruited total falls;
+     - `owed −= cut × setQty`, never below zero.
+   - **Then** `lastReceiptWeek = W`.
+5. **Commit.** `advanceGameWeek` returns `{ game: G', economy: snapshot(S_{W+1}) }`. If steps 2–4 throw, nothing is returned and the week is refused as a whole.
+
+**What this guarantees:**
+- **The one-week rule.** Equipment the economy delivers in week W can equip replacements from week W+1's refits, never in week W itself and never speculatively.
+- **Funding cuts.** The labour effect of a cut appears in week W+1's mobilisation, as approved.
+- **No pending receipt.** A save made after week W already contains `R_W` in the ledger, with `lastReceiptWeek = W`. Reloading can neither apply a receipt twice nor lose one. The receipt kept in the saved session summary is information only.
+- **Exact replay,** because steps 2–4 are pure functions of the saved states and the economy's result.
+- **Missing or inconsistent receipts.** A country that ordered but received no receipt, or a receipt for the wrong week, refuses the week.
+- **Consistent with the approved FINAL wording:** "an equivalent atomic post-settlement result contract", "already-finalized receipts on the next settlement".
+
+**Difference from the study.** The studies credit deliveries before the same week's refits. Production makes them usable one week later, which adds one week to every delivery-to-deployment delay. Integration tests should expect it.
+
+**Economy side.** `EconomyWeekSummary` gains an optional `replacementReceipts: ReplacementReceipt[]`, sorted by country. The economy's state format is unchanged. The saved session already stores the summary, so the new field is additive: older saves have none, and nothing needs it after a reload.
 
 ### 8.4 Determinism, saves and versioning
 
 - **Effects** are sorted by country and good identifier before they reach the economy.
-- **Receipts** are consumed exactly once. The ledger stores the last applied `requestId` per country, and a duplicate or out-of-order receipt is rejected.
+- **Receipts** are consumed exactly once, in the post-settlement step of their own week. The ledger stores `lastReceiptWeek` per country, and a duplicate or out-of-order receipt is rejected.
 - **The recovery state** (Codex) adds:
-  - `equipment: { setQty, referencePrice, owed, stock, supportBacklog, lastRequestId }` per country, in fixed-point integers;
+  - `equipment: { setQty, referencePrice, owed, stock, supportBacklog, lastReceiptWeek }` per country, in fixed-point integers;
   - the AI state per country: on Hold, the weeks on Hold, and the consecutive fully funded weeks.
 
   Validation rejects an unsupported version without overwriting the existing save.
@@ -353,7 +448,7 @@ getMilitaryResources(session, countryId): {
   - the reservation coefficient;
   - the AI thresholds and minimum weeks;
   - the training, refit and cost parameters already approved.
-- **Unchanged:** the economy save format, legacy saves and `strategic-land-v1` saves.
+- **Unchanged:** the economy state format, legacy saves and `strategic-land-v1` saves. The saved session summary gains only the optional receipts field.
 
 ### 8.5 Tests
 
@@ -414,13 +509,15 @@ The independent economic review already covers input substitution, sanction seve
 - **Same-week credits.** The study credits deliveries in the week they arrive; production adds one week (8.3).
 - **Pro-rata attribution.** The study takes the government's aggregate fill as the replacement delivery. Production needs the attributable receipt in 4.5; only then is pro-rata delivery against competing government purchases exact.
 - **Reservation check.** The study checks it against last week's price only. Production also checks the clearing price (section 5).
+- **Basket evidence.** EQUIPMENT.md and AI-RECRUITMENT.md use the original proposal (all five military goods bought, three required). The recommended Land 33% basket needs the same land equipment per replacement, and BASKET-REVIEW.md shows its army results within 1.2 points in all four cases. The AI rule was not re-run under Land 33%.
 - **Provisional values:**
-  - the required-goods list, the coefficient 4 and the AI thresholds;
-  - the 57% and 33% shares, which are derived values, not tuned ones.
+  - the basket, the required-goods list, the coefficient 4 and the AI thresholds;
+  - the 57% and 33% shares, which are derived from the engine's configuration, not tuned.
 - **Single economy, single scenario.** All evidence uses France and the draft.3 economy, except a small country in EQUIPMENT.md.
 - **Untraced results:**
   - the model C GDP result (section 9);
-  - the 5.4-point debt rise of the discarded variant (section 3);
+  - the 5.4-point debt rise of the discarded variant, and the 7.4-point rise under the Land 57% basket (section 3);
+  - the macroeconomic differences between baskets under a moderate shortage (section 3.4);
   - the cost of R-17's funding Hold (section 6).
 - **Nothing measured on an iPhone.**
 
@@ -434,4 +531,50 @@ node --experimental-strip-types docs/military/tools/mileco_scenarios.ts --study 
 node --experimental-strip-types docs/military/tools/mileco_scenarios.ts --study equipment --jobs 4 --out docs/military/MIL-00R-data/equipment.json --md docs/military/MIL-00R-data/EQUIPMENT.md
 ```
 
+```bash
+node --experimental-strip-types docs/military/tools/mileco_scenarios.ts --study basket --jobs 4 --out docs/military/MIL-00R-data/basket-review.json --md docs/military/MIL-00R-data/BASKET-REVIEW.md
+```
+
 Each takes about a minute with four jobs. Each fails on an audit error, a non-repeatable run, or a failed Hold or pool check. The earlier studies (`revision2`, `readiness`, `review` and `mil00r_readiness_study.ts`) reproduce their committed outputs byte for byte.
+
+## 12. Final review (2026-12-01)
+
+Answers to the owner's five review questions. Approved decisions (E-17, E-18, R-37 and the ECO-REVIEW-01 scope) are not reopened.
+
+1. **Why the mix gives 57% to military-industry goods.**
+   - The economy engine spends 35% of any military budget as pay and 65% on a fixed goods mix. That mix is a calibration default of the engine's goods configuration, with no documented data source (decision B11 of the engine).
+   - In it the five "predefined equipment classes" carry 57% of the goods: land equipment 33%, aircraft and naval 24%. That is about 37% of the whole military budget.
+   - It describes an average country's whole defence purchases, army, air force and navy. The approved replacement cost (R-7) reused it as a proxy. It is not a MIL-00R parameter, and implementation should derive it from the configuration at match creation (section 3.1).
+2. **Why only the three land categories decide complete sets.**
+   - Land divisions are the game's only formations; they lose rifles, munitions and vehicles, not aircraft or ships.
+   - E-17 forbids substitution, so every required good must be present. Requiring aircraft or naval goods would let a shortage of ships alone stop land replacements.
+   - With every military good short at once, the results barely differ: 28.9% against 29.1% (section 3.2).
+3. **Are aircraft and naval goods justified in replacement procurement before air and naval formations exist? No.**
+   - Buying them pays for equipment no formation uses. It creates obligations that never matter, and it is where the price spiral appears.
+   - Their 24% share must still go somewhere, because the approved cost is kept, and where it goes decides how fragile replacements become:
+     - moved onto land goods, replacements need 31–73% more land equipment, and the army under a moderate shortage ends at 46–51% instead of 72–73%;
+     - moved to civilian support goods ("Land 33%"), the army ends within 1.2 points of the proposal in every case (section 3.3).
+4. **The AI hysteresis.**
+   - **The rule.** The AI holds recruitment above the depot target and resumes at or below half of it, after at least four weeks on Hold. Under R-17 it also needs four fully funded weeks.
+   - **Why it is cheap.** Waiting only falls when equipment arrives, so the half-target gap (seven weeks of intake for France) and the four-week minimum only matter when waiting hovers near the target.
+   - **Evidence that it is needed.** In that case the simple threshold switched 9 times, with one-week spells, and the rule switched 3 times with spells of at least 29 weeks. It changed nothing in the other cases (section 6).
+   - **Status.** The three values are provisional rules data.
+5. **The one-week receipt contract.**
+   - Deliveries settled in week W are applied in an atomic post-settlement step of the same turn, together with the funding correction.
+   - They can equip replacements from week W+1.
+   - Saves never hold a pending receipt.
+   - A missing or inconsistent receipt refuses the whole week (section 8.3).
+
+**Recommendation on the procurement basket (owner decision; not an approved parameter): adopt "Land 33%"** (section 3.4).
+- Buy small arms, munitions and military vehicles as physical quantities at their own share of the mix (33% in draft.3). All of them are required.
+- Move the aircraft and naval share to the civilian support goods (value order).
+- Keep the approved total cost unchanged.
+
+**Remaining technical decisions for the owner:**
+1. **The procurement basket:** Land 33% (recommended), the original proposal, or another option in section 3.3.
+2. **The R-37 thresholds** as initial playtest values: entry above 100% of the depot target, resume at or below 50%, at least 4 weeks on Hold, 4 fully funded weeks.
+3. **The one-week receipt contract** of section 8.3, an atomic post-settlement step in `advanceGameWeek`, as the integration point for MIL-00R-ECONOMY and Codex's adapter.
+
+**Recorded for playtesting, not for decision now:**
+- R-17's funding Hold weakened the army more than it saved money (section 6).
+- The reservation price is nominal. Indexing it to the GDP deflator would be a later rules version, needed only for long or high-inflation matches (section 5).

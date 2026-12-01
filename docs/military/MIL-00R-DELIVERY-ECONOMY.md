@@ -8,6 +8,8 @@
 
 They are specified in [MIL-00R-ECONOMY-DESIGN.md](MIL-00R-ECONOMY-DESIGN.md) and listed in [MIL-00R-FINAL.md](MIL-00R-FINAL.md). This document remains the evidence they rest on.
 
+This study's 57% equipment basket (all five military-industry goods) is a study assumption, not an approved parameter. The final review recommends a land-only basket with the same land equipment per replacement; the comparison is in [BASKET-REVIEW.md](MIL-00R-data/BASKET-REVIEW.md).
+
 **Review only, 2026-11-30. Nothing here reopens a decision.** [MIL-00R-FINAL.md](MIL-00R-FINAL.md) remains authoritative for decision status. It approves:
 - E-14 model B (cumulative delivery credits);
 - R-19;

@@ -2,11 +2,12 @@
  * MIL-00R / MIL-ECO design study: isolated war-economy scenarios on the europe-2023 1.0.0-draft.3 economy.
  *
  *   node --experimental-strip-types docs/military/tools/mileco_scenarios.ts \
- *     [--study revision2|readiness|review|equipment|ai] [--jobs N] [--out file.json] [--md file.md]
+ *     [--study revision2|readiness|review|equipment|ai|basket] [--jobs N] [--out file.json] [--md file.md]
  *
  * Studies: revision2 (default; SCENARIOS.md), readiness (READINESS-ECONOMY.md), review (ECONOMIC-REVIEW.md),
  * equipment (EQUIPMENT.md: delivery models A/B/C and national Hold) and ai (AI-RECRUITMENT.md: R-37 with the
- * approved E-17 physical accounting and E-18 reservation price). Each study's runs are isolated and repeatable.
+ * approved E-17 physical accounting and E-18 reservation price), basket (BASKET-REVIEW.md: replacement basket and AI
+ * hysteresis for the final review of PR #49). Each study's runs are isolated and repeatable.
  *
  * Review-only tool. It changes no production code, no economy engine file and no scenario package. It reads the
  * immutable draft.3 week-1 save and advances the UNCHANGED economy engine with effects and commands that already
@@ -96,7 +97,20 @@ interface Params {
    * E-18 reservation price on those goods. 'land': small arms, munitions and military vehicles are required;
    * 'all': all five military-industry goods. The rest of the one-time cost is a value order with a backlog (R-19).
    */
-  physical?: { gating: 'land' | 'all' };
+  physical?: {
+    gating: 'land' | 'all';
+    /**
+     * Basket study (absent: the PR #49 proposal, all five military-industry goods bought, gating as above).
+     * 'land57': only the three land goods are bought, carrying the whole military-industry share of the cost (57%);
+     * 'landmix': aircraft and naval goods are removed and the whole mix is re-weighted (land 33/76, civilian 43/76);
+     * 'land33': only the three land goods are bought as equipment, at their own share of the mix (33%); the aircraft and
+     * naval share moves to the civilian support goods (67%), so each set needs the same land equipment as the proposal.
+     * Both keep the approved total one-time cost; every bought equipment good is required.
+     */
+    basket?: 'land57' | 'landmix' | 'land33';
+    /** Basket study: record land-equipment prices and delivery fill. */
+    detail?: boolean;
+  };
   /**
    * AI study: the R-37 AI recruitment rule. Recruitment: Hold while trained replacements waiting for equipment exceed
    * the depot target of the underlying level, or while spending is not fully funded (R-17); recruitment resumes when
@@ -264,14 +278,21 @@ const AI_SCENARIOS: ScenarioDef[] = [
   { id: 'ai-cycles', title: 'Repeated long shortages', schedule: war3(week => supply((week >= 13 && week <= 60) || (week >= 85 && week <= 132))),
     text: 'Two 48-week shortages (weeks 13-60 and 85-132), each followed by 24 weeks of normal supply. Long enough for waiting to pass the depot target; the 24-week temporary shortage is not.' },
 ];
-const ALL_SCENARIOS = () => [...SCENARIOS, ...EXTRAS, ...READINESS, ...REVIEW, ...EQUIPMENT, ...AI_SCENARIOS];
+/** Basket study: a moderate shortage (industry at 30% of its yield and a worldwide arms embargo, from week 13 on). */
+const BASKET_SCENARIOS: ScenarioDef[] = [
+  { id: 'basket-moderate', title: 'Moderate shortage', schedule: war3(() => ({ embargoMilitary: true, militaryYield: 0.3 })),
+    text: 'From week 13 the military industry keeps 30% of its yield and every other country refuses to sell military goods, for the rest of the match.' },
+  { id: 'basket-threshold', title: 'Shortage near the threshold', schedule: war3(() => ({ embargoMilitary: true, militaryYield: 0.25 })),
+    text: 'As the moderate shortage, with the military industry at 25% of its yield: waiting settles close to the depot target.' },
+];
+const ALL_SCENARIOS = () => [...SCENARIOS, ...EXTRAS, ...READINESS, ...REVIEW, ...EQUIPMENT, ...AI_SCENARIOS, ...BASKET_SCENARIOS];
 
 // ---------------------------------------------------------------------------------------------------------
 // Run specifications.
 // ---------------------------------------------------------------------------------------------------------
 interface Spec { key: string; scenario: string; country: string; params: Params; note?: string; small?: number }
 const variant = (patch: Partial<Params>): Params => ({ ...P0, ...patch });
-type Study = 'revision2' | 'readiness' | 'review' | 'equipment' | 'ai';
+type Study = 'revision2' | 'readiness' | 'review' | 'equipment' | 'ai' | 'basket';
 const scaledPools = (factor: number) => Object.fromEntries(Object.entries(P0.policies).map(([k, v]) => [k, { ...v, poolBp: v.poolBp * factor }])) as Record<PolicyId, Policy>;
 /** Rule sets compared in every readiness scenario and country. */
 const READINESS_RULES = ['A80-E90', 'A80', 'B20', 'C'];
@@ -333,8 +354,25 @@ function aiSpecs(): Spec[] {
   out.push({ key: 'determinism', scenario: 'ai-cycles', country: 'fra', params: fx({ ai: AI_RULE }), note: 'repeat of ai-cycles:ai' });
   return out;
 }
+/** Final review of PR #49: the replacement basket and the R-37 hysteresis (France, human or AI as stated). */
+const BASKETS = ['proposed', 'land33', 'land57', 'landmix'] as const;
+const BASKET_RUNS = ['ai-none', 'basket-moderate', 'ai-prolonged', 'ai-recovery'];
+const HYSTERESIS_RUNS = ['basket-moderate', 'basket-threshold', 'ai-recovery', 'ai-cycles'];
+const NO_HYSTERESIS = { resumeBp: 10000, minWeeks: 0 };
+function basketSpecs(): Spec[] {
+  const fx = (physical: Params['physical'], patch: Partial<Params> = {}): Params => variant({ fixture: 'engine', rules: 'C', opponentPct: 100, physical, ...patch });
+  const out: Spec[] = [{ key: 'baseline', scenario: 'peacetime', country: 'fra', params: fx({ gating: 'land' }) }];
+  for (const b of BASKETS) for (const sc of BASKET_RUNS) {
+    out.push({ key: `basket:${b}:${sc}`, scenario: sc, country: 'fra', params: fx({ gating: 'land', detail: true, ...(b === 'proposed' ? {} : { basket: b }) }) });
+  }
+  for (const sc of HYSTERESIS_RUNS) for (const h of ['rule', 'none'] as const) {
+    out.push({ key: `hysteresis:${h}:${sc}`, scenario: sc, country: 'fra', params: fx({ gating: 'land' }, { ai: h === 'rule' ? AI_RULE : NO_HYSTERESIS }) });
+  }
+  out.push({ key: 'determinism', scenario: 'ai-recovery', country: 'fra', params: fx({ gating: 'land', detail: true, basket: 'land57' }), note: 'repeat of basket:land57:ai-recovery' });
+  return out;
+}
 function specsFor(study: Study): Spec[] {
-  return study === 'readiness' ? readinessSpecs() : study === 'review' ? reviewSpecs() : study === 'equipment' ? equipmentSpecs() : study === 'ai' ? aiSpecs() : specs();
+  return study === 'readiness' ? readinessSpecs() : study === 'review' ? reviewSpecs() : study === 'equipment' ? equipmentSpecs() : study === 'ai' ? aiSpecs() : study === 'basket' ? basketSpecs() : specs();
 }
 function specs(): Spec[] {
   const out: Spec[] = [{ key: 'baseline', scenario: 'peacetime', country: 'fra', params: P0 }];
@@ -722,9 +760,18 @@ function runSpec(spec: Spec) {
   let yieldNow = 1;
   // AI study (E-17): every military-industry good of the replacement mix is ordered as a physical quantity under the
   // reservation price (E-18); only the required goods decide how many complete sets exist. The rest is a value order.
-  const physGoods = MILITARY_MIX.map((_, g) => sectorOf[g] === 'military_industry');
+  const basket = p.physical?.basket;
+  const isLand = (g: number) => sectorOf[g] === 'military_industry' && LAND_GOODS.includes(first.config.goods[g].id);
+  const physGoods = MILITARY_MIX.map((_, g) => basket ? isLand(g) : sectorOf[g] === 'military_industry');
   const gatingGoods = MILITARY_MIX.map((_, g) => physGoods[g] && (p.physical?.gating === 'all' || LAND_GOODS.includes(first.config.goods[g].id)));
   const reqShare = MILITARY_MIX.reduce((n, x, g) => n + (gatingGoods[g] ? x : 0), 0);
+  // Basket: the equipment share of the one-time cost and the weights within equipment and within support goods.
+  const landShare = MILITARY_MIX.reduce((n, x, g) => n + (isLand(g) ? x : 0), 0);
+  const airNavalShare = EQUIP_SHARE - landShare;
+  const eqShare = !basket ? EQUIP_SHARE : basket === 'land57' ? EQUIP_SHARE : basket === 'land33' ? landShare : landShare / (1 - airNavalShare);
+  const eqW = !basket ? MIX_EQUIP : MILITARY_MIX.map((x, g) => isLand(g) ? x / landShare : 0);
+  const supW = MIX_TRAIN;
+  const landRef = { fillSum: 0, fillWeeks: 0, fillMin: 1, pricePeak: 0 };
   const ph = {
     qty: null as number[] | null, ref: null as number[] | null, setValueRef: 0, pendingPe: 0, depot0: k.depot,
     owed: MILITARY_MIX.map(() => 0), stock: MILITARY_MIX.map(() => 0), supportBacklog: 0, gate: { equipped: 0 },
@@ -838,14 +885,14 @@ function runSpec(spec: Spec) {
     // AI study (E-17, E-18): the required goods are ordered as physical quantities (one set per entrant, fixed at the
     // first observed prices) and bought only up to the reservation price; the rest of the cost is a value order.
     if (p.physical && last && !ph.qty) {
-      ph.qty = MILITARY_MIX.map((_, g) => physGoods[g] ? EQUIP_SHARE * p.recruitCostYears * perPe * priceIndex * MIX_EQUIP[g] / last!.buyPrices[g] : 0);
+      ph.qty = MILITARY_MIX.map((_, g) => physGoods[g] ? eqShare * p.recruitCostYears * perPe * priceIndex * eqW[g] / last!.buyPrices[g] : 0);
       ph.ref = [...last.buyPrices];
       ph.setValueRef = ph.qty.reduce((n, q, g) => n + q * ph.ref![g], 0);
       for (let g = 0; g < ph.qty.length; g++) { ph.stock[g] = gatingGoods[g] ? ph.depot0 * ph.qty[g] : 0; ph.owed[g] += ph.pendingPe * ph.qty[g]; }
       ph.pendingPe = 0;
     }
     const physEntrants = p.physical && p.money ? plan.intake + plan.arrivals : 0;
-    const physSupport = p.physical && p.money ? Math.max(0, fresh - physEntrants * EQUIP_SHARE * p.recruitCostYears * perPe * priceIndex) : 0;
+    const physSupport = p.physical && p.money ? Math.max(0, fresh - physEntrants * eqShare * p.recruitCostYears * perPe * priceIndex) : 0;
     if (physEntrants > 0) {
       if (ph.qty) for (let g = 0; g < ph.qty.length; g++) ph.owed[g] += physEntrants * ph.qty[g];
       else ph.pendingPe += physEntrants;
@@ -854,7 +901,7 @@ function runSpec(spec: Spec) {
     const physAccept = MILITARY_MIX.map((_, g) => !ph.ref || !last ? 0 : capX <= 0 || last.buyPrices[g] <= capX * ph.ref[g] ? 1 : 0);
     if (p.physical && last) {
       for (let g = 0; g < MILITARY_MIX.length; g++) {
-        const q = physSupportOrder * MIX_TRAIN[g] / last.buyPrices[g] + (physGoods[g] ? ph.owed[g] * physAccept[g] : 0);
+        const q = physSupportOrder * supW[g] / last.buyPrices[g] + (physGoods[g] ? ph.owed[g] * physAccept[g] : 0);
         if (q > 0) effects.push({ type: 'military-procurement', countryId: spec.country, goodId: first.config.goods[g].id, quantity: q });
       }
     }
@@ -966,7 +1013,7 @@ function runSpec(spec: Spec) {
     if (p.physical && last && ph.qty && ph.ref) {
       const f = r.budget.fundedShare;
       let fillSupport = 0;
-      for (let g = 0; g < MILITARY_MIX.length; g++) fillSupport += MIX_TRAIN[g] * r.governmentFill[g];
+      for (let g = 0; g < MILITARY_MIX.length; g++) fillSupport += supW[g] * r.governmentFill[g];
       const deliveredSupport = physSupportOrder * f * fillSupport;
       ph.supportBacklog = Math.max(0, physSupportOrder - deliveredSupport - physSupport * (1 - f));
       if (ph.supportBacklog < 1e-12 * Math.max(1e-300, physSupportOrder)) ph.supportBacklog = 0;
@@ -984,6 +1031,14 @@ function runSpec(spec: Spec) {
         oneTime += physGot[g] * r.buyPrices[g];
       }
       if (rejected) ph.rejectedWeeks++;
+      if (p.physical.detail && week >= 13) {
+        const ordered = MILITARY_MIX.reduce((n, _, g) => n + (physGoods[g] ? ph.owed[g] + physGot[g] : 0) * (ph.ref ? ph.ref[g] : 0), 0);
+        if (ordered > 0) {
+          const got = MILITARY_MIX.reduce((n, _, g) => n + physGot[g] * (ph.ref ? ph.ref[g] : 0), 0) / ordered;
+          landRef.fillSum += got; landRef.fillWeeks++; landRef.fillMin = Math.min(landRef.fillMin, got);
+        }
+        landRef.pricePeak = Math.max(landRef.pricePeak, MILITARY_MIX.reduce((n, x, g) => n + (isLand(g) ? x / landShare * r.buyPrices[g] / ph.ref![g] : 0), 0));
+      }
       // The unfunded part of this week's cohort is cancelled with its obligations; deliveries already made stay.
       if (f < 1 && plan.intake > 0) {
         const cut = plan.intake - Math.floor(plan.intake * f);
@@ -1109,6 +1164,7 @@ function runSpec(spec: Spec) {
           owedRefPctGdpYear: round(100 * ph.owed.reduce((n, q, g) => n + q * (ph.ref ? ph.ref[g] : 0), 0) / k0.gdpYear, 4),
           supportBacklogPctGdpYear: round(100 * ph.supportBacklog / k0.gdpYear, 4),
           deliveredRefPctGdpYear: round(100 * ph.deliveredRef / k0.gdpYear, 4), paidPctGdpYear: round(100 * ph.paid / k0.gdpYear, 4),
+          ...(p.physical.detail && ph.ref ? { landPriceIndex: round(MILITARY_MIX.reduce((n, x, g) => n + (isLand(g) ? x / landShare * r.buyPrices[g] / ph.ref![g] : 0), 0), 3) } : {}),
         } } : {}),
         costs: {
           oneTimePctGdpYear: round(100 * oneTime / k0.gdpYear, 3), recurringPctGdpYear: round(100 * recurring / k0.gdpYear, 3),
@@ -1129,7 +1185,9 @@ function runSpec(spec: Spec) {
     ...(p.equipment ? { equipment: { model: p.equipment, fillMin: round(eq.fillMin, 4), peakBacklogPctGdpYear: round(100 * eq.peakBacklog / k0.gdpYear, 4),
       lastBacklogWeek: eq.lastBacklogWeek, peakOwedSets: Math.round(eq.peakSets), cappedWeeks: eq.cappedWeeks, militaryPricePeak: round(eq.pricePeak, 3), limitedWeeks: eq.limitedWeeks, unequippedPeak: eq.unequippedPeak, deployedAheadPeak: eq.aheadPeak, fundedMin: round(fundedMin, 4), series: eq.series } } : {}),
     ...(p.verifyHold ? { holdCheck: checkHold(hold) } : {}),
-    ...(p.physical ? { physical: { gating: p.physical.gating, requiredSharePct: round(100 * reqShare, 2), equipmentSharePct: round(100 * EQUIP_SHARE, 2), setValueRefPctGdp: ph.setValueRef ? 100 * ph.setValueRef / k0.gdpYear : null,
+    ...(p.physical ? { physical: { gating: p.physical.gating, requiredSharePct: round(100 * reqShare, 2), equipmentSharePct: round(100 * EQUIP_SHARE, 2),
+      ...(p.physical.basket || p.physical.detail ? { basket: p.physical.basket ?? 'proposed', boughtSharePct: round(100 * eqShare, 2),
+        fillMean: landRef.fillWeeks ? round(landRef.fillSum / landRef.fillWeeks, 4) : null, fillMin: round(landRef.fillMin, 4), landPricePeak: round(landRef.pricePeak, 3) } : {}), setValueRefPctGdp: ph.setValueRef ? 100 * ph.setValueRef / k0.gdpYear : null,
       owedRefPeakPctGdpYear: round(100 * ph.owedRefPeak / k0.gdpYear, 4), rejectedWeeks: ph.rejectedWeeks, issued: ph.issued, waitingPeak: ph.waitingPeak,
       paidOverRef: ph.deliveredRef > 0 ? round(ph.paid / ph.deliveredRef, 3) : null, poolExhaustedWeek: ph.poolExhausted || null, series: ph.series } } : {}),
     ...(p.ai ? { ai: { switches: ai.switches, shortestSpell: Number.isFinite(ai.minSpell) ? ai.minSpell : null, holdWeeks: ai.holdWeeks, equipmentWeeks: ai.equipmentWeeks,
@@ -1492,11 +1550,59 @@ function markdownAi(result: any) {
   return L.join('\n');
 }
 
+/** Final review tables: replacement basket and AI hysteresis. */
+function markdownBasket(result: any) {
+  const L: string[] = [];
+  const t = (xs: unknown[]) => `| ${xs.map(x => x === null || x === undefined ? '–' : String(x)).join(' | ')} |`;
+  const trio = (r: any, f: (w: any) => any) => CHECKPOINTS.map(w => f(r[`w${w}`]) ?? '–').join(' / ');
+  const runs = result.runs;
+  const get = (key: string) => runs.find((r: any) => r.key === key);
+  const title = (id: string) => ALL_SCENARIOS().find(x => x.id === id)!.title;
+  L.push('# MIL-00R replacement basket and AI hysteresis (generated)', '');
+  L.push('Generated by `docs/military/tools/mileco_scenarios.ts --study basket` on the unchanged economy engine and the immutable draft.3 save. Do not edit by hand. France; approved combat rules (model C) with the engine-arithmetic fixture; three divisions engaged from week 13; E-17 physical accounting and the E-18 reservation price (4 × match-start price). Values at weeks 52 / 104 / 156 unless stated; economic changes against the shared peacetime baseline.', '');
+  L.push(`Runs: ${runs.length}. Worst audit error ${result.audit.toExponential(2)}. Repeat run identical: ${result.deterministic}.`, '');
+  L.push('**Baskets.** Each keeps the approved one-time cost (R-7): one year of the week-1 military budget per PE, × 1.5 under Increased.',
+    '- **Proposed** (PR #49 as first opened): all five military-industry goods are bought as physical quantities (57% of the cost); only small arms, munitions and military vehicles decide complete sets; civilian goods (43%) are a value order.',
+    '- **Land 57%:** only the three land goods are bought as equipment, carrying the whole military-industry share (57%) in their own proportions (6 : 12 : 15). Every equipment good is required. Civilian goods are unchanged (43%).',
+    '- **Land re-weighted:** aircraft and naval goods are removed and the whole mix is re-weighted. Land equipment is 43.4% of the cost and civilian goods 56.6%; every equipment good is required.',
+    '- **Land 33%:** only the three land goods are bought as equipment, at their own share of the mix (33%), so each set needs exactly the land equipment of the proposal. The aircraft and naval share moves to the civilian support goods (67%, value order). Every equipment good is required.',
+    '',
+    '*Human* players keep Increased recruitment throughout.', '');
+  L.push('## Scenarios', '');
+  for (const id of BASKET_RUNS.concat(['basket-threshold', 'ai-cycles'])) {
+    const sc = ALL_SCENARIOS().find(x => x.id === id)!;
+    L.push(`- **${sc.title}** (\`${sc.id}\`): ${sc.text}`);
+  }
+  L.push('', '## Replacement basket (human)', '');
+  const head = ['Scenario', 'Basket', 'Equipment share of the cost', 'Fill of equipment orders: mean / worst week', 'Land equipment price index, peak (1 = match start)', 'Waiting 52 / 104 / 156', 'Average strength 52 / 104 / 156', 'Owed at reference prices, % of a year\'s GDP (156)', 'Paid ÷ reference value', 'Cost, % of a year\'s GDP', 'Military-industry output % (156)', 'Debt pp', 'Real GDP %'];
+  L.push(t(head));
+  L.push(t(Array(head.length).fill('---')));
+  const name: Record<string, string> = { proposed: 'Proposed (5 bought, 3 required)', land33: 'Land 33%', land57: 'Land 57%', landmix: 'Land re-weighted' };
+  for (const sc of BASKET_RUNS) for (const b of BASKETS) {
+    const r = get(`basket:${b}:${sc}`); const ph = r.physical; const c = r.checkpoints.w156.costs;
+    L.push(t([title(sc), name[b], `${ph.boughtSharePct}%`, `${ph.fillMean} / ${ph.fillMin}`, ph.landPricePeak, trio(r.checkpoints, w => w.physical.waiting),
+      trio(r.checkpoints, w => `${w.military.avgStrengthAllPct}%`), r.checkpoints.w156.physical.owedRefPctGdpYear, ph.paidOverRef,
+      round(c.oneTimePctGdpYear + c.recurringPctGdpYear, 2), r.vsBaseline.w156.militaryOutputPct, r.vsBaseline.w156.debtPp, r.vsBaseline.w156.realGdpPct]));
+  }
+  L.push('', '*Fill* is the share of the equipment owed in a week that was delivered, valued at match-start prices, over the war weeks. *Land equipment price index* is the land goods\' price relative to the match start, weighted by the basket.', '');
+  L.push('## AI hysteresis (proposed basket)', '');
+  L.push(`*Rule:* Hold above the depot target; resume at or below ${AI_RULE.resumeBp / 100}% of it after at least ${AI_RULE.minWeeks} weeks on Hold (and ${AI_RULE.minWeeks} fully funded weeks). *None:* Hold above the target, resume as soon as waiting is at or below it and spending is funded.`, '');
+  L.push(t(['Scenario', 'AI', 'Switches', 'Weeks on Hold', 'Shortest spell, weeks', 'Spells', 'Waiting peak', 'Recruits (156)', 'Average strength 52 / 104 / 156', 'Cost, % of a year\'s GDP', 'Debt pp']));
+  L.push(t(Array(11).fill('---')));
+  for (const sc of HYSTERESIS_RUNS) for (const h of ['rule', 'none']) {
+    const r = get(`hysteresis:${h}:${sc}`); const a = r.ai; const c = r.checkpoints.w156.costs;
+    L.push(t([title(sc), h === 'rule' ? 'With hysteresis' : 'Without', a.switches, a.holdWeeks, a.shortestSpell, a.spells.length ? a.spells.map((x: number[]) => `${x[0]}–${x[1]}`).join(', ') : 'none',
+      r.physical.waitingPeak, r.checkpoints.w156.military.recruits, trio(r.checkpoints, w => `${w.military.avgStrengthAllPct}%`), round(c.oneTimePctGdpYear + c.recurringPctGdpYear, 2), r.vsBaseline.w156.debtPp]));
+  }
+  L.push('');
+  return L.join('\n');
+}
+
 async function main() {
   const args = process.argv.slice(2);
   const opt = (name: string, fallback: string) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : fallback; };
   const study = opt('--study', 'revision2') as Study;
-  if (!['revision2', 'readiness', 'review', 'equipment', 'ai'].includes(study)) throw new Error(`Unknown study ${study}`);
+  if (!['revision2', 'readiness', 'review', 'equipment', 'ai', 'basket'].includes(study)) throw new Error(`Unknown study ${study}`);
   const all = specsFor(study);
   const runAt = args.indexOf('--run');
   if (runAt >= 0) {
@@ -1517,7 +1623,7 @@ async function main() {
   const base = runs[0];
   const audit = Math.max(...runs.map(r => r.audit));
   if (audit > 1e-6) throw new Error(`Audit error ${audit}`);
-  const original = runs.find(r => r.key === (study === 'readiness' ? 'prolonged:C:fra' : study === 'review' ? 'cap:general:0' : study === 'equipment' ? 'equip-recovery:proportional:fra' : study === 'ai' ? 'ai-cycles:ai' : 'general:fra'))!;
+  const original = runs.find(r => r.key === (study === 'readiness' ? 'prolonged:C:fra' : study === 'review' ? 'cap:general:0' : study === 'equipment' ? 'equip-recovery:proportional:fra' : study === 'ai' ? 'ai-cycles:ai' : study === 'basket' ? 'basket:land57:ai-recovery' : 'general:fra'))!;
   const repeat = runs.find(r => r.key === 'determinism')!;
   const deterministic = original.hash === repeat.hash;
   if (!deterministic) throw new Error('Non-deterministic run.');
@@ -1531,7 +1637,7 @@ async function main() {
   };
   const out = opt('--out', '');
   const md = opt('--md', '');
-  const render = study === 'readiness' ? markdownReadiness : study === 'review' ? markdownReview : study === 'equipment' ? markdownEquipment : study === 'ai' ? markdownAi : markdown;
+  const render = study === 'readiness' ? markdownReadiness : study === 'review' ? markdownReview : study === 'equipment' ? markdownEquipment : study === 'ai' ? markdownAi : study === 'basket' ? markdownBasket : markdown;
   if (out) writeFileSync(out, JSON.stringify(result, null, 1) + '\n');
   if (md) writeFileSync(md, render(result));
   if (!out && !md) console.log(render(result));

@@ -510,6 +510,10 @@ Historical first implementation/validation follows. The physical-iPhone-feedback
   - the AI never holds during short shortages;
   - under a lasting shortage it holds once, saving money and workers;
   - it ends weaker when supply returns. [AI recruitment study](docs/military/MIL-00R-data/AI-RECRUITMENT.md)
+- **Final review of PR #49** (synchronised with main `8a53f76`). A 26-run basket and hysteresis study found:
+  - **What matters is the land equipment each replacement needs,** not the aircraft and naval purchases. Keeping it at its studied level while dropping aircraft and naval goods ("Land 33%", recommended) leaves military results within 1.2 points. Moving their share onto land goods weakens the army under a moderate shortage to 46–51%, against 72–73%.
+  - **The AI hysteresis prevents weekly switching near the threshold:** 3 switches against 9.
+  - **Still open:** the basket composition and the R-37 thresholds. [Basket and hysteresis study](docs/military/MIL-00R-data/BASKET-REVIEW.md)
 
 ## GEO-01 — Unified geography
 
@@ -523,6 +527,15 @@ Historical first implementation/validation follows. The physical-iPhone-feedback
 
 ## MIL-00-UX — Collective military orders
 
-- MIL-00-UX is in review following physical GEO-01 acceptance. Its acceptance criteria cover coordinated orders, atomic validation and the shared World/Military selection. The owner passed 12 of 13 physical iPhone checks at `bce360d`. Individual disengagement is the remaining retest after correcting a shortcut that widened the selection. HOME-01 is deferred and the separate MIL-01A work remains in PR #39. [Approved MIL-00-UX criteria](docs/military/MIL-00-DESIGN.md#mil-00-ux-acceptance-criteria-for-collective-orders)
+- MIL-00-UX was reviewed after physical GEO-01 acceptance. Its acceptance criteria cover coordinated orders, atomic validation and the shared World/Military selection. The owner passed 12 of 13 physical iPhone checks at `bce360d`. Individual disengagement was then retested after correcting a shortcut that widened the selection.
+- **Accepted on 2026-12-01.** At `4c4fb59` the owner passed all four targeted individual-disengagement retests on the physical iPhone:
+  - the selection remained Division 12 only;
+  - the pending order contained only 12;
+  - 12 withdrew with 22,090 PE;
+  - 13 and 14 continued with 42,855 PE combined.
+
+  All 13 acceptance criteria are passed. PR #47 was squash-merged at `8a53f7638ed06920ad996ff0e885774ce5cb0792`.
+  - General simplification is deferred to UX-FINAL issue #48, and the accepted GEO-01 residual jumps are unchanged.
+  - Matches still use `strategic-land-v1` (review only, with no `strategic-land-v2` activation), and legacy saves are preserved. HOME-01 is deferred and the separate MIL-01A work remains in PR #39. [Approved MIL-00-UX criteria](docs/military/MIL-00-DESIGN.md#mil-00-ux-acceptance-criteria-for-collective-orders)
 
 - The isolated draft.3 review exposes the five collective commands, shared numbered formations, continuing engagements, authorized reports and a tab-memory SAVE-01 checkpoint. [Owner checklist and verification](docs/military/MIL-00-UX.md)

@@ -157,7 +157,7 @@ This is a separate UI milestone. UI-01A, UI-01A.2, UI-01B.1 and UI-01B.2 are mer
 
 ### HOME-01 — Minimal cinematic main menu
 
-The owner approved a dedicated home screen. Physical GEO-01 acceptance is complete. HOME-01 remains deferred while MIL-00-UX is in review. Keep HOME-01 in its own review-only draft PR. [GEO-01 stability review](https://github.com/alexeypetrichenko-a11y/heartland/pull/43)
+The owner approved a dedicated home screen. Physical GEO-01 acceptance is complete. HOME-01 remained deferred while MIL-00-UX was in review; MIL-00-UX was accepted on 2026-12-01, and HOME-01 is still deferred. Keep HOME-01 in its own review-only draft PR. [GEO-01 stability review](https://github.com/alexeypetrichenko-a11y/heartland/pull/43)
 
 - [ ] Open on a fullscreen composition containing only the **HEARTLAND** title, a cinematic geopolitical background, **Start game** and **Resume game**. Follow the owner's visual reference with dark cartographic imagery and restrained gold accents. Keep the background lightweight for iPhone Safari.
 - [ ] **Start game** opens the existing interactive 3D globe for country selection and campaign configuration. Keep the same geographic interface as the match starts. The globe, geographic toolbar, campaign controls, navigation and technical identifiers belong on the subsequent screens.
@@ -324,13 +324,21 @@ The owner merged the atlas through MAP-01C. MAP-01D administrative region inspec
 
 ### MIL-00 — Strategic land combat
 
-- [ ] Retest individual disengagement on the physical iPhone. The owner passed the other 12 MIL-00-UX checks, including collective staging and continuing engagements. [MIL-00-UX acceptance criteria](docs/military/MIL-00-DESIGN.md#mil-00-ux-acceptance-criteria-for-collective-orders)
+- [x] Retest individual disengagement on the physical iPhone.
+  - The owner passed the other 12 MIL-00-UX checks at `bce360d`, including collective staging and continuing engagements.
+  - On 2026-12-01 the owner passed all four targeted individual-disengagement retests at `4c4fb59`:
+    - the selection remained Division 12 only;
+    - the pending order contained only 12;
+    - 12 withdrew with 22,090 PE;
+    - 13 and 14 continued with 42,855 PE combined.
+
+  [MIL-00-UX acceptance criteria](docs/military/MIL-00-DESIGN.md#mil-00-ux-acceptance-criteria-for-collective-orders)
 - [x] Record owner approval of Model B and the initial calibration. [Design](docs/military/MIL-00-DESIGN.md)
 - [x] Record owner approval of the MIL-00 safeguards.
 - [x] Accept MIL-00-ENGINE on physical iPhone Safari and merge PR #41. [Measurements and loading anomaly](docs/military/MIL-00-ENGINE.md#benchmark-measurements)
 - [x] Record physical Stage A navigation, French flags and Home at `811d71c`. At `c27e3cd` the owner passed eight Stage B checks, including numbered flags, multiple selection, Military synchronisation, Locate, Orders, Details, landscape usability and overall interface ergonomics. [Owner results](docs/world/GEO-01-TRACEABILITY.md#stage-b-physical-results)
 - [x] Accept the six final detailed 2D fluidity checks at `b4f8e52` on iPhone SE 2022, iOS 26.2 Safari. The owner accepted residual jumps during rapid intercontinental navigation and abrupt direction changes. [Final GEO-01 acceptance](docs/world/GEO-01-TRACEABILITY.md#physical-review-history)
-- [ ] Complete MIL-00-UX owner review after the withdrawal retest. Keep MIL-01A and PR #39 separate.
+- [x] Complete MIL-00-UX owner review after the withdrawal retest. All 13 acceptance criteria passed, and the owner authorised the squash merge of PR #47 (`8a53f76`). General simplification is deferred to UX-FINAL issue #48. Keep MIL-01A and PR #39 separate.
 - [ ] Defer HOME-01 implementation. Its approved design remains a separate milestone. Provide a lightweight cinematic title screen with Start game and compatible-save Resume game on desktop and iPhone. Preserve the globe entry, save replacement confirmation and disabled Resume in isolated reviews.
 
 ### MIL-00R — Recovery and replenishment
@@ -345,10 +353,12 @@ The owner merged the atlas through MAP-01C. MAP-01D administrative region inspec
   - the ECO-REVIEW-01 scope extension.
 
   [Decision matrix](docs/military/MIL-00R-FINAL.md) · [Specification and contract](docs/military/MIL-00R-ECONOMY-DESIGN.md)
-- [ ] Owner review of the MIL-00R-ECONOMY-DESIGN proposals (review-only draft PR):
-  - the basket split (all military-industry goods ordered physically; small arms, munitions and military vehicles required for a set);
-  - the R-37 recovery thresholds;
-  - the economy and adapter contract.
+- [ ] Owner decisions on PR #49 (MIL-00R-ECONOMY-DESIGN, review-only):
+  - the procurement basket. It is not an approved parameter; "Land 33%" is recommended: land equipment at its own share of the mix, all required, with the aircraft and naval share moved to civilian support goods;
+  - the R-37 thresholds (resume at 50% of the depot target after 4 weeks on Hold);
+  - the one-week post-settlement receipt contract.
+
+  [Final review](docs/military/MIL-00R-ECONOMY-DESIGN.md#12-final-review-2026-12-01) · [Basket and hysteresis study](docs/military/MIL-00R-data/BASKET-REVIEW.md)
 - [ ] MIL-00R-ECONOMY (Claude, after the design PR merges), as one separate assignment:
   - the additive replacement-procurement and personnel-cost effects;
   - physical delivery receipts;
