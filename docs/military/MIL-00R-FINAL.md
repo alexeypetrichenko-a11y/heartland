@@ -64,3 +64,49 @@ National Hold changes only new recruitment intake: zero new intake and new intak
 ## Final owner review
 
 All immediate design choices above are approved. Preserve the provisional calibration and all deferred features. The owner authorised squash merge of PR #44 after verification; production implementation and rollout are separate assignments. Integrated funding/delivery accounting, full-map combat, deterministic saves, regressions and physical iPhone acceptance remain required.
+
+## Additions approved 2026-12-01 (economic refinements)
+
+The owner approved the following after reviewing the real-economy equipment study. They are added here and change no row above.
+- **Specification and implementation contract:** [MIL-00R-ECONOMY-DESIGN.md](MIL-00R-ECONOMY-DESIGN.md).
+- **Evidence:** [MIL-00R-DELIVERY-ECONOMY.md](MIL-00R-DELIVERY-ECONOMY.md), [EQUIPMENT.md](MIL-00R-data/EQUIPMENT.md) and [AI-RECRUITMENT.md](MIL-00R-data/AI-RECRUITMENT.md).
+
+| ID | Current rule or proposal | Status |
+|---|---|---|
+| E-17 | Replacement-equipment availability is measured in delivered physical quantities, valued at match-start reference prices. Higher prices never create credits for the same quantity. Actual payments are at the market transaction price, and reference valuation is used only for availability. Fixed-point arithmetic with deterministic rounding. No substitution between goods: complete sets are limited by the scarcest required good, in an aggregate national ledger without division-level inventories | **Approved** |
+| E-18 | Replacement-equipment reservation price: a good is not bought for replacements above 4 × its match-start reference price. Obligations stay owed and purchases resume automatically; rejected purchases create no payment or credit. Not a market price cap; it does not apply to ordinary government or private purchases. The coefficient lives in the versioned rules | **Approved, provisional coefficient 4** |
+| R-37 | AI recruitment adapts to equipment availability: Recruitment: Hold while trained replacements waiting for equipment exceed the trained-reserve (depot) target. Hold keeps cohorts, reserves, credits, obligations, recurring costs and the remaining pool. AI only; human players may keep recruiting | **Approved** |
+| E-16 / ECO-REVIEW-01 | Scope extended to: military price formation; elasticity; inelastic procurement demand; capacity adjustment; persistent shortages; extreme military inflation, including the observed 136-fold rise; sanctions and procurement; supply-chain adaptation and input substitution; the France–Poland divergence | **Approved future study; not implemented now** |
+
+**Proposed in MIL-00R-ECONOMY-DESIGN.md, for confirmation in its review:**
+- **Basket split.**
+  - **Equipment** is every `military_industry` good of the engine's military goods mix (57% of the one-time cost in draft.3). It is ordered as physical quantities under E-18 and owed in quantities.
+  - **Required goods** (`small_arms`, `munitions`, `military_vehicles`, 33%) decide complete sets.
+  - **Civilian support goods** (43%) keep the value order and backlog.
+  - **Nothing is stored as a percentage.** The shares come from the economy configuration at match creation, and the set quantities and reference prices are saved.
+- **R-37 recovery condition.** Resume at or below 50% of the target, after at least 4 weeks on Hold. R-17's funding Hold resumes after 4 fully funded weeks. All three values are provisional rules data.
+- **Receipt timing.** Deliveries are applied at the next settlement.
+
+**Relation to E-14 B.**
+- E-17 keeps model B (cumulative proportional delivery credits) and changes only how deliveries are measured.
+- For equipment, item 2 of the production handoff in [MIL-00R-DELIVERY.md](MIL-00R-DELIVERY.md) no longer converts paid value into credits at a cohort's cost. Deliveries are counted in physical quantities instead. Obligations become one fungible quantity per good, applied oldest-first.
+- Every other item of that handoff stands.
+
+**Implementation ownership after this design is merged:**
+- **MIL-00R-ECONOMY (Claude):**
+  - the additive economy effects;
+  - replacement procurement and recurring personnel expenditure;
+  - physical delivery receipts;
+  - funding and payment accounting;
+  - the reservation-price safeguard;
+  - economy-side tests and the integration API.
+- **Codex:**
+  - `strategic-land-v2`;
+  - the recovery and recruitment adapter and training pipelines;
+  - replacement credit consumption;
+  - AI recruitment policy integration;
+  - division replenishment;
+  - save compatibility;
+  - the military interface.
+
+The contract between them is MIL-00R-ECONOMY-DESIGN.md section 8. Production implementation, activation and physical iPhone acceptance remain separate assignments.

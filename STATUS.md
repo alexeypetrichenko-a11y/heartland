@@ -500,6 +500,16 @@ Historical first implementation/validation follows. The physical-iPhone-feedback
   - no extra effectiveness penalties.
 
   Symmetry, informational strength bands, no independent morale/fatigue and deferral of overrun are also explicitly approved. B1 and national Hold are approved for future recovery. Neither v2 nor recovery is implemented; strategic matches use `strategic-land-v1` and legacy matches retain legacy rules. The owner approved joint activation for new matches only, distinct Recruitment/Refit Hold wording, E-14 model B and B1 defaults including provisional 0.6 recurring cost. See [final decision matrix and handoff](docs/military/MIL-00R-FINAL.md). Design approval and squash merge authorization recorded in PR #44; no production implementation in that PR. [Readiness and retreat](docs/military/MIL-00R-READINESS.md)
+- The owner approved four economic refinements (2026-12-01):
+  - **E-17:** replacement equipment counted in delivered physical quantities at match-start reference prices, with no substitution between goods;
+  - **E-18:** a provisional 4× reservation price for replacement equipment;
+  - **R-37:** AI Recruitment: Hold while trained men wait for equipment;
+  - **the ECO-REVIEW-01 scope extension.**
+
+  [MIL-00R-ECONOMY-DESIGN.md](docs/military/MIL-00R-ECONOMY-DESIGN.md) specifies them and the contract between the economy engine and the recovery adapter. It is a review-only design; nothing is implemented. An AI-recruitment study of 17 runs on the unchanged economy engine found:
+  - the AI never holds during short shortages;
+  - under a lasting shortage it holds once, saving money and workers;
+  - it ends weaker when supply returns. [AI recruitment study](docs/military/MIL-00R-data/AI-RECRUITMENT.md)
 
 ## GEO-01 — Unified geography
 

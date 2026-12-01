@@ -214,7 +214,7 @@ If the recruits are **above funded strength** (a mobilised reserve or new divisi
 - **Suppliers:** the existing firm aggregates per province and ownership (private, public, mixed) are the suppliers. No new company entity is needed. Public firms can already be told to pursue strategic supply.
 - **Imports:** a contract that allows foreign suppliers orders from authorised foreign producers through the normal market.
 - **Export licences:** military goods sold to another country need the supplier government's authorisation (GAME_DESIGN §7). Proposed default: allowed between countries at peace with good relations, denied otherwise. AI suppliers decide by rule. The licence state is a small per-pair table in the economy.
-- **No fixed-price contracts in the first version:** prices follow the market, so wartime inflation raises the cost.
+- **No fixed-price contracts in the first version:** prices follow the market, so wartime inflation raises the cost. MIL-00R's replacement reservation price (E-18) is compatible with this: it fixes no price, it only stops replacement buying above 4 × the match-start price.
 - **Cancellation:** stops future orders; no penalty in the first version.
 
 ### 5.4 Production capacity
@@ -426,7 +426,9 @@ E-1 to E-12 are later design proposals. E-13 to E-16 concern the current review;
 | E-13 | Ceiling on replacement spending | None; a player-set ceiling in MIL-00R; the MIL-ECO-01 envelope | **None in MIL-00R**; the recruitment level already sets the cost. Revisit with the envelope (section 11.1) |
 | E-14 | Equipment deliveries | Backlog only; proportional restriction; separate reserves | **Approved B**; proportional pooled paid-delivery credit and backlog, see [focused study](MIL-00R-DELIVERY.md) |
 | E-15 | GDP measure | Market GDP (engine); add military pay as output | **Market GDP**; show the defence wage bill separately if wanted (section 11.3) |
-| E-16 | Sanction severity | Accept; review input substitution in a separate economy milestone | **Separate economy review** before worldwide embargoes become a player or AI tool (section 11.4) |
+| E-16 | Sanction severity | Accept; review input substitution in a separate economy milestone | **Separate economy review** before worldwide embargoes become a player or AI tool (section 11.4). Scope extended 2026-12-01 to military price formation and procurement (ECO-REVIEW-01 in [TASKS.md](../../TASKS.md)) |
+| E-17 | Measuring replacement equipment | Paid value; physical quantities | **Approved 2026-12-01:** delivered physical quantities valued at match-start reference prices; credits limited by the scarcest required good ([MIL-00R-ECONOMY-DESIGN.md](MIL-00R-ECONOMY-DESIGN.md)) |
+| E-18 | Price safeguard for replacement equipment | None; reservation price | **Approved 2026-12-01:** replacement equipment not bought above 4 × its match-start reference price (provisional); not a market price cap |
 
 ## 11. Economic review (revision 3)
 

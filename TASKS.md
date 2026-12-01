@@ -337,6 +337,25 @@ The owner merged the atlas through MAP-01C. MAP-01D administrative region inspec
 - [x] Record owner approval of hybrid combat model C for a future `strategic-land-v2` (2026-11-30): offensives from 25% of nominal strength, collective retreat after losing 20% of committed strength, individual withdrawal after 30%, disorganised below 25%, one recovery week, no extra effectiveness penalties. Not implemented; current matches use `strategic-land-v1`. [Readiness and retreat](docs/military/MIL-00R-READINESS.md)
 
 - [x] Accept MIL-00R design: B1 and hybrid C, R-36 distinct Hold labels, paired v2/recovery for new matches, E-14 model B and complementary B1 defaults including provisional 0.6 recurring cost. R-3 withdrawn. [Final decision matrix](docs/military/MIL-00R-FINAL.md). Production integration and physical acceptance remain separate.
+- [x] Record owner approval of the economic refinements (2026-12-01):
+  - E-17: replacement equipment counted in delivered physical quantities at match-start reference prices;
+  - E-18: a provisional 4× reservation price for replacement equipment;
+  - R-37: AI Recruitment: Hold while trained men wait for equipment;
+  - the ECO-REVIEW-01 scope extension.
+
+  [Decision matrix](docs/military/MIL-00R-FINAL.md) · [Specification and contract](docs/military/MIL-00R-ECONOMY-DESIGN.md)
+- [ ] Owner review of the MIL-00R-ECONOMY-DESIGN proposals (review-only draft PR):
+  - the basket split (all military-industry goods ordered physically; small arms, munitions and military vehicles required for a set);
+  - the R-37 recovery thresholds;
+  - the economy and adapter contract.
+- [ ] MIL-00R-ECONOMY (Claude, after the design PR merges), as one separate assignment:
+  - the additive replacement-procurement and personnel-cost effects;
+  - physical delivery receipts;
+  - funding and payment accounting;
+  - the reservation-price safeguard;
+  - economy-side tests and the integration API.
+
+  Codex builds `strategic-land-v2`, the recovery adapter, credit consumption, AI integration, replenishment, saves and the interface against the same contract.
 - [ ] Validate military sustainability at 52, 104 and 156 weeks. The current engine retains personnel and readiness state indefinitely unless a later approved rule changes it. An isolated six-country study is ready for review; acceptance needs the implemented engine. [Scenario results](docs/military/MIL-00R-data/SCENARIOS.md)
 - [ ] After approval: MIL-00R-ENGINE (adapter, recovery save block, the revision 3 retreat and eligibility rules under a new pinned rules id), then MIL-00R-UX after GEO-01 and MIL-00-UX.
 
@@ -346,3 +365,13 @@ The owner merged the atlas through MAP-01C. MAP-01D administrative region inspec
 ### ECO-REVIEW-01 — Economic resilience, input substitution and sanctions (approved future study)
 
 - [ ] Trace France/Poland embargo divergence, fixed input recipes, bottlenecks, domestic adaptation, trade substitution, inflation/nominal GDP and default under extreme shocks. Complete before unrestricted worldwide dual-use embargoes become a player or AI tool. Separate from MIL-00R and MIL-ECO implementation.
+- [ ] Scope extension approved 2026-12-01, not to be implemented now:
+  - military goods price formation;
+  - supply and demand elasticity, and inelastic government procurement demand;
+  - industrial capacity adjustment and persistent equipment shortages;
+  - extreme military price inflation, including the mechanism behind the observed 136-fold rise;
+  - the interaction between sanctions and procurement;
+  - supply-chain adaptation and input substitution;
+  - the unexplained collapse of France's military-industry output under the separate-reserve model.
+
+  The temporary replacement reservation price (E-18) stays separate from any permanent engine change. [Evidence](docs/military/MIL-00R-ECONOMY-DESIGN.md#9-eco-review-01-approved-scope-extension-not-implemented-now)
