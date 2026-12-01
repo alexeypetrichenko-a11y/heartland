@@ -499,7 +499,9 @@ Historical first implementation/validation follows. The physical-iPhone-feedback
   - one recovery week;
   - no extra effectiveness penalties.
 
-  Symmetry, informational strength bands, no independent morale/fatigue and deferral of overrun are also explicitly approved. B1 and national Hold are approved for future recovery. Neither v2 nor recovery is implemented; strategic matches use `strategic-land-v1` and legacy matches retain legacy rules. The owner approved joint activation for new matches only, distinct Recruitment/Refit Hold wording, E-14 model B and B1 defaults including provisional 0.6 recurring cost. See [final decision matrix and handoff](docs/military/MIL-00R-FINAL.md). Design approval and squash merge authorization recorded in PR #44; no production implementation in that PR. [Readiness and retreat](docs/military/MIL-00R-READINESS.md)
+  The owner approved symmetric rules, informational strength bands, B1 recovery, national Hold and joint activation for new matches. The recovery design distinguishes Recruitment Hold from Refit Hold and uses E-14 model B with the provisional 0.6 recurring cost. Overrun, independent fatigue and morale remain deferred. [Final decision matrix](docs/military/MIL-00R-FINAL.md) · [Readiness and retreat](docs/military/MIL-00R-READINESS.md)
+
+  MIL-00R-LAND implements the v2 resolver for isolated testing. The MIL-00-UX review picker uses v1. Joint new-match activation awaits recovery integration and owner acceptance. [Land implementation](docs/military/MIL-00R-LAND.md)
 
 ## GEO-01 — Unified geography
 
@@ -513,6 +515,6 @@ Historical first implementation/validation follows. The physical-iPhone-feedback
 
 ## MIL-00-UX — Collective military orders
 
-- MIL-00-UX is in review following physical GEO-01 acceptance. Its acceptance criteria cover coordinated orders, atomic validation and the shared World/Military selection. The owner passed 12 of 13 physical iPhone checks at `bce360d`. Individual disengagement is the remaining retest after correcting a shortcut that widened the selection. HOME-01 is deferred and the separate MIL-01A work remains in PR #39. [Approved MIL-00-UX criteria](docs/military/MIL-00-DESIGN.md#mil-00-ux-acceptance-criteria-for-collective-orders)
+- The owner passed all 13 MIL-00-UX checks on iPhone SE 2022, iOS 26.2 Safari. At `4c4fb59`, Prepare disengagement and Pending orders both contained only division 12. It withdrew with 22,090 PE. Divisions 13 and 14 continued with 42,855 PE combined. PR #47 was squash-merged at `8a53f7638ed06920ad996ff0e885774ce5cb0792`. General simplification remains in UX-FINAL #48. [Acceptance report](docs/military/MIL-00-UX.md#physical-acceptance-and-individual-disengagement)
 
 - The isolated draft.3 review exposes the five collective commands, shared numbered formations, continuing engagements, authorized reports and a tab-memory SAVE-01 checkpoint. [Owner checklist and verification](docs/military/MIL-00-UX.md)

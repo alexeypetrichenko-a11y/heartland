@@ -124,7 +124,8 @@ export function readStrategicReport(game: GameState, viewer: string, comparison?
       case 'loss': losses += event.amount ?? 0; add(`${name} · casualties`, `${(event.amount ?? 0).toLocaleString('en-US')} friendly personnel lost in combat.${remaining}`); break;
       case 'prisoners': prisoners += event.amount ?? 0; add(`${name} surrendered`, `${(event.amount ?? 0).toLocaleString('en-US')} friendly personnel taken prisoner.${remaining}`); break;
       case 'retreat': {
-        const label = !observations ? 'retreated' : observations.orderedWithdrawals.includes(event.divisionId!) ? 'disengaged as ordered' : 'retreated automatically';
+        const label = event.withdrawal === 'disorganised' ? 'withdrew disorganised' :
+          event.withdrawal === 'individual-loss' ? 'withdrew after individual losses' : !observations ? 'retreated' : observations.orderedWithdrawals.includes(event.divisionId!) ? 'disengaged as ordered' : 'retreated automatically';
         add(`${name} ${label}`, `Survivors withdrew to ${target}.${remaining}`); break;
       }
       case 'capture': add(`${target} captured`, 'Your country gained control.'); break;

@@ -1,4 +1,4 @@
-import { collectiveReasons, STRATEGIC_LAND, type CollectiveOrder } from './strategicLand.ts';
+import { collectiveReasons, NOMINAL_DIVISION, STRATEGIC_LAND, STRATEGIC_LAND_V2, validCommitments, type CollectiveOrder } from './strategicLand.ts';
 import { DIPLOMACY_PARAMETERS, parseDiplomaticCommand } from './diplomacy.ts';
 import { createInitialState } from './initialState.ts';
 import { parseMilitaryOrder } from './military.ts';
@@ -59,7 +59,8 @@ function diplomaticMessage(value: unknown, week: number, countries: Set<string>)
 function validateStrategicLand(game: GameState) {
   const land = game.strategicLand;
   if (land === undefined) return;
-  if (!isSaveObject(land) || land.rules !== STRATEGIC_LAND) throw new Error('Unsupported combat rules.');
+  if (!isSaveObject(land) || (land.rules !== STRATEGIC_LAND && land.rules !== STRATEGIC_LAND_V2)) throw new Error('Unsupported combat rules.');
+  const v2 = land.rules === STRATEGIC_LAND_V2;
   const units = new Map(game.divisions.map(unit => [unit.id, unit]));
   const areas = new Map(game.regions.map(region => [region.id, region]));
   const actors = new Set(game.countries.map(country => country.id));
@@ -67,6 +68,7 @@ function validateStrategicLand(game: GameState) {
   for (const unit of units.values()) {
     const readiness = land.readiness[unit.id];
     requireSave(isSaveObject(readiness) && integer(readiness.baseline, unit.manpower)
+      && (!v2 || readiness.baseline === NOMINAL_DIVISION)
       && integer(readiness.eligibleWeek, 1, game.week + 1)
       && integer(readiness.prisoners, 0, readiness.baseline)
       && (!readiness.prisoners || unit.manpower === 0));
@@ -82,6 +84,9 @@ function validateStrategicLand(game: GameState) {
       && Array.isArray(front.countries) && front.countries.length === 2
       && front.countries.every(actor => actors.has(actor)) && front.countries[0] !== front.countries[1]
       && Array.isArray(front.sides) && front.sides.length === 2);
+    if (v2) {
+      if (!front.sides.every(Array.isArray) || !validCommitments(front, units)) throw new Error('Invalid saved engagement committed strength.');
+    } else requireSave(front.committed === undefined);
     fronts.add(front.id);
     requireSave(Array.isArray(front.blocked) && front.blocked.length === 2
       && front.blocked.every(n => integer(n, 0, game.week - 1))
@@ -102,7 +107,9 @@ function validateStrategicLand(game: GameState) {
       && (event.divisionId === undefined || units.get(event.divisionId)?.ownerId === event.countryId)
       && (event.regionId === undefined || areas.has(event.regionId))
       && (event.amount === undefined || integer(event.amount, 0))
-      && (event.reason === undefined || text(event.reason)));
+      && (event.reason === undefined || text(event.reason))
+      && (event.withdrawal === undefined || (v2 && event.kind === 'retreat' && event.divisionId && event.regionId &&
+        (event.withdrawal === 'individual-loss' || event.withdrawal === 'disorganised'))));
   }
 }
 

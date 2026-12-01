@@ -1,0 +1,98 @@
+# MIL-00R-LAND · Strategic land v2 review
+
+This branch starts at accepted main `8a53f7638ed06920ad996ff0e885774ce5cb0792`. An explicit fixture can start a new match with `startStrategicLand(opening, STRATEGIC_LAND_V2)`. The ordinary picker starts legacy combat. The MIL-00-UX review picker requests its existing v1 default. Joint player-facing activation requires an accepted `mil00r-v1` recovery integration. [Approved decisions](MIL-00R-FINAL.md) · [Physical MIL-00-UX acceptance](MIL-00-UX.md#physical-acceptance-and-individual-disengagement)
+
+## How a week settles
+
+- A division of 6,250 PE or more may attack or reinforce if the usual recovery, location, ownership and engagement checks pass. Nominal strength is 25,000 PE even when a fixture starts with a weakened division. The read model supplies the five informational bands at 90%, 70%, 50% and 25%. A blocked participant can be both engaged and disorganised. The Military picker displays the engine's status and band.
+- Each assault and reciprocal clash records a joining PE value for each member. Reinforcements contribute their actual PE before the round. Voluntary withdrawals leave before losses. A disorganised garrison with an uncontested friendly exit steps back before fighting. If its exit is blocked, it defends. The next active settlement checks a reopened exit before charging that garrison further losses.
+- Both sides take bounded losses from the same pre-round snapshot. At or below 80% of a side's summed joining PE, or on an adverse progress breakthrough, the side attempts a collective retreat. Otherwise, each member at or below 70% of its own joining PE, or strictly below 6,250 PE, attempts withdrawal **in that settlement**. Collective retreat takes precedence when both thresholds apply. The actual surviving personnel leave. Losses can take a formation below the floor.
+- A blocked individual stays committed. A failed individual exit alone does not start the side's suspension or surrender counters. The existing two consecutive structurally encircled qualifying weeks and three qualifying weeks of blocked collective retreat govern surrender and suspension. Prisoners and combat casualties have separate events. A suspended front charges zero ordinary losses. If a partial exit removes the collective reason for suspension, the operation closes at held positions and a further assault requires a new order.
+- Fallbacks use friendly control and the scenario's military adjacency. The attacker prefers its eligible origin. Contested assault destinations are excluded. Both sides of a reciprocal field clash can return to their origins unless independently threatened. A participant whose individual withdrawal is blocked cannot occupy a vacated target, including alongside eligible occupiers. The geographic renderer has no role in these decisions.
+
+### Departure and re-entry
+
+A departure removes that division's reference and survivors from subsequent side totals. Every continuing member keeps its own reference. Removing, cancelling or replacing a draft never changes the ledger. An already committed member cannot join twice. A withdrawal in week W forbids offensive recommitment throughout W+1. A genuine later entry records the survivors actually returning. This permits rotation at the cost of a missed week and previously lost personnel. Only closing an engagement ends its progress and round history. Owner-authorized read models expose friendly membership, losses and withdrawal causes. Raw commitment ledgers and numeric progress stay inside the simulation and its save.
+
+## Calibration
+
+Both versions produced these exact outcomes with the same full-strength starting positions, including reversed formation identities and order submission. Losses are personnel equivalents.
+
+| Attacking / defending divisions | Weeks | Attacker losses | Defender losses | Control |
+|---|---:|---:|---:|---|
+| 1 / 1 | 7 | 5,583 | 4,102 | Defender held |
+| 1 / 2 | 4 | 5,480 | 2,372 | Defender held |
+| 1 / 3 | 4 | 5,480 | 2,367 | Defender held |
+| 2 / 2 | 7 | 11,166 | 8,204 | Defender held |
+| 3 / 1 | 4 | 3,132 | 5,480 | Attacker captured |
+| 3 / 2 | 6 | 9,351 | 11,078 | Attacker captured |
+
+Three formations starting at 15,000 PE each captured a full defender's province in five weeks. At 10,000 PE each, they took seven weeks. In a separate fixture with staggered reserves on both sides, the first two participants on each side withdrew in their own 30% loss round while the engagement continued. The staggered fixture accounts for the defensive modifier to exercise individual withdrawals on both sides.
+
+With repeated voluntary withdrawals and restarts, two attackers made eight assaults, withdrew voluntarily six times and retained 11,964 PE combined at weeks 52, 104 and 156. The defender held throughout. This illustrates the cost of rotation without replenishment. The separate synthetic stress fixture exercised 475 units and 16 concurrent fronts.
+
+## Save and transaction evidence
+
+The strategic envelope stays at SAVE-01 version 2. Its `strategicLand.rules` pins the resolver. A v2 front must have exactly the living participants' commitment keys. Each joining value must be an integer between the participant's current PE and 25,000. V2 validates the nominal baseline and permits the two new automatic withdrawal causes only on an owned division's retreat event. V1 rejects v2-only records. Validation runs during encoding and decoding, before persistent replacement. An existing match cannot be repinned through new-match initialization.
+
+Three golden digests generated by running accepted main cover legacy, active-v1 and suspended-v1 checkpoints. Each digest includes the original serialized envelope, the next envelope after restoration and the player-visible weekly report. The v1 fixtures include pending collective orders. All three are byte-identical on this branch. Existing European SAVE-01 replay and report history tests also run.
+
+V2 tests restore committed PE, pending order identity, history of the latest settlement and active and suspended fronts. In the full Europe fixture, a Polish attack on two German provinces makes one fallback unsafe. Both disorganised defenders use the other legal outlet with their survivors intact. An injected economy failure after land resolution leaves the prior combined session, draft and encoded save unchanged. [Replay coverage](../../src/ui/strategicReplay.test.ts) · [Historical save digests](../../src/game/saveFormat.test.ts)
+
+## Economic integration handoff
+
+The next integration should add the versioned recovery block alongside land state and use the existing `advanceGameWeek` / `advanceWeekTogether` atomic boundary. The separate economy contract specifies the following ownership and timing. [PR #49 economic specifications](https://github.com/alexeypetrichenko-a11y/heartland/pull/49) · [Approved B1 design](MIL-00R-DESIGN.md)
+
+| Integration point | Future responsibility |
+|---|---|
+| National policy and cohorts | Persist Hold, Peacetime or Increased, finite recruitment pool, own controlled source provinces, intake weeks and 12-week cohorts in the recovery adapter. National Hold stops new intake. Funded cohorts still mature. R-37 applies the equipment-wait condition only to AI. |
+| Trained reserve and refit | Track graduates separately from delivered equipment credits. Apply First, Normal or Hold per owned division. After land resolution, check current location, membership, recovery, surrender and mobility before allocating. Consume trained reserves and complete equipment credits together. Preserve nominal strength and active front references. |
+| Receipts and funded share | At the start of week W, consume W−1's settled country/week/request receipt exactly once. Validate ordering, quantities and funded share. Correct the affected cohort and its obligation, preserve delivered stock, and retain outstanding obligations through Hold. Store the consumed request identity with recovery state. |
+| Physical delivery | Under E-17, track fixed-point delivered physical quantities and opening reference prices. The scarcest required good limits complete sets. The economy applies E-18's provisional four-times-reference reservation price to replacement equipment and reports actual payments. Support goods do not create PE credits. |
+| Atomic settlement | Plan recruitment, labour effects, replacement procurement and personnel costs from the frozen snapshot and prior receipts. Settle land, then eligible refits using already credited deliveries. Settle the economy and persist its new receipt together with land, recovery, and economic state. Reject and roll back invalid receipts or failed settlement in full. Preserve the player's budget setting. |
+
+The economic adapter, funding cuts, recruitment, refit allocation and UI need joint integration tests, including delivery lag, Hold, idempotency, conservation and physical Safari performance before activation.
+
+## Long-match measurements
+
+Each run started France from the licensed Europe draft.3 fixture, settled 156 weeks with 61 zones and 90 divisions, then saved and restored the resulting game and economy. The desktop Node and unthrottled Linux Chromium runs executed sequentially. Chromium used a 375 × 667 viewport. Times below are milliseconds.
+
+| Runtime and workload | Start | Median week | P95 week | Slowest week | Save and restore |
+|---|---:|---:|---:|---:|---:|
+| Acceptance limit | 1,000 | 250 | 500 | 1,000 | 1,000 |
+| Node, calm | 86.4 | 48.4 | 96.8 | 172.8 | 193.9 |
+| Node, heavy orders | 33.5 | 51.1 | 57.8 | 163.6 | 172.3 |
+| Chromium, calm | 272.5 | 21.8 | 56.9 | 296.1 | 203.8 |
+| Chromium, heavy orders | 271.4 | 23.1 | 65.2 | 232.9 | 106.7 |
+
+Heavy orders produced 33 engagement weeks and at most two simultaneous fronts. Seven formations were disorganised and zero had surrendered at each of weeks 52, 104 and 156. Calm runs had zero at all three checkpoints. The calm and heavy saves were 2,545,258 and 2,545,333 bytes respectively. The earlier v1 heavy fixture produced seven engagement weeks, two peak fronts, and nine depleted formations under v1's different eligibility rule. The repeated-order fixture covers one country's deterministic choices. Human balance, funded replacement sustainability and v2 timing on physical iPhone remain open.
+
+## Verification and reproduction
+
+- 236 game, geography and UI tests and 218 economy tests passed. The separate 10,000-week economy conservation/replay test passed. App and economy typechecks, production and isolated review builds passed.
+- The independent MIL-00 calibration script passed 72 identifier/order permutations and its safeguard checks. Draft.3 validation passed all 25 checks. The distribution audit found zero European package assets in the standard build and exactly eight approved draft.3 files in the local review build.
+- SAVE-01 passed in Chromium portrait and landscape, including persistent storage, stale-tab protection and failed storage. One run timed out waiting for the country picker in the blocked-storage case. The unchanged suite passed again against the frozen production build. GAME-UX-01 passed four viewports and its restored defeat report. Its previously documented intermittent Week 2 timeout did not occur.
+- The v1 command browser test exercises individual and collective disengagement, map selection, overlay toggling, reinforcements, checkpoints and reports. Two runs counted different visible formations across an Orders toggle after a checkpoint restore (10 to 8 and 5 to 12). A frame trace reproduced the failure on the accepted v1 artifact (13 to 15). The camera began panning while Orders was still off. The pending-withdrawal test now fits France and waits for all 15 formations and a settled camera before comparing marker visibility. It keeps every existing assertion and timeout.
+- The final command flow passed in portrait, landscape and desktop Chromium. All four GEO-01 browser suites passed on the isolated geography build, including touch gestures, viewport hit testing, six-country framing, the 90-marker fixture, and recovery after graphics-context or geometry-loading failures. These are development-browser results. The 13 physical iPhone passes recorded in MIL-00-UX apply to v1.
+
+To run the tests and isolated v2 benchmark from the repository root with its supported Node version and installed dependencies:
+
+```sh
+npm test
+npm --prefix economy-engine test
+npm --prefix economy-engine run test:long
+npm --prefix economy-engine run typecheck
+npm run build
+npm run build -- --mode mil00-ux-local
+python3 scripts/economy/audit_world04_artifact.py
+python3 docs/military/tools/mil00_calibrate.py
+node scripts/economy/bench_mil00_node.ts --land-v2
+npm run preview -- --mode mil00-ux-local --host 127.0.0.1 --port 4198
+```
+
+With the local preview running and a local Playwright Chromium installation, run the browser checks in a second terminal. The benchmark injects the explicit v2 fixture into a clean test page on loopback. The campaign picker still creates v1 review matches.
+
+```sh
+node scripts/economy/check_mil00_ux.cjs
+node scripts/economy/check_mil00_ux.cjs --bench --land-v2
+```

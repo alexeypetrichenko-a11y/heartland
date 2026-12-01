@@ -2,6 +2,20 @@ import { parseMilitaryOrder, validateMilitaryOrder } from './military.ts';
 import type { Division, GameState, MilitaryOrder } from './models.ts';
 
 export const STRATEGIC_LAND = 'strategic-land-v1';
+export const STRATEGIC_LAND_V2 = 'strategic-land-v2';
+export type LandRulesId = typeof STRATEGIC_LAND | typeof STRATEGIC_LAND_V2;
+export const NOMINAL_DIVISION = 25_000;
+const MIN_OFFENSIVE = NOMINAL_DIVISION / 4;
+const INDIVIDUAL_REMAINING_PERCENT = 70;
+
+function strengthBand(manpower: number) {
+  if (manpower < MIN_OFFENSIVE) return 'disorganised';
+  if (manpower < NOMINAL_DIVISION * 0.5) return 'critical';
+  if (manpower < NOMINAL_DIVISION * 0.7) return 'severely weakened';
+  if (manpower < NOMINAL_DIVISION * 0.9) return 'weakened';
+  return 'fully operational';
+}
+
 export const LAND_RULES = {
   baseLoss: 300, maxLoss: 600, defence: 115, retreat: 80, pace: 45, breakthrough: 100,
   screening: 25, clashRounds: 8, blockedWeeks: 3, encircledWeeks: 2, recoveryWeeks: 1,
@@ -36,6 +50,19 @@ interface Front {
   blocked: [number, number];
   enclosed: Record<string, number>;
   suspended?: number;
+  committed?: Record<string, number>; // Required on v2 fronts only.
+}
+
+/** v2 snapshots must identify precisely the living members at their joining strength. */
+export function validCommitments(front: Front, units: ReadonlyMap<string, Division>) {
+  const values = front.committed;
+  if (!values || typeof values !== 'object' || Array.isArray(values)) return false;
+  const ids = front.sides.flat();
+  return new Set(ids).size === ids.length && Object.keys(values).length === ids.length && ids.every(id => {
+    const unit = units.get(id);
+    return unit && unit.manpower > 0 && Object.hasOwn(values, id) && Number.isSafeInteger(values[id])
+      && values[id] >= unit.manpower && values[id] <= NOMINAL_DIVISION;
+  });
 }
 
 interface LandEvent {
@@ -45,10 +72,16 @@ interface LandEvent {
   kind: 'loss' | 'prisoners' | 'retreat' | 'capture' | 'moved' | 'suspended' | 'blocked' | 'rejected' | 'contested';
   amount?: number;
   reason?: string;
+  withdrawal?: 'individual-loss' | 'disorganised';
+}
+
+function individualWithdrawal(manpower: number, committed: number): LandEvent['withdrawal'] {
+  if (manpower < MIN_OFFENSIVE) return 'disorganised';
+  if (manpower * 100 <= committed * INDIVIDUAL_REMAINING_PERCENT) return 'individual-loss';
 }
 
 export interface StrategicLand {
-  rules: typeof STRATEGIC_LAND;
+  rules: LandRulesId;
   readiness: Record<string, Readiness>;
   fronts: Front[];
   events: LandEvent[];
@@ -59,13 +92,17 @@ const onLand: LandPlacement = () => true;
 const frontId = (target: string, attacker: string, defender: string, source?: string) =>
   JSON.stringify([target, attacker, defender, source ?? null]);
 
-export function startStrategicLand(game: GameState): GameState {
+export function startStrategicLand(game: GameState, rules: LandRulesId = STRATEGIC_LAND): GameState {
   if (game.week !== 1 || game.strategicLand) throw new Error('Strategic land rules require a new match.');
+  if (rules !== STRATEGIC_LAND && rules !== STRATEGIC_LAND_V2) throw new Error('Unsupported combat rules.');
+  if (rules === STRATEGIC_LAND_V2 && game.divisions.some(d => !Number.isSafeInteger(d.manpower) || d.manpower < 0 || d.manpower > NOMINAL_DIVISION)) {
+    throw new Error('Invalid starting personnel for strategic-land-v2.');
+  }
   return {
     ...game,
     strategicLand: {
-      rules: STRATEGIC_LAND, fronts: [], events: [],
-      readiness: Object.fromEntries(game.divisions.map(d => [d.id, { baseline: d.manpower, eligibleWeek: 1, prisoners: 0 }])),
+      rules, fronts: [], events: [],
+      readiness: Object.fromEntries(game.divisions.map(d => [d.id, { baseline: rules === STRATEGIC_LAND_V2 ? NOMINAL_DIVISION : d.manpower, eligibleWeek: 1, prisoners: 0 }])),
     },
   };
 }
@@ -86,7 +123,10 @@ export function collectiveReasons(game: GameState, order: CollectiveOrder, prese
       const membership = land.fronts.find(f => f.sides.some(side => side.includes(divisionId)));
       const readiness = land.readiness[divisionId];
       if (action.kind === 'attack' || action.kind === 'reinforce') {
-        if (game.week < readiness.eligibleWeek || unit.manpower * 100 <= readiness.baseline * LAND_RULES.retreat) {
+        if (land.rules === STRATEGIC_LAND_V2) {
+          if (game.week < readiness.eligibleWeek) throw new Error('Division is recovering.');
+          if (unit.manpower < MIN_OFFENSIVE) throw new Error('Division is disorganised.');
+        } else if (game.week < readiness.eligibleWeek || unit.manpower * 100 <= readiness.baseline * LAND_RULES.retreat) {
           throw new Error('Division is recovering or depleted.');
         }
       }
@@ -134,12 +174,15 @@ export function militarySelection(game: GameState, viewer: string, ids: readonly
   return game.divisions.filter(d => d.ownerId === viewer && ids.includes(d.id)).map(d => {
     const engagement = land?.fronts.find(f => f.sides.some(side => side.includes(d.id)));
     const readiness = land?.readiness[d.id];
+    const band = land?.rules === STRATEGIC_LAND_V2 ? strengthBand(d.manpower) : undefined;
     return {
+      ...(band && { band }),
       id: d.id, regionId: present(d) ? d.regionId : null, strength: d.manpower,
       status: readiness?.prisoners ? 'surrendered' : !present(d) ? 'in-transit' :
         engagement ? engagement.suspended === undefined ? 'engaged' : 'suspended' :
         game.regions.some(region => region.id === d.regionId && region.ownerId !== d.ownerId) ? 'displaced' :
         readiness && readiness.eligibleWeek > game.week ? 'recovering' :
+        band ? (band === 'disorganised' ? 'disorganised' : 'available') :
         readiness && d.manpower * 100 <= readiness.baseline * LAND_RULES.retreat ? 'depleted' : 'available',
       engagementId: engagement?.id, destination: engagement?.target, executionWeek: game.week,
     };
@@ -170,11 +213,18 @@ export function militaryEvents(game: GameState, viewer: string) {
 function zeroPair(): [number, number] { return [0, 0]; }
 
 export function resolveStrategicLand(game: GameState, bundles: readonly CollectiveOrder[], present = onLand) {
-  if (game.strategicLand?.rules !== STRATEGIC_LAND) throw new Error('Strategic land rules are unavailable.');
+  const v2 = game.strategicLand?.rules === STRATEGIC_LAND_V2;
+  if (!game.strategicLand || (!v2 && game.strategicLand.rules !== STRATEGIC_LAND)) throw new Error('Strategic land rules are unavailable.');
   const land = structuredClone(game.strategicLand);
   land.events = [];
   const divisions = game.divisions.map(d => ({ ...d }));
   const regions = game.regions.map(r => ({ ...r }));
+  if (v2 && land.fronts.length) {
+    const roster = new Map(divisions.map(d => [d.id, d]));
+    if (!land.fronts.every(front => validCommitments(front, roster))) throw new Error('Invalid engagement committed strength.');
+  } else if (!v2 && land.fronts.some(front => front.committed !== undefined)) {
+    throw new Error('Engagement commitments require strategic-land-v2.');
+  }
   const units = new Map(divisions.filter(d => d.manpower > 0 && present(d)).map(d => [d.id, d]));
   const areas = new Map(game.regions.map(r => [r.id, r]));
   const intents = new Map<string, CollectiveAction>();
@@ -196,7 +246,7 @@ export function resolveStrategicLand(game: GameState, bundles: readonly Collecti
     }
   }
 
-  const contested = new Set(land.fronts.filter(f => f.suspended === undefined).map(f => f.target));
+  const contested = new Set(land.fronts.filter(f => f.suspended === undefined && (!v2 || f.kind === 'assault')).map(f => f.target));
   for (const intent of intents.values()) if (intent.kind === 'attack') contested.add(intent.targetRegionId);
   function fallback(unit: Division, attacker: boolean, preferred?: string) {
     const origin = areas.get(unit.regionId);
@@ -209,12 +259,12 @@ export function resolveStrategicLand(game: GameState, bundles: readonly Collecti
   }
 
   const reserved = new Set<string>();
-  function retreat(unit: Division, destination: string) {
+  function retreat(unit: Division, destination: string, withdrawal?: LandEvent['withdrawal']) {
     unit.regionId = destination;
     unit.order = { kind: 'defend' };
     land.readiness[unit.id].eligibleWeek = game.week + LAND_RULES.recoveryWeeks + 1;
     reserved.add(unit.id);
-    land.events.push({ kind: 'retreat', countryId: unit.ownerId, regionId: destination, divisionId: unit.id });
+    land.events.push({ kind: 'retreat', countryId: unit.ownerId, regionId: destination, divisionId: unit.id, ...(withdrawal && { withdrawal }) });
   }
 
   for (const front of land.fronts) {
@@ -255,8 +305,15 @@ export function resolveStrategicLand(game: GameState, bundles: readonly Collecti
   const makeFront = (target: string, attacker: string, defender: string, source?: string): Front => ({
     id: frontId(target, attacker, defender, source), kind: source === undefined ? 'assault' : 'clash',
     target, countries: [attacker, defender], sides: [[], []], progress: 0, rounds: 0,
-    blocked: zeroPair(), enclosed: {},
+    blocked: zeroPair(), enclosed: {}, ...(v2 && { committed: {} }),
   });
+  function join(front: Front, side: 0 | 1, ids: string[]) {
+    front.sides[side].push(...ids);
+    for (const id of ids) {
+      if (front.committed) front.committed[id] = units.get(id)!.manpower;
+      reserved.add(id);
+    }
+  }
   const assault = new Map(land.fronts.filter(f => f.kind === 'assault').map(f => [f.target, f]));
   const outgoing = new Map<string, { target: string; source: string; ids: string[] }>();
   for (const [id, intent] of intents) {
@@ -265,9 +322,8 @@ export function resolveStrategicLand(game: GameState, bundles: readonly Collecti
     if (intent.kind === 'reinforce') {
       const front = land.fronts.find(f => f.id === intent.engagementId)!;
       const side = front.countries[0] === unit.ownerId ? 0 : 1;
-      front.sides[side].push(id);
+      join(front, side, [id]);
       if (side === 1) unit.regionId = front.target;
-      reserved.add(id);
     }
     if (intent.kind === 'attack') {
       const key = JSON.stringify([unit.regionId, intent.targetRegionId]);
@@ -287,8 +343,8 @@ export function resolveStrategicLand(game: GameState, bundles: readonly Collecti
     else if (right * 100 < left * LAND_RULES.screening) outgoing.delete(JSON.stringify([reverse.source, reverse.target]));
     else {
       const clash = makeFront(group.target, areas.get(group.source)!.ownerId, areas.get(group.target)!.ownerId, group.source);
-      clash.sides = [group.ids, reverse.ids];
-      for (const id of [...group.ids, ...reverse.ids]) reserved.add(id);
+      join(clash, 0, group.ids);
+      join(clash, 1, reverse.ids);
       land.fronts.push(clash);
     }
   }
@@ -311,8 +367,7 @@ export function resolveStrategicLand(game: GameState, bundles: readonly Collecti
     const [country, ids] = [...byCountry][0];
     const front = existing ?? makeFront(target, country, areas.get(target)!.ownerId);
     if (front.suspended !== undefined) continue;
-    front.sides[0].push(...ids);
-    for (const id of ids) reserved.add(id);
+    join(front, 0, ids);
     if (!existing) land.fronts.push(front);
   }
 
@@ -325,22 +380,41 @@ export function resolveStrategicLand(game: GameState, bundles: readonly Collecti
   for (const front of land.fronts) {
     if (front.suspended === undefined && front.kind === 'assault' && front.sides[0].length) contested.add(front.target);
   }
-  const captures = new Map<string, Front>();
+  const captures = new Map<Front, string[]>();
+  function planCapture(front: Front) {
+    const committed = front.committed;
+    // A formation with a blocked individual withdrawal cannot advance with the occupiers.
+    const occupiers = committed
+      ? front.sides[0].filter(id => !individualWithdrawal(units.get(id)!.manpower, committed[id]))
+      : front.sides[0];
+    if (occupiers.length) captures.set(front, occupiers);
+  }
   for (const front of land.fronts) {
     if (front.kind !== 'assault' || front.suspended !== undefined || !front.sides[0].length) continue;
     for (const unit of units.values()) {
       if (unit.regionId === front.target && unit.ownerId === front.countries[1] && !reserved.has(unit.id)) {
-        reserved.add(unit.id);
-        front.sides[1].push(unit.id);
+        join(front, 1, [unit.id]);
       }
     }
-    if (!front.sides[1].length) captures.set(front.target, front);
+    if (v2) {
+      // Also release a disorganised defender whose previously blocked exit has reopened.
+      front.sides[1] = front.sides[1].filter(id => {
+        const unit = units.get(id)!;
+        if (unit.manpower >= MIN_OFFENSIVE) return true;
+        const exit = fallback(unit, false).destination;
+        if (!exit) return true;
+        retreat(unit, exit, 'disorganised');
+        delete front.enclosed[id];
+        return false;
+      });
+    }
+    if (!front.sides[1].length) planCapture(front);
   }
-  for (const target of captures.keys()) contested.add(target);
+  for (const front of captures.keys()) contested.add(front.target);
 
   const continuing: Front[] = [];
   for (const front of land.fronts) {
-    if (captures.has(front.target) && captures.get(front.target) === front) continue;
+    if (captures.has(front)) continue;
     const [a, rawDefence] = front.sides.map(strength);
     if (!a || !rawDefence) continue;
     const d = front.kind === 'clash' ? rawDefence : Math.floor(rawDefence * LAND_RULES.defence / 100);
@@ -359,25 +433,27 @@ export function resolveStrategicLand(game: GameState, bundles: readonly Collecti
       front.rounds++;
     }
 
+    // Both side decisions use the same post-loss snapshot, before anyone leaves.
+    const committed = front.committed;
     const qualifies = front.sides.map((ids, side) =>
       (side === 0 ? -front.progress : front.progress) >= LAND_RULES.breakthrough ||
-      strength(ids) * 100 <= LAND_RULES.retreat * ids.reduce((total, id) => total + land.readiness[id].baseline, 0));
+      strength(ids) * 100 <= LAND_RULES.retreat * ids.reduce((total, id) => total + (committed ? committed[id] : land.readiness[id].baseline), 0));
     for (const side of [0, 1] as const) {
       const remaining: string[] = [];
       let blocked = false;
       for (const id of front.sides[side]) {
         const unit = units.get(id)!;
         const route = fallback(unit, side === 0 || front.kind === 'clash');
-        if (qualifies[side] && route.destination) {
+        const withdrawal = committed && !qualifies[side] ? individualWithdrawal(unit.manpower, committed[id]) : undefined;
+        if ((qualifies[side] || withdrawal) && route.destination) {
           delete front.enclosed[id];
-          retreat(unit, route.destination);
+          retreat(unit, route.destination, withdrawal);
         }
         else {
           remaining.push(id);
-          if (qualifies[side]) {
-            blocked = true;
-
-          }
+          if (qualifies[side]) blocked = true;
+          if (withdrawal) land.events.push({ kind: 'blocked', countryId: unit.ownerId, divisionId: id,
+            reason: 'Individual withdrawal has no uncontested friendly exit.' });
         }
       }
       front.blocked[side] = blocked ? front.blocked[side] + 1 : 0;
@@ -398,10 +474,13 @@ export function resolveStrategicLand(game: GameState, bundles: readonly Collecti
     }
     if (front.kind === 'assault' && front.sides[0].length && !front.sides[1].length && !qualifies[0]
       && front.suspended === undefined) {
-      captures.set(front.target, front);
+      planCapture(front);
       continue;
     }
     if (!front.sides[0].length || !front.sides[1].length) continue;
+    // A subset can take a reopened exit and leave neither side retreat-qualified. Close the
+    // suspended operation at its held positions. Any further attack requires a new order.
+    if (v2 && front.suspended !== undefined && !qualifies.some(Boolean)) continue;
     if (front.kind === 'clash' && front.rounds >= LAND_RULES.clashRounds && !front.blocked.some(Boolean)) continue;
     if (front.suspended === undefined && front.blocked.some(weeks => weeks >= LAND_RULES.blockedWeeks)) {
       front.suspended = game.week;
@@ -411,9 +490,10 @@ export function resolveStrategicLand(game: GameState, bundles: readonly Collecti
   }
   land.fronts = continuing.sort((a, b) => a.id < b.id ? -1 : 1);
   const occupied = new Map<string, string>();
-  for (const [target, front] of captures) {
+  for (const [front, occupiers] of captures) {
+    const target = front.target;
     occupied.set(target, front.countries[0]);
-    for (const id of front.sides[0]) units.get(id)!.regionId = target;
+    for (const id of occupiers) units.get(id)!.regionId = target;
     land.events.push({ kind: 'capture', regionId: target, countryId: front.countries[0] });
   }
   for (const region of regions) region.ownerId = occupied.get(region.id) ?? region.ownerId;
@@ -426,7 +506,12 @@ export function resolveStrategicLand(game: GameState, bundles: readonly Collecti
     }
     else land.events.push({ kind: 'blocked', countryId: unit.ownerId, divisionId: id, reason: 'Destination changed control.' });
   }
-  for (const front of land.fronts) for (const side of front.sides) side.sort();
+  for (const front of land.fronts) {
+    for (const side of front.sides) side.sort();
+    // Only current participants count next week. Keep every continuing member's original reference.
+    const committed = front.committed;
+    if (committed) front.committed = Object.fromEntries(front.sides.flat().map(id => [id, committed[id]]));
+  }
   land.events.sort((left, right) => {
     const key = (event: LandEvent) => JSON.stringify([event.kind, event.countryId, event.regionId, event.divisionId, event.reason]);
     const a = key(left), b = key(right);
