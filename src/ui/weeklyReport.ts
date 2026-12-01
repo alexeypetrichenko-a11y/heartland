@@ -1,4 +1,5 @@
 import type { EconomyNotice, EconomySnapshot } from '../game/economyBridge.ts';
+import { readStrategicReport } from '../game/strategicCommandView.ts';
 import { visibleDiplomaticMessages } from '../game/diplomacy.ts';
 import type { GameState, MilitaryResult, Region } from '../game/models.ts';
 import { formatMoney, formatPercent, formatSignedMoney, headlineNotice, significantShortages, UNAVAILABLE, type DashboardRow } from './economyDashboard.ts';
@@ -6,7 +7,7 @@ import { SPENDING_LABELS, TAX_LABELS } from './fiscalDraft.ts';
 
 type Tone = 'positive' | 'negative' | 'neutral';
 type Unit = 'money' | 'balance' | 'rate' | 'stability';
-type DisplayEvent = { title: string; message: string; severity?: EconomyNotice['severity']; region?: Pick<Region, 'id' | 'name'> };
+type DisplayEvent = { engagementId?: string; title: string; message: string; severity?: EconomyNotice['severity']; region?: Pick<Region, 'id' | 'name'> };
 export type ReportMetric = DashboardRow & { change?: { text: string; tone: Tone } };
 type FiscalRate = { label: string; rate: number; before?: number };
 
@@ -89,7 +90,8 @@ export function readWeeklyReport(game: GameState, economy: EconomySnapshot) {
   // Game orders resolve for the week being left; the engine snapshot has the new week number.
   const week = game.week - 1;
   const prior = economy.previous?.countryId === player.countryId ? economy.previous : null;
-  const notices = economy.notices.filter(notice => notice.week === session.week);
+  const notices = economy.notices.filter(notice => notice.week === session.week &&
+    (!game.strategicLand || !territory.has(notice.event.type) || notice.concernsPlayer));
   const displayNotice = ({ title, message, severity, regionId }: EconomyNotice): DisplayEvent =>
     ({ title, message, severity, region: regionReference(game, regionId) });
   const territoryChanged = prior?.regionIds && player.regionIds
@@ -147,6 +149,7 @@ export function readWeeklyReport(game: GameState, economy: EconomySnapshot) {
     ],
     militaryEvents: [
       ...notices.filter(notice => territory.has(notice.event.type)).map(displayNotice),
+      ...readStrategicReport(game, player.countryId, prior?.strategic).records,
       ...game.militaryResults.map(result => describeMilitary(game, result)),
     ],
   };

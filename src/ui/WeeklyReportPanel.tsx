@@ -8,6 +8,7 @@ type Props = {
   report: WeeklyReport;
   availableWeeks: readonly number[];
   onSelectWeek: (week: number) => void;
+  onInspectEngagement?: (id: string) => void;
   onOpenRegion: (id: RegionId) => void;
   onClose: () => void;
 };
@@ -24,14 +25,15 @@ function Metric({ row }: { row: ReportMetric }) {
   </div>;
 }
 
-function Events({ entries, label, onOpenRegion, priority = false }: {
-  entries: WeeklyReport['alerts']; label: string; onOpenRegion: Props['onOpenRegion']; priority?: boolean;
+function Events({ entries, label, onOpenRegion, onInspectEngagement, priority = false }: {
+  entries: WeeklyReport['alerts']; label: string; onOpenRegion: Props['onOpenRegion']; onInspectEngagement?: Props['onInspectEngagement']; priority?: boolean;
 }) {
   if (!entries.length) return null;
   return <ul className="report-events" aria-label={label}>
-    {entries.map(({ title, message, severity, region }, i) => <li className={`report-event ${severity ?? 'info'}`} key={i}>
+    {entries.map(({ title, message, severity, region, engagementId }, i) => <li className={`report-event ${severity ?? 'info'}`} key={i}>
       <strong>{title}</strong>
       <p role={priority && severity === 'defeat' ? 'alert' : undefined}>{message}</p>
+      {engagementId && onInspectEngagement && <button type="button" className="report-region" onClick={() => onInspectEngagement(engagementId)}>Inspect engagement</button>}
       {region && <button type="button" className="report-region" onClick={() => onOpenRegion(region.id)}>View {region.name}</button>}
     </li>)}
   </ul>;
@@ -50,7 +52,7 @@ function FiscalRates({ entries, changes = false }: { entries: WeeklyReport['appl
   </dl>;
 }
 
-export function WeeklyReportPanel({ active, report, availableWeeks, onSelectWeek, onOpenRegion, onClose }: Props) {
+export function WeeklyReportPanel({ active, report, availableWeeks, onSelectWeek, onOpenRegion, onInspectEngagement, onClose }: Props) {
   const { applied, alerts, indicators, shortages, economyEvents, militaryEvents, politicalEvents, fiscal } = report;
   const activeRates = [...fiscal.taxes, ...fiscal.spending];
   return <DetailPanel id="weekly-report" title={`Week ${report.week} report`} open={active} onClose={onClose} dismissOnEscape>
@@ -92,7 +94,7 @@ export function WeeklyReportPanel({ active, report, availableWeeks, onSelectWeek
         </details>}
         {militaryEvents.length > 0 && <details className="report-detail">
           <summary>Military and territorial control<span className="report-detail-note">{militaryEvents[0].title}</span></summary>
-          <Events entries={militaryEvents} label="Military and territorial events" onOpenRegion={onOpenRegion} />
+          <Events entries={militaryEvents} label="Military and territorial events" onInspectEngagement={onInspectEngagement} onOpenRegion={onOpenRegion} />
         </details>}
         {activeRates.length > 0 && <details className="report-detail">
           <summary>Fiscal policy after this week</summary>

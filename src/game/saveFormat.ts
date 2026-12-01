@@ -57,7 +57,7 @@ function validatePayload(value: unknown, europe?: EuropeScenario): SavedGame {
       throw new Error('The local save is missing its previous treasury figure.');
     }
     const comparison = opening.comparison;
-    const baseline = isSaveObject(comparison) && comparison.version === COMPARISON_VERSION ? reportBaseline(comparison.values) : {};
+    const baseline = isSaveObject(comparison) && comparison.version === COMPARISON_VERSION ? reportBaseline(comparison.values, game) : {};
     previous = { countryId: opening.countryId, treasury: opening.treasury, ...baseline };
   }
   const savedAt = typeof value.savedAt === 'number' && Number.isSafeInteger(value.savedAt)
@@ -103,7 +103,7 @@ export async function encodeGameSave(runtime: LoadedEconomy, session: PlayableSe
   const previous = economy.previous && {
     countryId: economy.previous.countryId,
     treasury: economy.previous.treasury,
-    comparison: { version: COMPARISON_VERSION, values: reportBaseline(economy.previous) },
+    comparison: { version: COMPARISON_VERSION, values: reportBaseline(economy.previous, game) },
   };
   const data = { game, drafts, previous, ...(savedAt !== undefined && { savedAt }), defeated: economy.defeated, economy: runtime.api.saveEconomySession(economy.session),
     ...(runtime.europe && { scenario: { ...runtime.europe.identity, economyFingerprint: runtime.api.economyFingerprint(economy.session) } }) };
