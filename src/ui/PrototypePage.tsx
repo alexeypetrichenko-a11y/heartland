@@ -13,6 +13,7 @@ import { formatMoney, headlineNotice } from './economyDashboard';
 import { reviewFiscalDraft, type FiscalApi } from './fiscalDraft';
 import { DetailPanel } from './DetailPanel';
 import { RegionMap } from './RegionMap';
+import { StrategicMilitaryPanel, type ReviewCheckpoint } from './StrategicMilitaryPanel';
 import { MilitaryPanel } from './MilitaryPanel';
 import { DiplomacyPanel } from './DiplomacyPanel';
 import { AI_PRIORITIES } from '../game/ai';
@@ -37,13 +38,17 @@ type PrototypePageProps = {
   atlasSlot?: RefCallback<HTMLDivElement>;
   onAtlasVisible: (visible: boolean) => void;
   onClearSelection: () => void;
+  onSetSelected: (ids: string[]) => void;
+  checkpoint?: ReviewCheckpoint;
+  initialReports: WeeklyReport[];
   onLocate: (id: RegionId, unitId?: string) => void;
   selectedUnits: readonly string[];
   onToggleUnit: (id: string) => void;
 };
 
-export function CountrySetup({ diagnosticTrigger, busy, error, onSelectCountry, onBack, europeEnabled, scenarioChoice, europe, onScenarioChoice, atlasSlot, europeChoice, onEuropeChoice }: {
+export function CountrySetup({ strategicReview, diagnosticTrigger, busy, error, onSelectCountry, onBack, europeEnabled, scenarioChoice, europe, onScenarioChoice, atlasSlot, europeChoice, onEuropeChoice }: {
   diagnosticTrigger?: ReactNode;
+  strategicReview: boolean;
   busy: boolean; error: string | null; onSelectCountry: (id: CountryId) => void; onBack: () => void;
   europeEnabled: boolean; scenarioChoice: 'fictional' | 'europe-2023'; europe: EuropeScenario | null;
   onScenarioChoice: (choice: 'fictional' | 'europe-2023') => void;
@@ -64,7 +69,7 @@ export function CountrySetup({ diagnosticTrigger, busy, error, onSelectCountry, 
       onScenarioChoice(event.target.value === 'europe-2023' ? 'europe-2023' : 'fictional');
     }}>
       <option value="fictional">Fictional World</option>
-      <option value="europe-2023">Europe 2023 (experimental)</option>
+      <option value="europe-2023">Europe 2023 {strategicReview ? '· strategic-land-v1 review' : '(experimental)'}</option>
     </select>
   </div>;
   const countryPicker = <>
@@ -83,7 +88,7 @@ export function CountrySetup({ diagnosticTrigger, busy, error, onSelectCountry, 
     <header className="game-topbar">
       <div className="game-title"><h1 className="brand" id="country-setup-title">Choose your country</h1>{diagnosticTrigger}</div>
       <button type="button" aria-label="Back to globe" onClick={onBack}>Back</button>
-      <button type="submit" form="atlas-country-form" aria-label="Start local scenario" disabled={!choice || busy}>Start game</button>
+      <button type="submit" form="atlas-country-form" aria-label={strategicReview ? 'Start strategic review match' : 'Start local scenario'} disabled={!choice || busy}>{strategicReview ? 'Start strategic review match' : 'Start game'}</button>
     </header>
     <div className="game-main">
       <form id="atlas-country-form" className="atlas-pickers" onSubmit={submit}>
@@ -126,7 +131,8 @@ const sections = [
 type Section = typeof sections[number]['id'];
 const RECENT_REPORT_LIMIT = 4;
 
-export function PrototypePage({ diagnosticTrigger, active, europe, state, drafts, onChangeDrafts, onAdvanceTurn, turnError, onBack, economy, fiscalApi, saveStatus, lastSaved, onSave, atlasSlot, onAtlasVisible, onLocate, selectedUnits, onToggleUnit, onClearSelection }: PrototypePageProps) {
+export function PrototypePage({ diagnosticTrigger, active, europe, state, drafts, onChangeDrafts, onAdvanceTurn, turnError, onBack, economy, fiscalApi, saveStatus, lastSaved, onSave, atlasSlot, onAtlasVisible, onLocate, selectedUnits, onToggleUnit, onClearSelection, onSetSelected, checkpoint, initialReports }: PrototypePageProps) {
+  const [inspectFront, setInspectFront] = useState<string | undefined>();
   const [menuOpen, setMenuOpen] = useState(false);
   const roster = useMemo(() => europe ? campaignUnits(state) : [], [state, europe]);
   const numbers = useMemo(() => europe ? openingNumbers(europe.fixture.divisions) : new Map<string, number>(), [europe]);
@@ -134,7 +140,7 @@ export function PrototypePage({ diagnosticTrigger, active, europe, state, drafts
   const [showScenario, setShowScenario] = useState(false);
   const [activeSection, setActiveSection] = useState<Section>('world');
   const [reportWeek, setReportWeek] = useState<number | 'latest' | null>(null);
-  const [earlierReports, setEarlierReports] = useState<WeeklyReport[]>([]);
+  const [earlierReports, setEarlierReports] = useState<WeeklyReport[]>(initialReports);
   const [regionInspection, setRegionInspection] = useState<{ id: RegionId } | null>(null);
   const latestReport = useMemo(() => readWeeklyReport(state, economy), [state, economy]);
   const report = reportWeek === 'latest' || latestReport?.week === reportWeek
@@ -147,6 +153,7 @@ export function PrototypePage({ diagnosticTrigger, active, europe, state, drafts
   const fiscal = reviewFiscalDraft(fiscalApi, economy, proposedFiscal);
   const fiscalCount = fiscal?.commands.length ?? 0;
   const draftSummary = [
+    drafts.collective?.length ? drafts.collective.length + ' collective military' : '',
     military.length > 0 ? `${military.length} military` : '',
     diplomacy ? '1 diplomacy' : '',
     fiscalCount ? `${fiscalCount} fiscal` : '',
@@ -270,7 +277,11 @@ export function PrototypePage({ diagnosticTrigger, active, europe, state, drafts
             <DiplomacyPanel europe={Boolean(europe)} state={state} pendingAction={diplomacy} onStageAction={action => onChangeDrafts({ ...drafts, diplomacy: action })} />
           </div>
           <div id="section-military" className="section-view" hidden={activeSection !== 'military'}>
-            <MilitaryPanel showMapSelection={Boolean(europe && activeSection === 'military' && selection.count)} mapSelection={europe && (
+            {state.strategicLand ? <StrategicMilitaryPanel key={state.week} state={state} drafts={drafts} numbers={numbers}
+              selected={selectedUnits} setSelected={onSetSelected} onDrafts={onChangeDrafts} checkpoint={checkpoint} recentReports={earlierReports}
+              inspectFront={inspectFront} active={active && activeSection === 'military' && !report && !showScenario}
+              locate={(region, unit) => { setActiveSection('world'); onLocate(region, unit); }} />
+              : <MilitaryPanel showMapSelection={Boolean(europe && activeSection === 'military' && selection.count)} mapSelection={europe && (
               <section className="card geo-military-selection" aria-label="Map selection">
                 <h3>Map selection</h3>
                 <p role="status">{selection.count} selected · {selection.strength.toLocaleString()} strength</p>
@@ -284,12 +295,13 @@ export function PrototypePage({ diagnosticTrigger, active, europe, state, drafts
             )} state={state} pendingOrders={military} forceNote={europe ? EUROPE_MILITARY_NOTICE : undefined}
               onStageOrder={command => onChangeDrafts({ ...drafts, military: [...military.filter(order => order.divisionId !== command.divisionId), command] })}
               onRemoveOrder={id => onChangeDrafts({ ...drafts, military: military.filter(order => order.divisionId !== id) })}
-              onDiscardOrders={() => onChangeDrafts({ ...drafts, military: [] })} />
+              onDiscardOrders={() => onChangeDrafts({ ...drafts, military: [] })} />}
           </div>
         </div>
         {report && latestReport && <WeeklyReportPanel key={report.week} active={active} report={report}
           availableWeeks={[latestReport.week, ...earlierReports.map(entry => entry.week)]}
-          onSelectWeek={setReportWeek} onClose={() => setReportWeek(null)}
+          onSelectWeek={setReportWeek} onClose={() => { setReportWeek(null); if (state.strategicLand && report.militaryEvents.length) setActiveSection('military'); }}
+          onInspectEngagement={state.strategicLand && report.week === latestReport.week ? id => { setInspectFront(id); setActiveSection('military'); setReportWeek(null); } : undefined}
           onOpenRegion={id => { setActiveSection('world'); if (europe) onLocate(id); else setRegionInspection({ id }); setReportWeek(null); }} />}
         <DetailPanel id="scenario-details" title="Scenario information" open={showScenario} onClose={() => setShowScenario(false)}>
           {latestReport && <button type="button" onClick={openLatestReport}>Open weekly report</button>}

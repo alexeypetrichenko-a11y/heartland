@@ -2,11 +2,11 @@
 
 Europe 2023 uses the same mounted atlas, WebGL globe and geographic camera before and after selecting a country. Starting a match animates the existing camera to the selected country. A camera-matched 220 ms dissolve shares the same focus, local scale and orientation across the globe and flat view. The projection exit threshold is 82% of the viewport-adjusted entry threshold. The camera retains its geographic context across panel navigation and resizing, and the map retains its selected province. The existing Windows, Mac and fictional paths continue using their existing geographic and fictional-map controls.
 
-At Stage A the owner confirmed navigation and flags on `811d71c`. At Stage B on `c27e3cd761b32a2904c3c0cdf2f77c289e6cee22`, all eight functional checks passed on the iPhone SE 2022 with iOS 26.2 Safari, including Military selection synchronisation, Locate and landscape usability. The owner reported smooth 3D globe navigation and instability and jumps in detailed 2D. Final acceptance awaits a physical retest of 2D navigation. [All eight Stage B results](GEO-01-TRACEABILITY.md#stage-b-physical-results) · [Focused owner retest](GEO-01-STABILITY.md#physical-2d-retest) · [2D performance investigation](GEO-01-2D-PERFORMANCE.md)
+At Stage A the owner confirmed navigation and flags on `811d71c`. At Stage B on `c27e3cd761b32a2904c3c0cdf2f77c289e6cee22`, all eight functional checks passed on the iPhone SE 2022 with iOS 26.2 Safari, including Military selection synchronisation, Locate and landscape usability. The owner reported smooth 3D globe navigation and instability and jumps in detailed 2D. The owner subsequently passed all six final 2D checks at `b4f8e52e36501786e21b6c5b803fcb42a43248b8` and accepted GEO-01, including occasional residual jumps during rapid intercontinental navigation and abrupt direction changes. Physical frame timings were not measured. [All eight Stage B results](GEO-01-TRACEABILITY.md#stage-b-physical-results) · [Focused owner retest](GEO-01-STABILITY.md#physical-2d-retest) · [2D performance investigation](GEO-01-2D-PERFORMANCE.md)
 
 ## Physical Safari corrections for owner review
 
-The owner tested commit `8d6b725` on an iPhone SE 2022 running iOS 26.2. Four checks passed for persistent geographic controls, north-up rotation, minimum-zoom gesture isolation and available map space. Eight checks failed. GEO-01 awaits physical acceptance.
+The owner tested commit `8d6b725` on an iPhone SE 2022 running iOS 26.2. Four checks passed for persistent geographic controls, north-up rotation, minimum-zoom gesture isolation and available map space. Eight checks failed at that revision.
 
 | Report | Evidence from the reviewed build | Correction to test |
 |---|---|---|

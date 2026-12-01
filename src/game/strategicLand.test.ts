@@ -179,7 +179,15 @@ test('suspended checkpoint preserves survivors, then resolves a reopened route b
   const encoded = await encodeGameSave(runtime, { game, economy, drafts: emptyDrafts() });
   const restored = restoreGameSave(runtime, await decodeGameSave(encoded));
   assert.deepEqual(restored.game, game);
+  const playerUnits = restored.game.divisions.filter(d => d.ownerId === 'alden').map(d => d.id);
+  const ownFront = militarySelection(restored.game, 'alden', playerUnits).filter(unit => unit.status === 'suspended');
+  assert.deepEqual(ownFront.map(unit => unit.id), ['alden-first']);
+  assert.equal(ownFront[0].engagementId, front.id);
+  assert.equal(ownFront[0].destination, front.target);
   const resumed = advanceGameWeek(runtime, restored.game, restored.economy, []);
+  const uninterrupted = advanceGameWeek(runtime, game, economy, []);
+  assert.deepEqual(resumed.game, uninterrupted.game);
+  assert.equal(api.economyFingerprint(resumed.economy.session), api.economyFingerprint(uninterrupted.economy.session));
   assert.equal(resumed.game.strategicLand!.fronts.length, 0);
   assert.equal(resumed.game.divisions.find(d => d.id === 'belora-first')!.regionId, 'silver-hills');
   assert.equal(resumed.game.regions.find(r => r.id === 'amber-plain')!.ownerId, 'belora');
@@ -328,4 +336,16 @@ test('withdrawal never uses an exit captured simultaneously', () => {
   assert.equal(game.regions[3].ownerId, 'cyrin');
   assert.equal(game.divisions.find(unit => unit.id === 'd0')!.regionId, 'amber-plain');
   assert.ok(militaryEvents(game, 'belora').some(event => event.kind === 'blocked'));
+});
+
+test('unopposed defence and capture preserve personnel and generate no combat losses', () => {
+  const opening = fixture(2, 0);
+  const initialStrength = opening.divisions.map(d => d.manpower);
+  const holding = week(opening, [order(opening, ['a0', 'a1'], { kind: 'defend' })]);
+  assert.deepEqual(holding.strategicLand!.events, []);
+  assert.deepEqual(holding.divisions.map(d => d.manpower), initialStrength);
+  const captured = week(holding, [order(holding, ['a0', 'a1'])]);
+  assert.deepEqual(captured.strategicLand!.events, [{ kind: 'capture', countryId: 'alden', regionId: 'amber-plain' }]);
+  assert.equal(captured.regions.find(r => r.id === 'amber-plain')!.ownerId, 'alden');
+  assert.deepEqual(captured.divisions.map(d => d.manpower), initialStrength);
 });

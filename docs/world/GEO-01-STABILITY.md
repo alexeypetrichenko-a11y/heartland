@@ -2,9 +2,13 @@
 
 The owner rejected revision `b1207e0` on an iPhone SE 2022 running iOS 26.2 Safari. Navigation, the five toolbar blocks, Regions and Home passed. Division visibility, selection, Military, Orders, Details and overall usability failed. Locate and landscape were untested on the phone. That report led to the Stage A investigation below.
 
+## Final physical acceptance
+
+The owner passed all six final 2D fluidity checks at `b4f8e52e36501786e21b6c5b803fcb42a43248b8` on iPhone SE 2022, iOS 26.2 Safari. The owner accepted occasional residual jumps during rapid intercontinental navigation and abrupt changes of direction. No physical frame timings were measured. [Owner acceptance history](GEO-01-TRACEABILITY.md#physical-review-history)
+
 ## Physical Stage B result
 
-The owner tested `c27e3cd761b32a2904c3c0cdf2f77c289e6cee22` on an iPhone SE 2022 running iOS 26.2 Safari. Numbered division flag readability, multiple division selection, synchronisation with Military, Locate, Orders, Details, landscape usability and overall interface ergonomics passed. The owner reported that the 3D globe was smooth with no noticeable problems. Map navigation smoothness failed specifically in detailed 2D, where the owner observed instability and jumps. This remains the open GEO-01 acceptance item. [Stage B results](GEO-01-TRACEABILITY.md#stage-b-physical-results) · [2D performance investigation](GEO-01-2D-PERFORMANCE.md)
+The owner tested `c27e3cd761b32a2904c3c0cdf2f77c289e6cee22` on an iPhone SE 2022 running iOS 26.2 Safari. Numbered division flag readability, multiple division selection, synchronisation with Military, Locate, Orders, Details, landscape usability and overall interface ergonomics passed. The owner reported that the 3D globe was smooth with no noticeable problems. Map navigation smoothness failed specifically in detailed 2D, where the owner observed instability and jumps. That observation prompted the final 2D retest. [Stage B results](GEO-01-TRACEABILITY.md#stage-b-physical-results) · [2D performance investigation](GEO-01-2D-PERFORMANCE.md)
 
 ### Physical 2D retest
 
