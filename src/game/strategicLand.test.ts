@@ -337,3 +337,15 @@ test('withdrawal never uses an exit captured simultaneously', () => {
   assert.equal(game.divisions.find(unit => unit.id === 'd0')!.regionId, 'amber-plain');
   assert.ok(militaryEvents(game, 'belora').some(event => event.kind === 'blocked'));
 });
+
+test('unopposed defence and capture preserve personnel and generate no combat losses', () => {
+  const opening = fixture(2, 0);
+  const initialStrength = opening.divisions.map(d => d.manpower);
+  const holding = week(opening, [order(opening, ['a0', 'a1'], { kind: 'defend' })]);
+  assert.deepEqual(holding.strategicLand!.events, []);
+  assert.deepEqual(holding.divisions.map(d => d.manpower), initialStrength);
+  const captured = week(holding, [order(holding, ['a0', 'a1'])]);
+  assert.deepEqual(captured.strategicLand!.events, [{ kind: 'capture', countryId: 'alden', regionId: 'amber-plain' }]);
+  assert.equal(captured.regions.find(r => r.id === 'amber-plain')!.ownerId, 'alden');
+  assert.deepEqual(captured.divisions.map(d => d.manpower), initialStrength);
+});

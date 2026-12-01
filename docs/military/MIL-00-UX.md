@@ -8,9 +8,27 @@ Choose **New game → Europe 2023 → France → Start strategic review match** 
 2. In Military, choose **Defend** and stage one order. Change to **Move** and choose **Centre** (province ID `fra-cen` if inspecting Advanced information). Verify that the ineligible formation is named, both remain selected and staging preserves the previous order. Choose **Attack → Nord-Ovest**. Check the execution week next to **Stage collective order**. Confirm replacement and verify one pending attack contains both divisions.
 3. In detailed World, show and hide Orders. Check the attack routes from both provinces and the numbered flags in both states. Advance one week and expand **Military and territorial control**. **Inspect engagement** opens the continuing engagement in Military. It should show two French formations, 47,000 remaining personnel and one combat week.
 4. Open that engagement and tap **Choose reinforcements**. Clear the selection, select division **13** and stage it. Under **Review checkpoint**, save a checkpoint. Advance and verify that the same engagement now has three friendly formations and two combat weeks. Restore the checkpoint, confirm the restore and open Military. Verify division 13, the pending reinforcement and the earlier front are back. Advancing again should reproduce the same report.
-5. Tap **Select participants to disengage**, keep only division **12** selected and stage the order. The formation remains committed until the week settles. After advancing, check the withdrawal and surviving personnel in the military report. Check the other formations in Active engagements. Locate division 12, rotate the phone and verify the flags, selection, Orders toggle and five navigation buttons.
+5. Select only division **12** in **Choose formations**. Open the engagement, tap **Prepare disengagement**, verify **Withdraw Division 12** beside the confirmation and stage the order. The formation remains committed until the week settles. After advancing, check the withdrawal and surviving personnel in the military report. Check the other formations in Active engagements. Locate division 12, rotate the phone and verify the flags, selection, Orders toggle and five navigation buttons.
 
 The review checkpoint lives in tab memory. Reloading the page clears it. The preview never opens the persistent SAVE-01 database. An ordinary game continues using the combat rules and save slot that belong to its own match.
+
+## Physical acceptance and individual disengagement
+
+The owner passed 12 of 13 checks on iPhone SE 2022, iOS 26.2 Safari at `bce360d27ab6bfe25e462e130ba5cde77dc98a05`. The passes covered collective selection, World/Military selection synchronisation, atomic rejection, coordinated attacks, geographic order overlays, persistent engagements, reinforcement, checkpoint restoration and reproducibility, military reports, map fluidity with orders, landscape and navigation, and overall ergonomics. General simplification is deferred to [UX-FINAL #48](https://github.com/alexeypetrichenko-a11y/heartland/issues/48). Individual disengagement awaits an owner retest.
+
+A touch-browser replay of the reviewed artifact reproduced the exact reported sequence. After three quiet weeks, divisions 12 and 14 attacked Nord-Ovest in Week 4. They retained 47,000 PE. Division 13 reinforced in Week 5. Restoring the Week 5 checkpoint and replaying settlement reproduced 67,680 PE. With only 12 checked, opening **Select participants to disengage** replaced the shared selection with every friendly participant. Both the confirmation payload and the pending bundle then contained 12, 13 and 14. Settlement withdrew those members and the report classified each withdrawal correctly. The previous browser check opened the shortcut *before* deselecting, so it missed this ordering. The physical session has no tap trace.
+
+**Prepare disengagement** now opens the picker with the current selection. **Select all 3 to disengage** explicitly selects the whole engagement. Neither stages an order. The exact divisions appear beside **Stage collective order** and in the pending order. The same Week 6 replay with automatic fallback produced these results.
+
+| French division | Reviewed build after shortcut | Corrected build with only 12 selected |
+|---|---|---|
+| 12 | Withdrew with 22,090 PE | Withdrew with 22,090 PE |
+| 13 | Withdrew with 23,500 PE | Remained engaged with 22,090 PE |
+| 14 | Withdrew with 22,090 PE | Remained engaged with 20,765 PE |
+
+Nord-Ovest contained Italian defenders when the attack began. France’s authorized formation view hid them. The replay confirmed their participation and friendly losses. A separate uncontested defence and empty-province capture preserved all personnel and generated zero loss events.
+
+For the physical retest, start France, advance three quiet weeks, attack Nord-Ovest with 12 and 14, then reinforce with 13. Save the Week 5 checkpoint with reinforcement pending. After restoring and replaying, select only 12 and tap **Prepare disengagement**. Check **Withdraw Division 12**, the single member under **Pending orders**, and the Week 6 report. **Inspect engagement** should show 13 and 14 with 42,855 PE combined.
 
 ## Command and intelligence boundaries
 
@@ -48,10 +66,10 @@ The Vite mode gates new strategic matches and uses the existing fail-closed pack
 
 ## Verification
 
-- Game, geography and UI suites passed 206/206. Economy tests passed 218/218 and the separate conservation and replay run passed through 10,000 weeks. Both TypeScript checks and both production builds passed.
+- After the disengagement correction, game, geography and UI suites passed 208/208, including the Week 4–6 replay and uncontested control. Economy tests passed 218/218 and the separate conservation and replay run passed through 10,000 weeks. Both TypeScript checks and both production builds passed.
 - SAVE-01 passed in Chromium portrait and landscape with its persistent-profile test. The first runner invocation could not find a Playwright Chromium binary. The successful invocation used the installed system Chromium with the original test assertions. GAME-UX-01 passed all four viewport cases and its restored defeat report. Its known intermittent Week 2 timeout remains documented.
 - Browser checks exercised shared selection, all five actions, whole-order rejection and replacement, report navigation, retained collective identities, multiweek combat, reinforcement, withdrawal and checkpoint replay. The isolated browser test counts IndexedDB access attempts. GEO regressions covered geographic camera continuity, fixed controls, actual touch hit-testing, six-country framing, Locate, graphics-context loss and geometry-loading failures.
-- Linux WebKitGTK checked 375 × 667 and 667 × 375 layouts, French flags, shared formation selection, a staged attack, the Week 1 report, the continuing engagement and campaign navigation. Owner acceptance on iOS Safari for MIL-00-UX is pending.
+- Linux WebKitGTK checked 375 × 667 and 667 × 375 layouts, French flags, shared formation selection, a staged attack, the Week 1 report, the continuing engagement and campaign navigation. The physical acceptance results and remaining withdrawal retest are recorded above.
 - Deterministic engine and replay tests cover automatic retreat with survivors, symmetric surrender with prisoners, blocked/suspended engagements, reopened routes, old strategic and legacy envelopes, and hidden-opponent mutations. The private opening France sequence exercises voluntary withdrawal. Surrender and automatic retreat use deterministic test fixtures.
 
 ## Performance
@@ -82,7 +100,7 @@ The touch run panned the detailed map with selected flags and real engagement ro
 | 667 × 375 landscape | 34 | 16.7 / 33.4 / 99.9 ms | 28.2 ms | 29.8 ms |
 | 1280 × 800 desktop | 31 | 16.7 / 49.9 / 50 ms | 31.1 ms | 27.7 ms |
 
-One development run overlapped a local rebuild and requested a superseded JavaScript chunk. All three final layouts ran against one frozen artifact. They also restored both the latest completed report and a previous report and recorded zero persistent storage accesses across reload. These measurements do not measure display presentation or iPhone Safari’s frame pacing. The landscape run included one interval of 99.9 ms. Physical Safari fluidity with the new overlays still requires review. The earlier geographic acceptance and the owner-accepted rapid-navigation limitations remain recorded. [Geographic traceability](../world/GEO-01-TRACEABILITY.md)
+One development run overlapped a local rebuild and requested a superseded JavaScript chunk. All three final layouts ran against one frozen artifact. They also restored both the latest completed report and a previous report and recorded zero persistent storage accesses across reload. These measurements do not measure display presentation or iPhone Safari’s frame pacing. The landscape run included one interval of 99.9 ms. The owner subsequently passed physical Safari map fluidity with orders. The earlier geographic acceptance and the owner-accepted rapid-navigation limitations remain recorded. [Geographic traceability](../world/GEO-01-TRACEABILITY.md)
 
 ### Development-browser screenshots
 

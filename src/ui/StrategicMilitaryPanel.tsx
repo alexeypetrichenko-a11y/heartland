@@ -111,7 +111,8 @@ export function StrategicMilitaryPanel({ state, drafts, numbers, selected, setSe
     }
     onDrafts(updatePendingFormations(drafts, pending, result.drafts));
     setReplace(null);
-    setMessage(labels[kind] + ' staged for Week ' + state.week + '.');
+    const members = kind === 'disengage' ? ' · ' + proposed.divisionIds.map(unitName).join(', ') : '';
+    setMessage(labels[kind] + ' staged for Week ' + state.week + members + '.');
   }
   function destination(order: CollectiveOrder) {
     const action = order.action;
@@ -133,7 +134,8 @@ export function StrategicMilitaryPanel({ state, drafts, numbers, selected, setSe
         <p>{front.durationWeeks} {front.durationWeeks === 1 ? 'week' : 'weeks'} committed · {front.divisionIds.map(unitName).join(', ')} · {front.losses.toLocaleString()} latest losses among current members.</p>
         <p>{front.status === 'suspended' ? 'Suspended pending an eligible route.' : 'Continuing at the next settlement.'}</p>
         <div className="command-actions"><button type="button" disabled={front.kind !== 'assault' || front.status === 'suspended'} onClick={() => composeFromFront('reinforce', front.id)}>Choose reinforcements</button>
-        <button type="button" onClick={() => { setSelected(front.divisionIds); composeFromFront('disengage', front.id); }}>Select participants to disengage</button></div>
+        <button type="button" onClick={() => composeFromFront('disengage', front.id)}>Prepare disengagement</button>
+        <button type="button" onClick={() => { setSelected(front.divisionIds); composeFromFront('disengage', front.id); }}>Select all {front.divisionIds.length} to disengage</button></div>
       </details>)}
     </section>
     <section className="command-card" aria-label="Collective orders">
@@ -173,7 +175,8 @@ export function StrategicMilitaryPanel({ state, drafts, numbers, selected, setSe
       {preview && preview.reasons.length > 0 && <ul aria-label="Eligibility restrictions">{preview.reasons.map(row => <li key={row.divisionId}><strong>{unitName(row.divisionId)}</strong> · {row.reason}</li>)}</ul>}
       {conflicts.length > 0 && <div className="command-conflicts"><strong>Would replace {conflicts.length} complete pending {conflicts.length === 1 ? 'order' : 'orders'}</strong>
         <ul>{conflicts.map(order => <li key={order.id}>{labels[order.action.kind]} · {destination(order)} · {order.divisionIds.map(unitName).join(', ')}</li>)}</ul></div>}
-      <div className="command-confirm"><strong>Executes during Week {state.week}<small>Results in Week {state.week} report</small></strong>
+      <div className="command-confirm"><strong>Executes during Week {state.week}<small>Results in Week {state.week} report</small>
+        {kind === 'disengage' && selected.length > 0 && <small>Withdraw {selected.map(unitName).join(', ')}</small>}</strong>
         <button type="button" disabled={!action || !selected.length} onClick={stage}>{replace === signature ? 'Confirm replacement' : 'Stage collective order'}</button>
         {replace === signature && <button onClick={() => { setReplace(null); setMessage('Replacement cancelled.'); }}>Keep existing orders</button>}</div>
       {message && <p role="status">{message}</p>}

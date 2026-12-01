@@ -513,6 +513,6 @@ Historical first implementation/validation follows. The physical-iPhone-feedback
 
 ## MIL-00-UX — Collective military orders
 
-- MIL-00-UX is in review following physical GEO-01 acceptance. Its acceptance criteria cover coordinated orders, atomic validation and the shared World/Military selection. Physical acceptance of this interface remains pending. HOME-01 is deferred and the separate MIL-01A work remains in PR #39. [Approved MIL-00-UX criteria](docs/military/MIL-00-DESIGN.md#mil-00-ux-acceptance-criteria-for-collective-orders)
+- MIL-00-UX is in review following physical GEO-01 acceptance. Its acceptance criteria cover coordinated orders, atomic validation and the shared World/Military selection. The owner passed 12 of 13 physical iPhone checks at `bce360d`. Individual disengagement is the remaining retest after correcting a shortcut that widened the selection. HOME-01 is deferred and the separate MIL-01A work remains in PR #39. [Approved MIL-00-UX criteria](docs/military/MIL-00-DESIGN.md#mil-00-ux-acceptance-criteria-for-collective-orders)
 
 - The isolated draft.3 review exposes the five collective commands, shared numbered formations, continuing engagements, authorized reports and a tab-memory SAVE-01 checkpoint. [Owner checklist and verification](docs/military/MIL-00-UX.md)

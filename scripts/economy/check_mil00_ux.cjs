@@ -76,7 +76,8 @@ async function report(page, week, expected, screenshotName, open) {
   await page.getByRole('heading', { name: 'Week ' + week + ' report', exact: true }).waitFor();
   await openDetails(page, 'Military and territorial control');
   const results = page.getByRole('list', { name: 'Military and territorial events' });
-  assert.match(await results.innerText(), expected);
+  const text = await results.innerText();
+  assert.match(text, expected);
   if (screenshotName) {
     await results.scrollIntoViewIfNeeded();
     await capture(page, screenshotName);
@@ -91,6 +92,7 @@ async function report(page, week, expected, screenshotName, open) {
     assert.match(await page.locator('.geo-drawer').innerText(), /Nord-Ovest/);
     await button(page, 'Close panel').tap();
   } else await button(page, 'Back from Week ' + week + ' report').tap();
+  return text;
 }
 async function start(page) {
   await page.goto(url);
@@ -271,18 +273,29 @@ async function checkCommands(page, name) {
   await button(page, 'Save review checkpoint').tap();
   await page.getByText('Week 3 checkpoint saved for this tab.', { exact: true }).waitFor();
   await fronts.locator('summary').tap();
-  await button(page, 'Select participants to disengage').tap();
+  await button(page, 'Select all 3 to disengage').tap();
   await formations(page, [12, 13, 14]);
   await checkbox(page, 13).tap();
   await checkbox(page, 14).tap();
+  await formations(page, [12]);
+  // Opening the engagement shortcut again used to silently reselect divisions 13 and 14.
+  await button(page, 'Prepare disengagement').tap();
+  await formations(page, [12]);
+  assert.equal(await page.locator('.command-roster input:checked').count(), 1);
+  assert.equal(await page.locator('.command-confirm small').last().innerText(), 'Withdraw Division 12');
   await page.getByRole('combobox', { name: 'Preferred fallback', exact: true }).selectOption('fra-occ');
   await stage.tap();
   assert.match(await bundle.innerText(), /Disengage/);
+  assert.deepEqual((await bundle.innerText()).match(/Division \d+/g), ['Division 12']);
   await button(page, 'World').tap();
   await overlay(page, 'withdraw');
-  await report(page, 3, /disengaged as ordered/);
+  const individual = await report(page, 3, /disengaged as ordered/);
+  assert.deepEqual(individual.match(/Division \d+ disengaged as ordered/g), ['Division 12 disengaged as ordered']);
   await button(page, 'Military').tap();
   assert.match(await fronts.innerText(), /2 friendly.*3 combat weeks/);
+  assert.equal(await fronts.getAttribute('data-front-id'), id);
+  await openDetails(page, 'Nord-Ovest');
+  assert.deepEqual((await fronts.innerText()).match(/Division \d+/g), ['Division 13', 'Division 14']);
   await formations(page, [12]);
   const withdrew = checkbox(page, 12).locator('..');
   assert.match(await withdrew.innerText(), /recovering/);
@@ -305,6 +318,17 @@ async function checkCommands(page, name) {
   assert.match(await historical.innerText(), /2 friendly formations/);
   assert.equal(await historical.getByRole('button', { name: 'Inspect engagement' }).count(), 0);
   await button(page, 'Back from Week 1 report').tap();
+  await button(page, 'Military').tap();
+  await openDetails(page, 'Nord-Ovest');
+  await button(page, 'Select all 3 to disengage').tap();
+  await formations(page, [12, 13, 14]);
+  await stage.tap();
+  assert.deepEqual((await bundle.innerText()).match(/Division \d+/g), ['Division 12', 'Division 13', 'Division 14']);
+  const collective = await report(page, 3, /Engagement ended at Nord-Ovest/);
+  assert.deepEqual(collective.match(/Division \d+ disengaged as ordered/g).sort(),
+    [12, 13, 14].map(n => 'Division ' + n + ' disengaged as ordered'));
+  await button(page, 'Military').tap();
+  assert.equal(await fronts.count(), 0);
   if (name === 'portrait') {
     await page.reload();
     await button(page, 'New game').waitFor();

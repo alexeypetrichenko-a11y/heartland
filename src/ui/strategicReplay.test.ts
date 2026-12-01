@@ -109,3 +109,58 @@ test('changing hidden opponent personnel, losses and prisoners cannot change the
   assert.deepEqual(militaryEvents(secret, 'fra'), militaryEvents(game, 'fra'));
   assert.deepEqual(readWeeklyReport(secret, economy), readWeeklyReport(game, economy));
 });
+
+test('France Weeks 4–6 at Nord-Ovest reproduce the checkpoint and distinguish individual and collective withdrawal', async () => {
+  const opening = startEuropeGame(runtime, 'fra');
+  const [twelve, thirteen, fourteen] = ['fra-ara-division-1', 'fra-ara-division-2', 'fra-se-division-1'];
+  const participants = [twelve, thirteen, fourteen];
+  let match = { ...opening, game: startStrategicLand(opening.game) };
+  while (match.game.week < 4) match = advanceGameWeek(runtime, match.game, match.economy, []);
+
+  const defenders = match.game.divisions.filter(d => d.ownerId === 'ita' && d.regionId === 'ita-no');
+  assert.ok(defenders.length > 0);
+  assert.deepEqual(militarySelection(match.game, 'fra', defenders.map(d => d.id)), []);
+  const attack = coordinated(match.game, 'nord-ovest', [twelve, fourteen], { kind: 'attack', targetRegionId: 'ita-no' });
+  match = advanceGameWeek(runtime, match.game, match.economy, [], [], [attack]);
+  const front = match.game.strategicLand!.fronts[0];
+  assert.deepEqual([...front.sides[1]].sort(), defenders.map(d => d.id).sort());
+  assert.equal(militarySelection(match.game, 'fra', [twelve, fourteen]).reduce((sum, d) => sum + d.strength, 0), 47000);
+
+  const reinforce = coordinated(match.game, 'reserve', [thirteen], { kind: 'reinforce', engagementId: front.id });
+  const checkpoint = await encodeGameSave(runtime, { ...match, drafts: { ...emptyDrafts(), collective: [reinforce] } });
+  const restored = restoreGameSave(runtime, await decodeGameSave(checkpoint, async () => europe));
+  const replay = advanceGameWeek(runtime, restored.game, restored.economy, [], [], restored.drafts.collective);
+  const original = advanceGameWeek(runtime, match.game, match.economy, [], [], [reinforce]);
+  assert.deepEqual(replay.game, original.game);
+  assert.deepEqual(readWeeklyReport(replay.game, replay.economy), readWeeklyReport(original.game, original.economy));
+  assert.equal(replay.game.week, 6);
+  assert.deepEqual(militarySelection(replay.game, 'fra', participants).map(d => d.strength), [22090, 23500, 22090]);
+
+  for (const requested of [[twelve], participants]) {
+    const order = coordinated(replay.game, 'withdraw', requested, { kind: 'disengage' });
+    const preview = collectivePreview(replay.game, 'fra', order);
+    assert.deepEqual(preview.reasons, []);
+    assert.deepEqual(preview.selected.map(d => d.id), requested);
+    const staged = stageCollective(replay.game, [], order);
+    assert.deepEqual(staged.drafts, [order]);
+    const settled = advanceGameWeek(runtime, replay.game, replay.economy, [], [], staged.drafts);
+    const events = militaryEvents(settled.game, 'fra');
+    assert.deepEqual(events.filter(e => e.kind === 'retreat').map(e => e.divisionId).sort(), [...requested].sort());
+    const report = readWeeklyReport(settled.game, settled.economy)!;
+    const names = requested.map(id => settled.game.divisions.find(d => d.id === id)!.name);
+    assert.deepEqual(report.militaryEvents.filter(e => e.title.endsWith('disengaged as ordered')).map(e => e.title).sort(),
+      names.map(name => name + ' disengaged as ordered').sort());
+    const continuing = participants.filter(id => !requested.includes(id));
+    const fronts = settled.game.strategicLand!.fronts;
+    assert.deepEqual(fronts.flatMap(f => f.sides[0]).sort(), continuing);
+    assert.deepEqual(events.filter(e => e.kind === 'loss').map(e => e.divisionId).sort(), continuing);
+    if (continuing.length) {
+      assert.equal(fronts[0].id, front.id);
+      assert.equal(fronts[0].rounds, 3);
+      assert.deepEqual(militarySelection(settled.game, 'fra', continuing).map(d => [d.status, d.strength]),
+        [['engaged', 22090], ['engaged', 20765]]);
+    }
+    assert.deepEqual(militarySelection(settled.game, 'fra', requested).map(d => [d.status, d.strength]),
+      militarySelection(replay.game, 'fra', requested).map(d => ['recovering', d.strength]));
+  }
+});
