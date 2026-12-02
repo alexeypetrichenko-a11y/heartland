@@ -390,6 +390,8 @@ const AI57_SCENARIOS = [...AI_SCENARIOS.map(x => x.id), 'basket-moderate', 'bask
 /** Debt remedy test: order at most new obligations plus the larger of 2% of what is owed and twice last week's delivery. */
 const PACE_RULE = { factor: 2, probeBp: 200 };
 const PACED_SCENARIOS = ['ai-none', 'basket-moderate', 'ai-prolonged', 'ai-recovery'];
+/** The recommended configuration: 57% basket, paced orders and the R-37 AI together. */
+const AI_PACED_SCENARIOS = ['basket-moderate', 'ai-prolonged', 'ai-recovery', 'ai-cycles', 'basket-threshold'];
 function calibrationSpecs(): Spec[] {
   const fx = (basket: 'land33' | 'landmix' | 'land57', patch: Partial<Params> = {}): Params =>
     variant({ fixture: 'engine', rules: 'C', opponentPct: 100, physical: { gating: 'land', detail: true, basket }, calib: true, ...patch });
@@ -406,6 +408,7 @@ function calibrationSpecs(): Spec[] {
   for (const sc of PACED_SCENARIOS) {
     out.push({ key: `paced:${sc}`, scenario: sc, country: 'fra', params: fx('land57', { pace: PACE_RULE, ...(sc === 'basket-moderate' ? { trace: true } : {}) }) });
   }
+  for (const sc of AI_PACED_SCENARIOS) out.push({ key: `ai57p:${sc}`, scenario: sc, country: 'fra', params: fx('land57', { ai: AI_RULE, pace: PACE_RULE }) });
   out.push({ key: 'determinism', scenario: 'basket-moderate', country: 'fra', params: fx('land57', { trace: true }), note: 'repeat of cal:land57:basket-moderate' });
   return out;
 }
@@ -1791,6 +1794,16 @@ function markdownCalibration(result: any) {
       r.checkpoints.w156.military.recruits, trio(r.checkpoints, w => `${w.military.avgStrengthAllPct}%`), trio(r.vsBaseline, w => w.debtPp), round(c.oneTimePctGdpYear + c.recurringPctGdpYear, 2), r.debtStats.maxWeeklyJumpPp]));
   }
   L.push('', 'Every AI Hold week is checked; the study fails if Hold recruits, changes the pool, loses a cohort, releases reserves, changes an obligation or the stock other than by delivery or issue, or cuts or leaves unpaid the standing military budget.', '');
+  L.push('### Recommended configuration: 57% basket, paced orders and the AI rule together', '');
+  L.push(t(['Scenario', 'Switches', 'Spells', 'Shortest spell', 'Waiting peak', 'Recruited (156)', 'Army strength', 'Public debt, pp', 'Largest weekly rise of gross debt, pp', 'Central-bank borrowing, % of a year\'s GDP', 'Same with all owed ordered: army / debt pp']));
+  L.push(sep(11));
+  for (const sc of AI_PACED_SCENARIOS) {
+    const r = get(`ai57p:${sc}`); const ai = r.ai; const u = get(`ai57:${sc}:ai`);
+    L.push(t([title(sc), ai.switches, ai.spells.length ? ai.spells.map((x: number[]) => `${x[0]}–${x[1]}`).join(', ') : 'none', ai.shortestSpell, r.physical.waitingPeak, r.checkpoints.w156.military.recruits,
+      trio(r.checkpoints, w => `${w.military.avgStrengthAllPct}%`), trio(r.vsBaseline, w => w.debtPp), r.debtStats.maxWeeklyJumpPp, r.debtStats.cbBorrowedPctGdpYear,
+      `${trio(u.checkpoints, w => `${w.military.avgStrengthAllPct}%`)}; ${trio(u.vsBaseline, w => w.debtPp)}`]));
+  }
+  L.push('');
   return L.join('\n');
 }
 

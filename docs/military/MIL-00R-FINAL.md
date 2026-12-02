@@ -97,14 +97,16 @@ The owner approved the following after reviewing the real-economy equipment stud
 
 These change no approved combat mechanics, scenario packages or existing saves.
 
-**Still open (PR #49 is not to be merged before the owner's review): the initial MIL-00R procurement basket.**
-- **Recommended:** the engine-consistent land basket, 57% land equipment and 43% civilian support, both from the engine's own mix.
-- **Alternative:** the re-weighted land mix, 43% and 57%.
-- **Common to every option:**
-  - no aircraft or naval goods;
-  - the approved total cost (R-7);
-  - every land category bought through the aggregated goods `small_arms`, `munitions` and `military_vehicles`;
-  - shares derived from the economy configuration at match creation, never stored as a percentage.
+**Procurement basket, provisionally accepted 2026-12-02** (subject to the verification in [MIL-00R-ECONOMY-DESIGN.md](MIL-00R-ECONOMY-DESIGN.md) section 13):
+
+| ID | Rule | Status |
+|---|---|---|
+| Replacement basket | **57% land military equipment, 43% civilian support**, within the approved total cost (R-7). Small arms 10.36%, munitions 20.73%, military vehicles 25.91% (the engine's 6 : 12 : 15 weights), civilian support 43%. No aircraft or naval goods for land replacements. Versioned rules data derived from the economy configuration at match creation, never hard-coded | **Provisionally accepted** |
+| Debt divergence (+7.36 points, moderate shortage) | **Traced.** It is treasury cash borrowed against undeliverable replacement orders: the whole equipment backlog is ordered when prices dip under the reservation price, and the engine borrows five weeks of it, partly from the central bank. Net of cash, debt is unchanged. It is not an accounting defect, and it appears with every basket | **Blocking for MIL-00R-ECONOMY** until remedied |
+| Paced replacement orders | Each week, at most new obligations plus the larger of 2% of what is owed and twice last week's delivery. Tested: no spikes and no central-bank borrowing; small military cost | **Proposed for acceptance** (provisional rules data) |
+| ECO-REVIEW-01 | Adds the engine's treasury cash planning against undeliverable purchases (engine-wide) | Recorded; not implemented |
+
+The 57% basket's AI verification (R-37, thresholds unchanged), the comparison of the three baskets and the cross-check in six other countries are in [BASKET-CALIBRATION.md](MIL-00R-data/BASKET-CALIBRATION.md). PR #49 is not to be merged before the owner's final review.
 
 **Relation to E-14 B.**
 - E-17 keeps model B (cumulative proportional delivery credits) and changes only how deliveries are measured.

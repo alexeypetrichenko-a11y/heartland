@@ -12,11 +12,14 @@
   - **Versioned rules data.** The catalogue and the establishment are versioned rules data, so specialised division types can be added later without redesigning the economic architecture.
   - **Not now:** no specialised division types, and no detailed equipment model in the current MIL-00R milestone.
 
+**Since then (2026-12-02):** the 57% / 43% basket is provisionally accepted (section 8).
+
 **Still open:**
-- the initial MIL-00R procurement basket (section 8);
+- the owner's final review of the basket verification;
+- the paced-order remedy ([MIL-00R-ECONOMY-DESIGN.md](MIL-00R-ECONOMY-DESIGN.md) section 13);
 - the establishment's equipment quantities (separate calibration).
 
-PR #49 is not to be merged until the owner has reviewed this document.
+PR #49 is not to be merged until the owner's final review.
 
 **Unchanged and not reopened:**
 - the approved combat mechanics (hybrid model C and its thresholds);
@@ -200,7 +203,13 @@ landEstablishments: {                       // one entry now; specialised types 
 
 ## 8. Initial MIL-00R procurement basket (phase 0)
 
-**Status.** This is the remaining open decision. All options:
+**Status (2026-12-02): the 57% / 43% engine-consistent land basket is provisionally accepted.**
+- Shares: small arms 10.36%, munitions 20.73%, military vehicles 25.91%, civilian support 43%.
+- They are versioned rules data derived from the engine's mix ([MIL-00R-ECONOMY-DESIGN.md](MIL-00R-ECONOMY-DESIGN.md) section 3.5).
+- **Verification** is in section 13 of that document, with the evidence in [BASKET-CALIBRATION.md](MIL-00R-data/BASKET-CALIBRATION.md).
+- **The debt rise noted below is traced.** It is cash borrowed and held against undeliverable orders, not new spending, and paced orders remove it.
+
+The comparison that led to the choice is kept below. All options:
 - keep the approved total cost (R-7);
 - buy no aircraft or naval goods;
 - use the approved mechanics;
@@ -221,10 +230,11 @@ Source: [BASKET-REVIEW.md](MIL-00R-data/BASKET-REVIEW.md). A human recruits at I
 4. **War demand reaches the land arms industry.** Until MIL-ECO models combat consumption, replacements are the only wartime demand for land military goods. This basket more than doubles a war's effect on the military industry (+0.82% output without a shortage, against +0.36%).
 5. **Its weakness is economically consistent.** A more equipment-intensive replacement is hit harder when the land arms industry is short: in the moderate shortage the army ends at 46% instead of 72%. R-37 makes the AI stop recruiting men it cannot equip, and players see the same waiting figure.
 
-**What to watch.** Under the moderate shortage, debt rose 7.4 points by week 156, against about 2 in the other options.
-- The jump happens between weeks 104 and 156 while the deficit stays near 1 point a year, so it looks like a one-off change in the stock of debt rather than accumulated spending.
-- It does not appear without a shortage (+2.09) or in the prolonged shortage (+1.73).
-- It is untraced. MIL-00R-ECONOMY's integration tests should check it, and its mechanism belongs to ECO-REVIEW-01.
+**What to watch (traced on 2026-12-02).** Under the moderate shortage, gross debt rose 7.4 points by week 156, against about 2 in the other options.
+- **The cause:** treasury cash. The engine borrowed to hold five weeks of replacement orders that the market could not deliver, partly from the central bank.
+- **Net of that cash,** debt rose about as much as with the other baskets.
+- **Every basket has the mechanism;** it grows with the equipment backlog.
+- **Paced orders remove it** ([MIL-00R-ECONOMY-DESIGN.md](MIL-00R-ECONOMY-DESIGN.md) section 13).
 
 **Alternative.** If the owner prefers a less equipment-intensive standard division until the establishment is calibrated, choose the re-weighted land mix (43% / 57%).
 
@@ -250,7 +260,8 @@ Set quantities and reference prices are computed once at match creation from thi
 | Catalogue and establishment as versioned rules data | **Approved** |
 | Specialised division types | **Deferred** (possible later as new establishments) |
 | Detailed equipment model | **Not in MIL-00R**; MIL-ECO, with the requirements of section 7 |
-| Initial MIL-00R procurement basket | **Open:** engine-consistent land basket 57% / 43% (recommended), or the re-weighted land mix 43% / 57% |
+| Initial MIL-00R procurement basket | **Provisionally accepted (2026-12-02):** engine-consistent land basket 57% / 43% (small arms 10.36%, munitions 20.73%, military vehicles 25.91%, civilian support 43%), as versioned rules data |
+| Paced replacement orders (remedy for the debt spikes) | **Proposed for acceptance** ([MIL-00R-ECONOMY-DESIGN.md](MIL-00R-ECONOMY-DESIGN.md) section 13) |
 
 ## 10. Limitations
 
@@ -258,5 +269,5 @@ Set quantities and reference prices are computed once at match creation from thi
 - **The AI rule was simulated only with the 33% land requirement.** With 57% land equipment per replacement, waiting rises faster in a shortage, so the AI would hold earlier; the mechanics and thresholds are unchanged.
 - **Performance for B is estimated** from the goods count, not measured.
 - **No equipment data.** There are no cleared data on fleets by equipment type. The bills of goods and the establishment show structure only, and quantities await calibration.
-- **The +7.4-point debt jump is untraced** (section 8).
+- **The +7.4-point debt jump is traced** (section 8): it is a treasury-cash artefact with a tested remedy.
 - **Nothing is implemented,** and nothing was measured on an iPhone.

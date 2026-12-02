@@ -521,7 +521,12 @@ Historical first implementation/validation follows. The physical-iPhone-feedback
   - **Architecture C:** aggregated economic production, with a future detailed equipment catalogue as versioned rules data.
   - **One establishment.** Every land division follows one standard combined-arms establishment (25,000 PE and seven equipment categories). Quantities await separate calibration.
   - **Deferred:** specialised division types; the detailed equipment model (MIL-ECO).
-  - **Still open in PR #49:** the initial MIL-00R procurement basket. PR #49 must not merge before that decision. [Equipment taxonomy](docs/military/MIL-00R-EQUIPMENT-TAXONOMY.md)
+  - **Equipment taxonomy:** [MIL-00R-EQUIPMENT-TAXONOMY.md](docs/military/MIL-00R-EQUIPMENT-TAXONOMY.md).
+- **Replacement basket, provisionally accepted (2026-12-02):** 57% land equipment (small arms 10.36%, munitions 20.73%, military vehicles 25.91%) and 43% civilian support.
+  - **Verification:** a 62-run calibration study traced the earlier +7.36-point debt rise to treasury cash borrowed against undeliverable orders. Net debt is unchanged, and there is no accounting defect.
+  - **Remedy:** paced replacement orders, tested. It is proposed as a blocking condition for MIL-00R-ECONOMY.
+  - **Other checks:** R-37 holds under the 57% basket with unchanged thresholds, and the 57% basket was cross-checked in six other countries.
+  - **Still open in PR #49:** the owner's final review. [Final calibration](docs/military/MIL-00R-data/BASKET-CALIBRATION.md)
 
 ## GEO-01 — Unified geography
 

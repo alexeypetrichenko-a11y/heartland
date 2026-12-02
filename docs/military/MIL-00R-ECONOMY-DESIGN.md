@@ -3,10 +3,17 @@
 **Review only; synchronised with main `26b0142` (MIL-00R-LAND) on 2026-12-02. No production code.**
 
 **Owner decisions, 2026-12-02:**
-- **Approved:** the AI hysteresis thresholds (section 6) and the atomic post-settlement receipt contract with equipment available from the following week (section 8.3).
+- **Approved:**
+  - the AI hysteresis thresholds (section 6);
+  - the atomic post-settlement receipt contract, with equipment available from the following week (section 8.3);
+  - architecture C, and one standard combined-arms establishment for every land division, with no specialised types and no detailed equipment model in MIL-00R ([MIL-00R-EQUIPMENT-TAXONOMY.md](MIL-00R-EQUIPMENT-TAXONOMY.md)).
+- **Provisionally accepted, subject to the verification in section 13:** the **57% land equipment / 43% civilian support** basket: small arms 10.36%, munitions 20.73%, military vehicles 25.91%, civilian support 43% (section 3.5).
 - **Not approved:** the "Land 33%" basket (section 3.4).
-- **Land equipment direction:** architecture C, and one standard combined-arms establishment for every land division, with no specialised types now and no detailed equipment model in MIL-00R. See [MIL-00R-EQUIPMENT-TAXONOMY.md](MIL-00R-EQUIPMENT-TAXONOMY.md).
-- **Still open:** the initial procurement basket. PR #49 is not to be merged before the owner decides it. The owner has approved four refinements of the MIL-00R economy. This document:
+- **Found in the verification and proposed for owner acceptance:** paced replacement orders (section 13). They remedy the debt spikes, which come from ordering the whole equipment backlog at once.
+
+PR #49 is not to be merged before the owner's final review.
+
+**The owner has approved four refinements of the MIL-00R economy.** This document:
 - specifies them;
 - records the evidence;
 - sets the implementation contract between the economy engine and the game-side recovery adapter.
@@ -138,6 +145,31 @@ In the draft.3 configuration the goods are:
 - **The cause of the macroeconomic differences was not traced.** They are recorded for ECO-REVIEW-01.
 
 **Alternative.** If the owner prefers to keep the engine's whole defence mix, the original proposal stands: buy all five military-industry goods physically under E-18, with only the three land goods required. The ledger then also tracks obligations for aircraft and naval goods, but they never enter the stock or the credits.
+
+### 3.5 Selected basket (provisionally accepted 2026-12-02)
+
+**The engine-consistent land basket** keeps the approved total one-time cost (R-7) and buys no aircraft or naval goods:
+
+| Part | Goods | Share of the one-time cost (draft.3) | How it is derived |
+|---|---|---:|---|
+| Land equipment (E-17, E-18, R-19 in quantities; every good required) | Small arms | 10.36% | 57% × 6 / 33 |
+| | Munitions | 20.73% | 57% × 12 / 33 |
+| | Military vehicles (all seven land categories in phase 0) | 25.91% | 57% × 15 / 33 |
+| Civilian support (value order, R-19 backlog; carries the Increased premium) | Fuels, general services, processed food, civilian vehicles, electronic components, tech services, in their mix proportions | 43% | The engine's civilian share |
+
+**Versioned rules data, not code** (`mil00r-v1`):
+
+```ts
+replacementBasket: {
+  equipment: { goods: ['small_arms', 'munitions', 'military_vehicles'], share: 'engine-military-industry', weights: 'engine-mix' },  // 57%, 6:12:15
+  support: { goods: 'engine-civilian', weights: 'engine-mix' },                                                                  // 43%
+  orderPacing: { factor: 2, probeBp: 200 },                                                                                      // section 13, if accepted
+}
+```
+
+- **How the shares are fixed.** They are derived once at match creation from the match's economy configuration: 57% is its military-industry share; 6 : 12 : 15 are its small arms, munitions and military vehicles weights; 43% is its civilian share.
+- **What is saved.** The resulting set quantities and reference prices are stored in the save.
+- **The percentages above** are draft.3's values, shown for review. They are not constants in code.
 
 ## 4. E-17 accounting rules
 
@@ -406,7 +438,7 @@ getMilitaryResources(session, countryId): {
    - week W−1's funded share and buying prices from `S_W.summary`.
 
    It decides the AI level (R-37 and R-17) and the intake `n_W`. It builds the effects `E_W`:
-   - `replacement-procurement` for every owed line whose last price is within its reservation price, with `requestId = "<countryId>:<W>"`;
+   - `replacement-procurement` for every owed line whose last price is within its reservation price, with `requestId = "<countryId>:<W>"`. If order pacing is accepted (section 13), each line's quantity is at most this week's new obligation plus the larger of 2% of what is owed and twice last week's delivery of that good;
    - support goods as a value order at last week's prices;
    - `military-personnel-cost`;
    - `set-mobilization`.
@@ -480,9 +512,11 @@ Both make deliveries usable from the following week. **Production needs exactly 
 - **Personnel cost:** split into pay and goods, funded share applied, the player's share unchanged.
 - Receipt identities; determinism under permutations of countries and lines; a save and restore round trip.
 - The 156-week benchmarks with 61 zones and 90 divisions still within the five thresholds.
+- **No spurious borrowing.** In the BASKET-CALIBRATION.md moderate-shortage case, replacement orders must not raise gross debt by more than about 1 point of GDP in any week. The state must not borrow from its central bank because of them. Gross debt must stay within rounding of debt net of the treasury's cash.
 
 **Adapter side (Codex):**
 - Every worked example in 4.4, in fixed point.
+- **Order pacing (if accepted):** quantities follow the section 13 rule exactly, from the previous week's applied receipt.
 - No substitution between goods; the opening credit.
 - **Funding cut:** cancels only the cut recruits' obligation, and never deliveries.
 - **Receipts:** a duplicate or late receipt is rejected; a receipt arriving after a Hold switch is still applied.
@@ -514,6 +548,7 @@ The independent economic review already covers input substitution, sanction seve
 - **Industrial capacity adjustment and persistent equipment shortages.** This includes the unexplained model C result: France's military-industry output fell to zero by week 104–156 while capacity grew, against about −55% under A and B. Real GDP followed, at −0.88% against −0.41% (EQUIPMENT.md, moderate shortage).
 - **Extreme military price inflation, and the interaction between sanctions and procurement.**
 - **Supply-chain adaptation and input substitution.**
+- **Treasury cash planning against undeliverable purchases** (found 2026-12-02, section 13). The engine borrows to hold `(1 + 4)` weeks of every planned purchase, including orders the market cannot fill, and draws on the central bank when the bond market cannot supply. Any large order in a shortage can do this, not only MIL-00R's.
 
 **Kept separate.** The E-18 reservation price stays an adapter safeguard; any permanent change to price formation is a decision for that review.
 
@@ -530,9 +565,10 @@ The independent economic review already covers input substitution, sanction seve
 - **Single economy, single scenario.** All evidence uses France and the draft.3 economy, except a small country in EQUIPMENT.md.
 - **Untraced results:**
   - the model C GDP result (section 9);
-  - the 5.4-point debt rise of the discarded variant, and the 7.4-point rise under the Land 57% basket (section 3);
+  - the 5.4-point debt rise of the discarded variant (section 3). The 7.4-point rise under the 57% basket is now traced (section 13);
   - the macroeconomic differences between baskets under a moderate shortage (section 3.4);
   - the cost of R-17's funding Hold (section 6).
+- **Paced orders.** The pacing factor (2) and probe (2%) are first values, not tuned.
 - **Nothing measured on an iPhone.**
 
 ## 11. Reproduce
@@ -548,6 +584,12 @@ node --experimental-strip-types docs/military/tools/mileco_scenarios.ts --study 
 ```bash
 node --experimental-strip-types docs/military/tools/mileco_scenarios.ts --study basket --jobs 4 --out docs/military/MIL-00R-data/basket-review.json --md docs/military/MIL-00R-data/BASKET-REVIEW.md
 ```
+
+```bash
+node --experimental-strip-types docs/military/tools/mileco_scenarios.ts --study calibration --jobs 4 --out docs/military/MIL-00R-data/basket-calibration.json --md docs/military/MIL-00R-data/BASKET-CALIBRATION.md
+```
+
+The calibration study has 62 runs and takes about three minutes.
 
 Each takes about a minute with four jobs. Each fails on an audit error, a non-repeatable run, or a failed Hold or pool check. The earlier studies (`revision2`, `readiness`, `review` and `mil00r_readiness_study.ts`) reproduce their committed outputs byte for byte.
 
@@ -590,3 +632,128 @@ Answers to the owner's five review questions. Approved decisions (E-17, E-18, R-
 **Recorded for playtesting, not for decision now:**
 - R-17's funding Hold weakened the army more than it saved money (section 6).
 - The reservation price is nominal. Indexing it to the GDP deflator would be a later rules version, needed only for long or high-inflation matches (section 5).
+
+## 13. Final basket calibration and the debt divergence (2026-12-02)
+
+**Evidence:** [BASKET-CALIBRATION.md](MIL-00R-data/BASKET-CALIBRATION.md). It has 62 runs on the unchanged economy engine, money and bond audits clean every week, and a repeat run that is identical. It includes a weekly debt trace for France.
+
+### 13.1 What caused the 7.36-point debt rise
+
+**Reproduced.** France, moderate shortage, 57% basket: gross debt was 124.92% of GDP at week 156, against 117.56% in the peacetime baseline (+7.36 points).
+
+**Mechanism, from the weekly trace:**
+1. Under the shortage, owed land equipment grows week after week.
+2. Military prices hover around the 4 × reservation price (E-18). In each week they dip below it (weeks 48, 68, 87, 108, 130 and 153), the **whole owed backlog is ordered at once**.
+3. The engine's treasury plans to pay for every order and keeps cash for the week's bills plus a four-week buffer: `cash target = planned spending × (1 + 4)`. It therefore borrows about five times the order's value.
+4. The market delivers only a small part. In week 153, 47.0 of orders were planned and 5.7 delivered and paid.
+5. The bond market cannot lend so much at once, so **the central bank lends the rest**. In week 153 the state borrowed 239.9, 122.2 of it from the central bank: about 7% of a year's GDP in one week.
+6. The unspent cash sits in the treasury and is repaid over the following weeks.
+7. **Each spike is larger than the last,** because the backlog keeps growing. Week 156 is three weeks after the week-153 spike, so the checkpoint caught it.
+
+**Decomposition at week 156:**
+- **57% against 33%:** gross debt +4.68 points of GDP. Of this, treasury cash held is +4.75 points and debt net of cash −0.06 points; smoothed GDP is 0.28% lower.
+- **57% against the peacetime baseline:** +7.36 points. Of this, +5.04 points is cash held and +2.32 points real net borrowing for the war (33% basket: +2.38).
+
+| Candidate cause | Finding |
+|---|---|
+| Actual new borrowing | Yes, gross. It is held as cash, not spent, and repaid later |
+| GDP denominator | Negligible: smoothed GDP 0.28% lower |
+| Interest | Small. Interest paid was 10.35% of a year's GDP over the war, against 10.24% with the 33% basket. No unpaid interest |
+| Stock-flow adjustment | Yes: borrowing matched by treasury cash. In week 153, cash change = borrowed − repaid + budget balance = 228.2 |
+| Accounting defect | **None found.** Money and bond audits are clean, and the weekly stock-flow identity holds. The reported debt includes central-bank loans by design. (A first version of the trace counted them twice; corrected.) |
+| Existing engine mechanism | **The treasury's precautionary cash target, plus central-bank lending to the state** when the bond market is short |
+| Sovereign default or restructuring | None: no default, missed-payment or bankruptcy event for France |
+
+### 13.2 Not specific to the 57% basket
+
+**It grows with the backlog:** the largest weekly rise of gross debt in the moderate shortage was 1.1 points with the 33% basket, 3.2 with the 43% and 7.2 with the 57%.
+
+**It appears everywhere:**
+- **Other countries, 57% basket, moderate shortage:** weekly rises of 4.1 to 10.8 points, and central-bank borrowing up to 18.2% of a year's GDP (United Kingdom).
+- **France's prolonged shortage:** a 9.0-point weekly rise, and central-bank borrowing of 7.9% of a year's GDP.
+
+It is a defect of **ordering the whole backlog at once**, against the engine's cash rule, not of the basket itself.
+
+### 13.3 Remedy: paced replacement orders (tested)
+
+**Rule:** each week a good is ordered up to this week's new obligations, plus the larger of 2% of what is owed and twice last week's delivery of that good.
+- It uses only the previous week's applied receipt (section 8.3).
+- It never changes what is owed, what is paid, or the E-18 reservation price.
+
+| France, 57% basket | Orders | Army at 156 | Debt, pp at 156 | Largest weekly debt rise, pp | Central-bank borrowing, % of a year's GDP |
+|---|---|---:|---:|---:|---:|
+| No shortage | All owed / paced | 75.1% / 75.1% | 2.09 / 2.09 | 0.11 / 0.11 | 0 / 0 |
+| Moderate shortage | All owed / paced | 46.2% / 44% | 7.36 / 1.96 | 7.18 / 0.36 | 9.69 / 0 |
+| Prolonged shortage | All owed / paced | 26.8% / 27.6% | 1.73 / 1.55 | 8.98 / 0.34 | 7.86 / 0 |
+| Shortage, then recovery | All owed / paced | 75% / 75% | 2.15 / 2.15 | 1.24 / 0.50 | 0 / 0 |
+
+**What pacing changes:**
+- It removes the spikes and the central-bank lending, and leaves debt no higher.
+- Its military cost is small: −2.2 points in the moderate shortage, because a smaller order wins less of the scarce output; nothing without a shortage or after recovery.
+- **With the AI rule,** pacing makes the AI resume a little later after supply returns, because deliveries build up again over a few weeks. Army at week 156: 62.9% against 66.2% after recovery, and 53.1% against 59.1% after two long shortages.
+
+**Recommendation.**
+- **Adopt pacing** as provisional versioned rules data (`orderPacing: { factor: 2, probeBp: 200 }`), built by the adapter from its ledger.
+- **Untested alternative:** make the economy plan treasury cash for replacement lines at the value expected to be delivered, without the four-week buffer. It keeps purchasing behaviour unchanged, but needs a treasury-planning rule inside the economy (including how the funded share treats the backlog). It is the option to revisit if playtests find pacing's ramp-up too slow.
+
+### 13.4 Comparative results: France, week 156
+
+| Scenario | Army: 33% / 43% / 57% | Waiting for equipment: 33% / 43% / 57% | Debt, pp: 33% / 43% / 57% | Real GDP %: 33% / 43% / 57% |
+|---|---|---|---|---|
+| Normal supply | 75.1% for all | 0 for all | 2.06 / 2.07 / 2.09 | −0.22 for all |
+| Moderate shortage | 72% / 50.7% / 46.2% | 11,494 / 88,443 / 110,348 | 2.68 / 2.26 / 7.36 (cash spike; 2.32 net) | −0.57 / −0.70 / −0.60 |
+| Prolonged shortage | 28.9% / 27.9% / 26.8% | 201,464 / 208,559 / 215,522 | 2.00 / 1.87 / 1.73 | −0.65 for all |
+| Shortage, then recovery | 75% for all | 0 for all | 2.11 / 2.12 / 2.15 | +0.10 / +0.11 / +0.12 |
+| Funding shortfall | 73% for all | 0 for all | −1.63 / −1.62 / −1.61 | −0.31 for all |
+
+[BASKET-CALIBRATION.md](MIL-00R-data/BASKET-CALIBRATION.md) has the values at weeks 52 and 104, recruits, credits, deliveries, industrial output and capacity, prices, spending and nominal GDP.
+
+**Reading:**
+- **The basket changes army strength only in a partial shortage of land equipment.** There the 57% basket, which needs the most equipment per replacement, is weakest.
+- **Without a shortage it doubles the war's demand on the military industry:** +0.82% output against +0.36%, at the same total cost.
+
+**Other countries.** Germany, the United Kingdom, Italy, Poland, Türkiye and the small country show the same pattern. Recovery restores every army.
+
+### 13.5 R-37 AI recruitment under the 57% basket
+
+Approved thresholds, unchanged. Results for France at week 156, the adaptive AI against continuous recruitment (a player who keeps recruiting):
+
+| Case | AI behaviour | Waiting peak | Army | Cost, % of a year's GDP |
+|---|---|---|---|---|
+| No shortage; 24-week shortage | Never holds | Same | Same | Same |
+| Prolonged shortage | One switch (week 51), Hold to the end | 49,682 against 215,522 | 28% against 26.8% | 0.59 against 1.47 |
+| Shortage, then recovery | Hold weeks 51–66 | 49,682 against 55,307 | 66.2% against 75% | 1.85 against 2.08 |
+| Two long shortages | Four switches; shortest spell 12 weeks | 49,519 against 58,904 | 59.1% against 74.8% | 1.70 against 2.13 |
+| Moderate shortage | Three switches; shortest spell 32 weeks | 37,680 against 123,549 | 43.3% against 46.2% | 1.85 against 2.47 |
+| Near the threshold | Two switches; one 66-week spell | 38,152 against 151,402 | 38.5% against 37.3% | 1.56 against 2.08 |
+| Funding shortfall (R-17) | Hold weeks 56–82 | 0 | 60.6% against 73% | 1.64 against 1.96 |
+| Exhausted pool | Pool used up first; no effect | Same | Same | Same |
+
+**Measured against the owner's criteria:**
+- **Avoids excessive unequipped personnel:** yes in lasting shortages, with three to four times fewer men waiting at the peak. In shortages that end, the peak comes before Hold takes effect and is only 10–16% lower.
+- **Reasonable effectiveness:** equal or better under lasting shortages; 9 to 16 points weaker by week 156 when supply returns, because intake skipped during Hold is never made up.
+- **Avoids unnecessary debt:** lower cost in every shortage.
+- **Resumes when appropriate:** about two weeks after supply returns.
+- **Avoids frequent switching:** at most four switches in three years, never shorter than 12 weeks.
+- **Every one of the AI's Hold weeks passed the preservation checks.** Human players keep full control.
+- **Thresholds:** no change is recommended. The post-recovery cost is the known trade-off of a rule that cannot see the future, and should be watched in playtests.
+
+### 13.6 Final recommendation
+
+**The 57% / 43% basket is suitable for the initial MIL-00R implementation.**
+- It keeps the approved total cost.
+- It buys only land equipment.
+- It is not a residual split.
+- Its results are reasonable in every country.
+
+**Blocking (must be in MIL-00R-ECONOMY before activation):** a remedy for the procurement-cash spikes. Ordering the whole backlog at once, against the engine's cash rule, makes gross debt and central-bank lending swing by several points of GDP in a week, for every basket and country. Paced orders (13.3) fix it; tested.
+
+**Acceptable provisional limitations:**
+- The shares come from the engine's default goods mix, not data.
+- Replacements are more exposed to land-industry shortages than under the 33% basket. This is economically consistent.
+- The AI is weaker after recovery.
+- R-17's funding Hold costs some army strength.
+- The pacing parameters are not tuned.
+- There is a small interest cost from carrying cash.
+
+**Recorded in ECO-REVIEW-01:** the engine's cash planning against undeliverable purchases, engine-wide (section 9).

@@ -359,9 +359,9 @@ The owner merged the atlas through MAP-01C. MAP-01D administrative region inspec
   - no detailed equipment model in MIL-00R.
 
   [Equipment taxonomy](docs/military/MIL-00R-EQUIPMENT-TAXONOMY.md)
-- [ ] Owner decision on the initial MIL-00R procurement basket (PR #49; do not merge before it):
-  - the engine-consistent land basket, 57% land equipment and 43% support (recommended);
-  - or the re-weighted land mix, 43% and 57%.
+- [x] Record provisional acceptance of the 57% / 43% replacement basket (2026-12-02): small arms 10.36%, munitions 20.73%, military vehicles 25.91%, civilian support 43%, as versioned rules data. [Basket](docs/military/MIL-00R-ECONOMY-DESIGN.md#35-selected-basket-provisionally-accepted-2026-12-02)
+- [x] Trace the 7.36-point debt divergence. It is treasury cash borrowed against undeliverable replacement orders, not new spending or an accounting defect. A paced-order remedy was tested. [Calibration](docs/military/MIL-00R-data/BASKET-CALIBRATION.md)
+- [ ] Owner final review of PR #49: the basket verification, the paced-order remedy (blocking for MIL-00R-ECONOMY) and the R-37 results under the 57% basket. Do not merge or start MIL-00R-ECONOMY before it. [Final calibration](docs/military/MIL-00R-ECONOMY-DESIGN.md#13-final-basket-calibration-and-the-debt-divergence-2026-12-02)
 - [ ] Later, separate: calibrate the standard establishment's equipment quantities for owner approval (MIL-ECO).
 - [ ] MIL-00R-ECONOMY (Claude, after the design PR merges), as one separate assignment:
   - the additive replacement-procurement and personnel-cost effects;
@@ -391,4 +391,5 @@ The owner merged the atlas through MAP-01C. MAP-01D administrative region inspec
   - supply-chain adaptation and input substitution;
   - the unexplained collapse of France's military-industry output under the separate-reserve model.
 
-  The temporary replacement reservation price (E-18) stays separate from any permanent engine change. [Evidence](docs/military/MIL-00R-ECONOMY-DESIGN.md#9-eco-review-01-approved-scope-extension-not-implemented-now)
+  The temporary replacement reservation price (E-18) stays separate from any permanent engine change.
+- [ ] Treasury cash planning against undeliverable purchases (found 2026-12-02). The engine borrows to hold five weeks of every planned purchase, including orders a short market cannot fill, and draws on the central bank when the bond market cannot supply. Review it engine-wide. MIL-00R handles its own orders with paced ordering. [Evidence](docs/military/MIL-00R-ECONOMY-DESIGN.md#9-eco-review-01-approved-scope-extension-not-implemented-now)
