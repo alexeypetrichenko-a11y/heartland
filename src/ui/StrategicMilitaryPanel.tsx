@@ -153,7 +153,7 @@ export function StrategicMilitaryPanel({ state, drafts, numbers, selected, setSe
               onChange={() => setSelected(chosen ? selected.filter(id => id !== unit.id) : [...selected, unit.id])}/>
             <DivisionFlag country={viewer} number={numbers.get(unit.id)}/>
             <span><strong>{unitName(unit.id)}</strong> · {region(unit.regionId)}
-            <small>{unit.strength.toLocaleString()} · {Math.round(100 * unit.strength / 25000)}% nominal · {unit.status}</small>
+            <small>{unit.strength.toLocaleString()} · {Math.round(100 * unit.strength / 25000)}% nominal · {unit.status}{unit.band && unit.band !== unit.status && ' · ' + unit.band}</small>
             {unit.engagementId && <small>Engaged at {region(unit.destination)}</small>}
             {pending && <small>Pending {labels[pending.action.kind]}</small>}
             {restrictions.has(unit.id) && <small>{restrictions.get(unit.id)}</small>}</span>

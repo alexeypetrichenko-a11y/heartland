@@ -164,3 +164,130 @@ test('France Weeks 4–6 at Nord-Ovest reproduce the checkpoint and distinguish 
       militarySelection(replay.game, 'fra', requested).map(d => ['recovering', d.strength]));
   }
 });
+
+test('v2 full-map fallback avoids a simultaneously contested province and preserves the Polish save and report', async () => {
+  const opening = startEuropeGame(runtime, 'pol');
+  assert.equal(opening.game.strategicLand, undefined);
+  const oldMatch = startStrategicLand(opening.game);
+  assert.equal(oldMatch.strategicLand!.rules, 'strategic-land-v1');
+  assert.throws(() => startStrategicLand(oldMatch, 'strategic-land-v2'), /new match/);
+  // Synthetic weakened garrisons on the actual 46-province movement graph. The package stays immutable.
+  const game = startStrategicLand(structuredClone(opening.game), 'strategic-land-v2');
+  const garrison = game.divisions.filter(d => d.regionId === 'deu-no');
+  assert.equal(garrison.length, 2);
+  garrison.forEach(d => { d.manpower = 6000; });
+  const primary = 'pol-pza-division-1', support = 'pol-pdz-division-1';
+  const attack = (unit: string, targetRegionId: string): CollectiveOrder => ({
+    id: unit, countryId: 'pol', week: 1, divisionIds: [unit], action: { kind: 'attack', targetRegionId },
+  });
+  const orders = [attack(primary, 'deu-no'), attack(support, 'deu-mo')];
+  const next = advanceGameWeek(runtime, game, opening.economy, [], [], orders);
+  assert.deepEqual(next.game, advanceGameWeek(runtime, game, opening.economy, [], [], [...orders].reverse()).game);
+  const exits = game.regions.find(r => r.id === 'deu-no')!.adjacentRegionIds;
+  assert.ok(exits.includes('deu-mo') && exits.includes('deu-nor'));
+  for (const defender of garrison) {
+    const survivor = next.game.divisions.find(d => d.id === defender.id)!;
+    assert.equal(survivor.regionId, 'deu-nor');
+    assert.equal(survivor.manpower, 6000);
+  }
+  assert.equal(next.game.regions.find(r => r.id === 'deu-no')!.ownerId, 'pol');
+  assert.ok(!readWeeklyReport(next.game, next.economy)!.militaryEvents.some(e => e.title.includes('Germany · Division')));
+  const front = next.game.strategicLand!.fronts[0];
+  const withdraw: CollectiveOrder = { id: 'exit', countryId: 'pol', week: next.game.week,
+    divisionIds: [support], action: { kind: 'disengage' } };
+  const drafts = { ...emptyDrafts(), collective: [withdraw] };
+  const save = await encodeGameSave(runtime, { ...next, drafts });
+  const restored = restoreGameSave(runtime, await decodeGameSave(save, async () => europe));
+  assert.deepEqual(restored.game.strategicLand, next.game.strategicLand);
+  assert.equal(restored.game.strategicLand!.rules, 'strategic-land-v2');
+  assert.deepEqual(restored.drafts, drafts);
+  assert.deepEqual(readWeeklyReport(restored.game, restored.economy), readWeeklyReport(next.game, next.economy));
+  const settled = advanceGameWeek(runtime, restored.game, restored.economy, [], [], restored.drafts.collective);
+  assert.deepEqual(settled, advanceGameWeek(runtime, next.game, next.economy, [], [], [withdraw]));
+  assert.ok(!settled.game.strategicLand!.fronts.some(f => f.id === front.id));
+
+  const failAfterMilitary: typeof api.advanceWeekTogether = input => {
+    const proposed = input.advanceGame(input.game);
+    assert.deepEqual(proposed, settled.game);
+    throw new Error('injected after v2 settlement');
+  };
+  assert.throws(() => advanceGameWeek({ ...runtime, api: { ...api, advanceWeekTogether: failAfterMilitary } },
+    restored.game, restored.economy, [], [], restored.drafts.collective), /injected after v2/);
+  assert.equal(await encodeGameSave(runtime, restored), save);
+
+  const envelope = JSON.parse(save);
+  for (const corrupt of [
+    (land: NonNullable<GameState['strategicLand']>) => { delete land.fronts[0].committed; },
+    (land: NonNullable<GameState['strategicLand']>) => { land.fronts[0].committed![support] = 0; },
+    (land: NonNullable<GameState['strategicLand']>) => { land.fronts[0].committed![support] = 25001; },
+    (land: NonNullable<GameState['strategicLand']>) => { land.fronts[0].committed![support] = 24999.5; },
+    (land: NonNullable<GameState['strategicLand']>) => { land.fronts[0].committed![primary] = 25000; },
+    (land: NonNullable<GameState['strategicLand']>) => { delete land.fronts[0].committed![support]; land.fronts[0].committed![primary] = 25000; },
+    (land: NonNullable<GameState['strategicLand']>) => { land.readiness[support].baseline = 25001; },
+    (land: NonNullable<GameState['strategicLand']>) => { land.rules = 'strategic-land-v1'; },
+    (land: NonNullable<GameState['strategicLand']>) => { land.rules = 'unknown' as never; },
+  ]) {
+    const data = JSON.parse(envelope.payload);
+    corrupt(data.game.strategicLand);
+    const payload = JSON.stringify(data);
+    const tampered = JSON.stringify({ ...envelope, payload, checksum: createHash('sha256').update(payload).digest('hex') });
+    await assert.rejects(() => decodeGameSave(tampered, async () => europe), /invalid|unsupported/i);
+  }
+});
+
+test('v2 SAVE-01 before and after suspended closure preserves the report, recovery and rematch conditions', async () => {
+  const opening = startEuropeGame(runtime, 'fra');
+  let session = { ...opening, game: startStrategicLand(opening.game, 'strategic-land-v2') };
+  while (session.game.week < 6) session = advanceGameWeek(runtime, session.game, session.economy, []);
+  const attack = coordinated(session.game, 'frontier', [division(1), division(2)], { kind: 'attack', targetRegionId: 'deu-bw' });
+  session = advanceGameWeek(runtime, session.game, session.economy, [], [], [attack]);
+  const front = session.game.strategicLand!.fronts[0];
+  front.suspended = 6;
+  front.blocked[0] = 3;
+  session.game.divisions.find(d => d.id === division(1))!.manpower = 14500;
+  const leave = coordinated(session.game, 'individual-exit', [division(1)], { kind: 'disengage', fallbackRegionId: 'fra-idf' });
+  const before = await encodeGameSave(runtime, { ...session, drafts: { ...emptyDrafts(), collective: [leave] } });
+  const load = async (record: string) => restoreGameSave(runtime, await decodeGameSave(record, async () => europe));
+  const resumed = await load(before);
+  const closed = advanceGameWeek(runtime, session.game, session.economy, [], [], [leave]);
+  const replay = advanceGameWeek(runtime, resumed.game, resumed.economy, [], [], resumed.drafts.collective);
+  const encode = (match: typeof closed) => encodeGameSave(runtime, { ...match, drafts: emptyDrafts() });
+  const after = await encode(closed);
+  assert.equal(await encode(replay), after);
+  const restored = await load(after);
+  const report = readWeeklyReport(restored.game, restored.economy)!;
+  assert.deepEqual(report, readWeeklyReport(closed.game, closed.economy));
+  const closure = report.militaryEvents.filter(e => e.title.includes('engagement ended'));
+  assert.equal(closure.length, 1);
+  assert.match(closure[0].message, /hold their positions.*No territory changed hands.*not resume automatically.*new order/);
+  assert.equal(closure[0].engagementId, undefined);
+  assert.deepEqual(restored.game.regions, resumed.game.regions);
+  assert.deepEqual(restored.game.divisions.map(d => d.manpower), resumed.game.divisions.map(d => d.manpower));
+  assert.deepEqual(restored.game.strategicLand!.rematches, closed.game.strategicLand!.rematches);
+  assert.equal(restored.game.strategicLand!.readiness[division(1)].eligibleWeek, 9);
+  const renewed = coordinated(restored.game, 'fresh-order', [division(2)], attack.action);
+  assert.deepEqual(stageCollective(restored.game, [], renewed).reasons, []);
+  const again = advanceGameWeek(runtime, restored.game, restored.economy, [], [], [renewed]);
+  assert.equal(again.game.strategicLand!.fronts[0].committed![division(2)], restored.game.divisions.find(d => d.id === division(2))!.manpower);
+  assert.equal(await encode(again), await encode(advanceGameWeek(runtime, closed.game, closed.economy, [], [], [renewed])));
+
+  // Rechecksum malformed snapshots so corruption is caught by semantic validation.
+  const envelope = JSON.parse(after);
+  type Land = NonNullable<GameState['strategicLand']>;
+  for (const corrupt of [
+    (land: Land) => { land.rules = 'strategic-land-v1'; },
+    (land: Land) => { delete land.rematches; },
+    (land: Land) => { land.rematches![0].suspendedWeek = restored.game.week; },
+    (land: Land) => { land.rematches![0].withdrawalOrigins = [['unknown'], []]; },
+    (land: Land) => { land.rematches!.push(land.rematches![0]); },
+    (land: Land) => { land.events.find(e => e.kind === 'suspension-closed')!.countryId = 'ita'; },
+    (land: Land) => { land.events.find(e => e.kind === 'suspension-closed')!.amount = 42; },
+    (land: Land) => { land.events = land.events.filter(e => !(e.kind === 'suspension-closed' && e.countryId === 'deu')); },
+  ]) {
+    const data = JSON.parse(envelope.payload);
+    corrupt(data.game.strategicLand);
+    const payload = JSON.stringify(data);
+    await assert.rejects(() => load(JSON.stringify({ ...envelope, payload, checksum: createHash('sha256').update(payload).digest('hex') })), /invalid|incomplete/i);
+  }
+  assert.equal(await encode(closed), after);
+});

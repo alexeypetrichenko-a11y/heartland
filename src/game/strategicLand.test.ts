@@ -8,9 +8,9 @@ import type { GameState } from './models.ts';
 import { emptyDrafts } from './playerDrafts.ts';
 import { decodeGameSave, encodeGameSave, restoreGameSave } from './saveFormat.ts';
 import { selectCountry } from './selectCountry.ts';
-import { militaryEvents, militarySelection, resolveStrategicLand, stageCollective, startStrategicLand, type CollectiveAction, type CollectiveOrder } from './strategicLand.ts';
+import { militaryEvents, militarySelection, resolveStrategicLand, stageCollective, startStrategicLand, STRATEGIC_LAND, STRATEGIC_LAND_V2, type LandRulesId, type CollectiveAction, type CollectiveOrder } from './strategicLand.ts';
 
-function fixture(attackers: number, defenders: number, strength = 25000) {
+function fixture(attackers: number, defenders: number, strength = 25000, rules: LandRulesId = STRATEGIC_LAND) {
   const game = selectCountry(createInitialState(), 'alden');
   game.regions[1].adjacentRegionIds.push('amber-plain');
   game.regions[2].adjacentRegionIds.push('reed-coast');
@@ -18,7 +18,7 @@ function fixture(attackers: number, defenders: number, strength = 25000) {
     ...Array.from({ length: attackers }, (_, i) => ({ ...game.divisions[0], id: `a${i}`, regionId: i % 2 ? 'reed-coast' : 'alden-vale', manpower: strength })),
     ...Array.from({ length: defenders }, (_, i) => ({ ...game.divisions[1], id: `d${i}`, manpower: strength })),
   ];
-  return startStrategicLand(game);
+  return startStrategicLand(game, rules);
 }
 
 function order(game: GameState, ids: string[], action: CollectiveAction = { kind: 'attack', targetRegionId: 'amber-plain' }): CollectiveOrder {
@@ -33,12 +33,12 @@ for (const [a, d, rounds, lossesA, lossesD, capture] of [
   [1, 1, 7, 5583, 4102, false], [1, 2, 4, 5480, 2372, false], [1, 3, 4, 5480, 2367, false],
   [2, 2, 7, 11166, 8204, false], [3, 1, 4, 3132, 5480, true], [3, 2, 6, 9351, 11078, true],
 ] as const) {
-  test(`approved multi-origin calibration ${a} vs ${d}`, () => {
+  for (const rules of [STRATEGIC_LAND, STRATEGIC_LAND_V2] as const) test(`${rules} approved multi-origin calibration ${a} vs ${d}`, () => {
     for (const invert of [false, true]) {
-      let game = fixture(a, d);
+      let game = fixture(a, d, 25000, rules);
       if (invert) {
         game = { ...game, strategicLand: undefined, divisions: game.divisions.map(unit => ({ ...unit, id: `renamed-${unit.id}` })).reverse() };
-        game = startStrategicLand(game);
+        game = startStrategicLand(game, rules);
       }
       const attackers = game.divisions.filter(unit => unit.ownerId === 'alden').map(unit => unit.id);
       const command = attackers.map(id => order(game, [id]));
@@ -148,9 +148,9 @@ test('active checkpoint and collective drafts replay with atomic economy settlem
   );
 });
 
-test('surrender is symmetric and surviving personnel are distinct from casualties', () => {
+for (const rules of [STRATEGIC_LAND, STRATEGIC_LAND_V2] as const) test(rules + ' surrender is symmetric and surviving personnel are distinct from casualties', () => {
   for (const attackerTrapped of [false, true]) {
-    let game = fixture(attackerTrapped ? 1 : 3, attackerTrapped ? 3 : 1);
+    let game = fixture(attackerTrapped ? 1 : 3, attackerTrapped ? 3 : 1, 25000, rules);
     if (!attackerTrapped) game.regions[2].adjacentRegionIds = ['alden-vale', 'reed-coast', 'cedar-basin'];
     const attackers = game.divisions.filter(d => d.ownerId === 'alden').map(d => d.id);
     game = week(game, [order(game, attackers)]);
@@ -167,9 +167,11 @@ test('surrender is symmetric and surviving personnel are distinct from casualtie
   }
 });
 
-test('suspended checkpoint preserves survivors, then resolves a reopened route before renewed orders', async () => {
+for (const rules of [STRATEGIC_LAND, STRATEGIC_LAND_V2] as const) test(rules + ' suspended checkpoint preserves survivors, then resolves a reopened route before renewed orders', async () => {
   const runtime = { api, startingSave: readFileSync(new URL('../../economy-engine/scenarios/fictional-week1.economy.json', import.meta.url), 'utf8') };
-  let game = startStrategicLand(selectCountry(createInitialState(), 'alden'));
+  const opening = selectCountry(createInitialState(), 'alden');
+  if (rules === STRATEGIC_LAND_V2) for (const unit of opening.divisions) unit.manpower = 25000;
+  let game = startStrategicLand(opening, rules);
   let economy = startEconomy(runtime, game);
   ({ game, economy } = advanceGameWeek(runtime, game, economy, [], [], [order(game, ['alden-first'])]));
   const front = game.strategicLand!.fronts[0];
@@ -239,7 +241,7 @@ test('displaced units can withdraw to a friendly region without reopening a sett
   assert.equal(withdrawn.strategicLand!.readiness.a0.eligibleWeek, 3);
 });
 
-test('synthetic sustained load preserves simultaneous fronts across checkpoint and repeated rotations', async t => {
+for (const rules of [STRATEGIC_LAND, STRATEGIC_LAND_V2] as const) test(rules + ' synthetic sustained load preserves simultaneous fronts across checkpoint and repeated rotations', async t => {
   const roster = selectCountry(createInitialState(), 'alden');
   const frontCount = 8;
   const additions = Array.from({ length: frontCount }, (_, index) => {
@@ -264,7 +266,7 @@ test('synthetic sustained load preserves simultaneous fronts across checkpoint a
   });
   roster.regions.push(...additions.flatMap(part => part.regions));
   roster.divisions.push(...additions.flatMap(part => part.units));
-  let game = startStrategicLand(roster);
+  let game = startStrategicLand(roster, rules);
   const started = performance.now();
   const attack = (ids: string[], targetRegionId: string) => order(game, ids, { kind: 'attack', targetRegionId });
   game = week(game, additions.flatMap(part => [attack(part.initial, part.target), attack(part.blockers, part.exit)]));
@@ -311,7 +313,7 @@ test('synthetic sustained load preserves simultaneous fronts across checkpoint a
     }
     for (const unit of game.divisions) {
       assert.ok(unit.manpower <= previous.divisions.find(prior => prior.id === unit.id)!.manpower);
-      assert.equal(game.strategicLand!.readiness[unit.id].baseline, roster.divisions.find(opening => opening.id === unit.id)!.manpower);
+      assert.equal(game.strategicLand!.readiness[unit.id].baseline, rules === STRATEGIC_LAND_V2 ? 25000 : roster.divisions.find(opening => opening.id === unit.id)!.manpower);
     }
   }
   assert.ok(activeWeeks >= 7);

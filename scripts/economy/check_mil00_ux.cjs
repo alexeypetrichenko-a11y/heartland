@@ -288,6 +288,11 @@ async function checkCommands(page, name) {
   assert.match(await bundle.innerText(), /Disengage/);
   assert.deepEqual((await bundle.innerText()).match(/Division \d+/g), ['Division 12']);
   await button(page, 'World').tap();
+  // A checkpoint restore can still be fitting France after returning to World.
+  // Compare the same camera footprint before and after toggling the order layer.
+  await button(page, 'Home territory').tap();
+  await page.waitForFunction(() => Number(document.querySelector('.geo-counters')?.dataset.markerVisible) === 15 &&
+    document.querySelector('.atlas-viewport')?.dataset.flying === 'false');
   await overlay(page, 'withdraw');
   const individual = await report(page, 3, /disengaged as ordered/);
   assert.deepEqual(individual.match(/Division \d+ disengaged as ordered/g), ['Division 12 disengaged as ordered']);
@@ -400,7 +405,9 @@ async function benchmarks(browser) {
       await page.route(url, route => route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>Local performance test</title>' }));
       await page.goto(url);
       await page.addScriptTag({ content: code });
-      const [result] = await page.evaluate(h => Mil00Benchmark.browserBenchmarkStrategicLand(h), heavy);
+      const rules = process.argv.includes('--land-v2') ? 'strategic-land-v2' : 'strategic-land-v1';
+      const [result] = await page.evaluate(([mode, id]) => Mil00Benchmark.browserBenchmarkStrategicLand(mode, id), [heavy, rules]);
+      assert.equal(result.rules, rules);
       assert.equal(result.weeks, 156);
       assert.equal(result.zones, 61);
       assert.equal(result.divisions, 90);

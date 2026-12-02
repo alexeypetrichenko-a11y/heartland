@@ -499,21 +499,25 @@ Historical first implementation/validation follows. The physical-iPhone-feedback
   - one recovery week;
   - no extra effectiveness penalties.
 
-  Symmetry, informational strength bands, no independent morale/fatigue and deferral of overrun are also explicitly approved. B1 and national Hold are approved for future recovery. Neither v2 nor recovery is implemented; strategic matches use `strategic-land-v1` and legacy matches retain legacy rules. The owner approved joint activation for new matches only, distinct Recruitment/Refit Hold wording, E-14 model B and B1 defaults including provisional 0.6 recurring cost. See [final decision matrix and handoff](docs/military/MIL-00R-FINAL.md). Design approval and squash merge authorization recorded in PR #44; no production implementation in that PR. [Readiness and retreat](docs/military/MIL-00R-READINESS.md)
+  The owner approved symmetric rules, informational strength bands, B1 recovery, national Hold and joint activation for new matches. The recovery design distinguishes Recruitment Hold from Refit Hold and uses E-14 model B with the provisional 0.6 recurring cost. Overrun, independent fatigue and morale remain deferred. [Final decision matrix](docs/military/MIL-00R-FINAL.md) · [Readiness and retreat](docs/military/MIL-00R-READINESS.md)
+
+  MIL-00R-LAND implements the v2 resolver for isolated testing. The owner approved closing a suspended front at held positions. The final verification covers its report, rematch restrictions and save replay. Physical v2 acceptance is deferred to complete MIL-00R integration. The MIL-00-UX review picker uses v1. Joint new-match activation awaits recovery integration and owner acceptance. [Land implementation](docs/military/MIL-00R-LAND.md)
 - The owner approved four economic refinements (2026-12-01):
   - **E-17:** replacement equipment counted in delivered physical quantities at match-start reference prices, with no substitution between goods;
   - **E-18:** a provisional 4× reservation price for replacement equipment;
   - **R-37:** AI Recruitment: Hold while trained men wait for equipment;
   - **the ECO-REVIEW-01 scope extension.**
 
-  [MIL-00R-ECONOMY-DESIGN.md](docs/military/MIL-00R-ECONOMY-DESIGN.md) specifies them and the contract between the economy engine and the recovery adapter. It is a review-only design; nothing is implemented. An AI-recruitment study of 17 runs on the unchanged economy engine found:
-  - the AI never holds during short shortages;
-  - under a lasting shortage it holds once, saving money and workers;
-  - it ends weaker when supply returns. [AI recruitment study](docs/military/MIL-00R-data/AI-RECRUITMENT.md)
-- **Final review of PR #49** (synchronised with main `8a53f76`). A 26-run basket and hysteresis study found:
-  - **What matters is the land equipment each replacement needs,** not the aircraft and naval purchases. Keeping it at its studied level while dropping aircraft and naval goods ("Land 33%", recommended) leaves military results within 1.2 points. Moving their share onto land goods weakens the army under a moderate shortage to 46–51%, against 72–73%.
-  - **The AI hysteresis prevents weekly switching near the threshold:** 3 switches against 9.
-  - **Still open:** the basket composition and the R-37 thresholds. [Basket and hysteresis study](docs/military/MIL-00R-data/BASKET-REVIEW.md)
+  On 2026-12-02 the owner also approved:
+  - the AI hysteresis thresholds;
+  - the atomic post-settlement receipt contract, with equipment available from the following week;
+  - synchronisation with main.
+
+  The "Land 33%" procurement basket was not approved. [MIL-00R-ECONOMY-DESIGN.md](docs/military/MIL-00R-ECONOMY-DESIGN.md) specifies the approved rules and the contract between the economy engine and the recovery adapter (review-only; nothing implemented). Supporting studies on the unchanged economy engine:
+  - [delivery models and national Hold](docs/military/MIL-00R-data/EQUIPMENT.md);
+  - [AI recruitment](docs/military/MIL-00R-data/AI-RECRUITMENT.md);
+  - [baskets and hysteresis](docs/military/MIL-00R-data/BASKET-REVIEW.md).
+- **Land equipment taxonomy review in PR #49.** A future-compatible equipment taxonomy and the procurement basket are open owner decisions. PR #49 must not merge until the owner has reviewed them. [Equipment taxonomy](docs/military/MIL-00R-EQUIPMENT-TAXONOMY.md)
 
 ## GEO-01 — Unified geography
 
@@ -527,15 +531,6 @@ Historical first implementation/validation follows. The physical-iPhone-feedback
 
 ## MIL-00-UX — Collective military orders
 
-- MIL-00-UX was reviewed after physical GEO-01 acceptance. Its acceptance criteria cover coordinated orders, atomic validation and the shared World/Military selection. The owner passed 12 of 13 physical iPhone checks at `bce360d`. Individual disengagement was then retested after correcting a shortcut that widened the selection.
-- **Accepted on 2026-12-01.** At `4c4fb59` the owner passed all four targeted individual-disengagement retests on the physical iPhone:
-  - the selection remained Division 12 only;
-  - the pending order contained only 12;
-  - 12 withdrew with 22,090 PE;
-  - 13 and 14 continued with 42,855 PE combined.
-
-  All 13 acceptance criteria are passed. PR #47 was squash-merged at `8a53f7638ed06920ad996ff0e885774ce5cb0792`.
-  - General simplification is deferred to UX-FINAL issue #48, and the accepted GEO-01 residual jumps are unchanged.
-  - Matches still use `strategic-land-v1` (review only, with no `strategic-land-v2` activation), and legacy saves are preserved. HOME-01 is deferred and the separate MIL-01A work remains in PR #39. [Approved MIL-00-UX criteria](docs/military/MIL-00-DESIGN.md#mil-00-ux-acceptance-criteria-for-collective-orders)
+- The owner passed all 13 MIL-00-UX checks on iPhone SE 2022, iOS 26.2 Safari. At `4c4fb59`, Prepare disengagement and Pending orders both contained only division 12. It withdrew with 22,090 PE. Divisions 13 and 14 continued with 42,855 PE combined. PR #47 was squash-merged at `8a53f7638ed06920ad996ff0e885774ce5cb0792`. General simplification remains in UX-FINAL #48. [Acceptance report](docs/military/MIL-00-UX.md#physical-acceptance-and-individual-disengagement)
 
 - The isolated draft.3 review exposes the five collective commands, shared numbered formations, continuing engagements, authorized reports and a tab-memory SAVE-01 checkpoint. [Owner checklist and verification](docs/military/MIL-00-UX.md)
