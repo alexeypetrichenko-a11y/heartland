@@ -351,12 +351,18 @@ The owner merged the atlas through MAP-01C. MAP-01D administrative region inspec
   - synchronisation with main.
 
   The "Land 33%" basket was not approved. [Final review](docs/military/MIL-00R-ECONOMY-DESIGN.md#12-final-review-2026-12-01)
-- [ ] Owner review of the land equipment taxonomy and the procurement basket (PR #49; do not merge before this review):
-  - the architecture choice (A aggregated, B economy categories, C adapter);
-  - the phased plan;
-  - the initial MIL-00R basket.
+- [x] Record the owner direction on land equipment (2026-12-02):
+  - architecture C;
+  - one standard combined-arms establishment for every land division (25,000 PE; small arms, main battle tanks, armoured personnel carriers and infantry fighting vehicles, artillery, military transport, ground-based air defence, munitions), with quantities subject to separate calibration;
+  - the catalogue and establishment as versioned rules data;
+  - no specialised division types now;
+  - no detailed equipment model in MIL-00R.
 
   [Equipment taxonomy](docs/military/MIL-00R-EQUIPMENT-TAXONOMY.md)
+- [ ] Owner decision on the initial MIL-00R procurement basket (PR #49; do not merge before it):
+  - the engine-consistent land basket, 57% land equipment and 43% support (recommended);
+  - or the re-weighted land mix, 43% and 57%.
+- [ ] Later, separate: calibrate the standard establishment's equipment quantities for owner approval (MIL-ECO).
 - [ ] MIL-00R-ECONOMY (Claude, after the design PR merges), as one separate assignment:
   - the additive replacement-procurement and personnel-cost effects;
   - physical delivery receipts;

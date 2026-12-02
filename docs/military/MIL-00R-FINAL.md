@@ -86,14 +86,24 @@ The owner approved the following after reviewing the real-economy equipment stud
 | Receipt timing | An atomic post-settlement step in the weekly turn applies each receipt and its funding correction. Deliveries settled in week W equip replacements from week W+1, and saves never hold a pending receipt (MIL-00R-ECONOMY-DESIGN.md section 8.3) | **Approved** |
 | "Land 33%" basket | Land equipment 33%, civilian support 67% of the replacement cost | **Not approved.** The 67% was a balancing figure |
 
-**Still open (PR #49 is not to be merged before the owner's review):** the land equipment taxonomy and the procurement basket.
-- **Analysis:** [MIL-00R-EQUIPMENT-TAXONOMY.md](MIL-00R-EQUIPMENT-TAXONOMY.md).
-- **Recommended architecture:** C (aggregated production, detailed equipment through a future adapter), in phases.
-- **Recommended initial basket:** the engine-consistent land basket, 57% land equipment and 43% civilian support, both from the engine's own mix.
+**Owner direction 2026-12-02: standardised land divisions** ([MIL-00R-EQUIPMENT-TAXONOMY.md](MIL-00R-EQUIPMENT-TAXONOMY.md)):
+
+| ID | Rule | Status |
+|---|---|---|
+| Land establishment | Every land division follows one standard combined-arms establishment: 25,000 PE; small arms; main battle tanks; armoured personnel carriers and infantry fighting vehicles; artillery; military transport vehicles; ground-based air defence; munitions | **Approved** (composition). Equipment quantities subject to separate calibration and owner approval |
+| Equipment architecture | C: aggregated economic production, with a future detailed military equipment catalogue. The catalogue and the establishment are versioned rules data, so specialised division types can be added later without redesigning the economy | **Approved** |
+| Specialised division types | Infantry, mechanised, armoured and others | **Deferred**; not introduced now |
+| Detailed equipment model | Not in the current MIL-00R milestone. Future MIL-ECO work must: separate personnel and equipment losses; track availability by category; support production, procurement, replacement and upgrades; distribute equipment automatically by refit priority; avoid player micromanagement | **Deferred to MIL-ECO** |
+
+These change no approved combat mechanics, scenario packages or existing saves.
+
+**Still open (PR #49 is not to be merged before the owner's review): the initial MIL-00R procurement basket.**
+- **Recommended:** the engine-consistent land basket, 57% land equipment and 43% civilian support, both from the engine's own mix.
 - **Alternative:** the re-weighted land mix, 43% and 57%.
 - **Common to every option:**
   - no aircraft or naval goods;
   - the approved total cost (R-7);
+  - every land category bought through the aggregated goods `small_arms`, `munitions` and `military_vehicles`;
   - shares derived from the economy configuration at match creation, never stored as a percentage.
 
 **Relation to E-14 B.**

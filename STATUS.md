@@ -517,7 +517,11 @@ Historical first implementation/validation follows. The physical-iPhone-feedback
   - [delivery models and national Hold](docs/military/MIL-00R-data/EQUIPMENT.md);
   - [AI recruitment](docs/military/MIL-00R-data/AI-RECRUITMENT.md);
   - [baskets and hysteresis](docs/military/MIL-00R-data/BASKET-REVIEW.md).
-- **Land equipment taxonomy review in PR #49.** A future-compatible equipment taxonomy and the procurement basket are open owner decisions. PR #49 must not merge until the owner has reviewed them. [Equipment taxonomy](docs/military/MIL-00R-EQUIPMENT-TAXONOMY.md)
+- **Land equipment direction (owner, 2026-12-02).**
+  - **Architecture C:** aggregated economic production, with a future detailed equipment catalogue as versioned rules data.
+  - **One establishment.** Every land division follows one standard combined-arms establishment (25,000 PE and seven equipment categories). Quantities await separate calibration.
+  - **Deferred:** specialised division types; the detailed equipment model (MIL-ECO).
+  - **Still open in PR #49:** the initial MIL-00R procurement basket. PR #49 must not merge before that decision. [Equipment taxonomy](docs/military/MIL-00R-EQUIPMENT-TAXONOMY.md)
 
 ## GEO-01 — Unified geography
 

@@ -5,7 +5,8 @@
 **Owner decisions, 2026-12-02:**
 - **Approved:** the AI hysteresis thresholds (section 6) and the atomic post-settlement receipt contract with equipment available from the following week (section 8.3).
 - **Not approved:** the "Land 33%" basket (section 3.4).
-- **Open, with the land equipment taxonomy:** the procurement basket. See [MIL-00R-EQUIPMENT-TAXONOMY.md](MIL-00R-EQUIPMENT-TAXONOMY.md); PR #49 is not to be merged before the owner reviews it. The owner has approved four refinements of the MIL-00R economy. This document:
+- **Land equipment direction:** architecture C, and one standard combined-arms establishment for every land division, with no specialised types now and no detailed equipment model in MIL-00R. See [MIL-00R-EQUIPMENT-TAXONOMY.md](MIL-00R-EQUIPMENT-TAXONOMY.md).
+- **Still open:** the initial procurement basket. PR #49 is not to be merged before the owner decides it. The owner has approved four refinements of the MIL-00R economy. This document:
 - specifies them;
 - records the evidence;
 - sets the implementation contract between the economy engine and the game-side recovery adapter.
@@ -118,7 +119,7 @@ In the draft.3 configuration the goods are:
 
 ### 3.4 Recommendation of 2026-12-01: "Land 33%" (not approved on 2026-12-02)
 
-**Superseded.** The owner did not approve this basket. The 67% civilian share was a balancing figure (the remainder of R-7's cost), not an economic derivation. The open basket decision is in [MIL-00R-EQUIPMENT-TAXONOMY.md](MIL-00R-EQUIPMENT-TAXONOMY.md) section 7, which recommends the engine-consistent land basket (57% land equipment, 43% civilian support). The evidence above remains valid. The text below is kept as the record.
+**Superseded.** The owner did not approve this basket. The 67% civilian share was a balancing figure (the remainder of R-7's cost), not an economic derivation. The open basket decision is in [MIL-00R-EQUIPMENT-TAXONOMY.md](MIL-00R-EQUIPMENT-TAXONOMY.md) section 8, which recommends the engine-consistent land basket (57% land equipment, 43% civilian support). The evidence above remains valid. The text below is kept as the record.
 
 **Adopt "Land 33%":**
 1. **Required equipment:** small arms, munitions and military vehicles, the land goods of the engine's military goods mix (33% of the approved one-time cost in draft.3).
@@ -583,7 +584,8 @@ Answers to the owner's five review questions. Approved decisions (E-17, E-18, R-
 **Decisions after the review (2026-12-02):**
 1. **The R-37 thresholds: approved** as initial playtest values. Entry above 100% of the depot target; resume at or below 50% after at least 4 weeks on Hold; 4 fully funded weeks for R-17's funding Hold.
 2. **The one-week receipt contract of section 8.3: approved.** An atomic post-settlement step in `advanceGameWeek`, with equipment available from the following week.
-3. **Still open:** the procurement basket and the land equipment taxonomy, PR #49's remaining review.
+3. **Land equipment direction: decided.** Architecture C and one standard combined-arms establishment for all land divisions (MIL-00R-EQUIPMENT-TAXONOMY.md).
+4. **Still open:** the initial MIL-00R procurement basket, PR #49's remaining decision.
 
 **Recorded for playtesting, not for decision now:**
 - R-17's funding Hold weakened the army more than it saved money (section 6).
