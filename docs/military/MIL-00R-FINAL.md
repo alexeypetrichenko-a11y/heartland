@@ -78,17 +78,23 @@ The owner approved the following after reviewing the real-economy equipment stud
 | R-37 | AI recruitment adapts to equipment availability: Recruitment: Hold while trained replacements waiting for equipment exceed the trained-reserve (depot) target. Hold keeps cohorts, reserves, credits, obligations, recurring costs and the remaining pool. AI only; human players may keep recruiting | **Approved** |
 | E-16 / ECO-REVIEW-01 | Scope extended to: military price formation; elasticity; inelastic procurement demand; capacity adjustment; persistent shortages; extreme military inflation, including the observed 136-fold rise; sanctions and procurement; supply-chain adaptation and input substitution; the France–Poland divergence | **Approved future study; not implemented now** |
 
-**Not yet decided: open technical decisions in MIL-00R-ECONOMY-DESIGN.md (section 12).**
-- **Procurement basket. Unresolved; not an approved gameplay parameter.**
-  - **Recommended ("Land 33%"):**
-    - small arms, munitions and military vehicles, bought as physical quantities at their own share of the engine's military goods mix (33% of the one-time cost in draft.3), all required for a set;
-    - the aircraft and naval share moves to civilian support goods (value order and backlog);
-    - the approved total cost (R-7) is unchanged.
-  - **Alternative:** the original proposal of this PR (all five military-industry goods bought, three required).
-  - **Common to both:** nothing is stored as a percentage. The shares come from the economy configuration at match creation, and the set quantities and reference prices are saved.
-  - **Evidence:** [BASKET-REVIEW.md](MIL-00R-data/BASKET-REVIEW.md).
-- **R-37 thresholds** (provisional rules data): Hold above 100% of the depot target; resume at or below 50% after at least 4 weeks on Hold; R-17's funding Hold resumes after 4 fully funded weeks. Without this hysteresis, the AI switched 9 times, in spells as short as one week, near the threshold.
-- **Receipt timing.** An atomic post-settlement step in the weekly turn applies the receipt and the funding correction. Deliveries settled in week W equip replacements from week W+1, and saves never hold a pending receipt (MIL-00R-ECONOMY-DESIGN.md section 8.3).
+**Approved 2026-12-02** (in addition to the table above):
+
+| ID | Rule | Status |
+|---|---|---|
+| R-37 thresholds | Hold above 100% of the depot target; resume at or below 50% after at least 4 weeks on Hold; R-17's funding Hold resumes after 4 fully funded weeks | **Approved** (provisional rules data for playtests) |
+| Receipt timing | An atomic post-settlement step in the weekly turn applies each receipt and its funding correction. Deliveries settled in week W equip replacements from week W+1, and saves never hold a pending receipt (MIL-00R-ECONOMY-DESIGN.md section 8.3) | **Approved** |
+| "Land 33%" basket | Land equipment 33%, civilian support 67% of the replacement cost | **Not approved.** The 67% was a balancing figure |
+
+**Still open (PR #49 is not to be merged before the owner's review):** the land equipment taxonomy and the procurement basket.
+- **Analysis:** [MIL-00R-EQUIPMENT-TAXONOMY.md](MIL-00R-EQUIPMENT-TAXONOMY.md).
+- **Recommended architecture:** C (aggregated production, detailed equipment through a future adapter), in phases.
+- **Recommended initial basket:** the engine-consistent land basket, 57% land equipment and 43% civilian support, both from the engine's own mix.
+- **Alternative:** the re-weighted land mix, 43% and 57%.
+- **Common to every option:**
+  - no aircraft or naval goods;
+  - the approved total cost (R-7);
+  - shares derived from the economy configuration at match creation, never stored as a percentage.
 
 **Relation to E-14 B.**
 - E-17 keeps model B (cumulative proportional delivery credits) and changes only how deliveries are measured.

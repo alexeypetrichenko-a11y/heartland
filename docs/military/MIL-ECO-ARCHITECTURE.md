@@ -204,6 +204,12 @@ If the recruits are **above funded strength** (a mobilised reserve or new divisi
 | Save and performance | Five numbers per country | Dozens per country, per division | Ten numbers per country |
 | Risk | Little distinction between kinds of land equipment | Micromanagement, data gaps, long calibration | Generation effects need bounding |
 
+**Update (2026-12-02, review only).** [MIL-00R-EQUIPMENT-TAXONOMY.md](MIL-00R-EQUIPMENT-TAXONOMY.md) proposes a land taxonomy of nine categories:
+- small arms, munitions, main battle tanks, armoured personnel carriers and infantry fighting vehicles, artillery, military transport, ground-based air defence;
+- military aircraft and naval vessels.
+
+It compares three architectures (aggregated goods; categories in the economy; aggregated production with a detailed military-side item catalogue) and recommends the third, in phases. E1 and E3 below fit inside it. It is not approved.
+
 **Recommendation: E1 in MIL-ECO-01 and MIL-ECO-02, the generation index (E3) in MIL-ECO-04.** Divisions do not hold individual equipment: a division needs an equipment complement per PE (small arms and military vehicles), and the country's inventory covers its divisions as a share. This avoids division-level micromanagement and keeps the combat engine's single strength input until the owner decides otherwise.
 
 ### 5.3 Contracts, suppliers, backlogs and delivery delays

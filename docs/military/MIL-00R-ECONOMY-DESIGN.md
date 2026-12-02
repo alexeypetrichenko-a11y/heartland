@@ -1,6 +1,11 @@
 # MIL-00R-ECONOMY-DESIGN · Physical delivery receipts and procurement safeguards
 
-**Review only, 2026-12-01; synchronised with main `8a53f76` (MIL-00-UX accepted). No production code.** The owner has approved four refinements of the MIL-00R economy. This document:
+**Review only; synchronised with main `26b0142` (MIL-00R-LAND) on 2026-12-02. No production code.**
+
+**Owner decisions, 2026-12-02:**
+- **Approved:** the AI hysteresis thresholds (section 6) and the atomic post-settlement receipt contract with equipment available from the following week (section 8.3).
+- **Not approved:** the "Land 33%" basket (section 3.4).
+- **Open, with the land equipment taxonomy:** the procurement basket. See [MIL-00R-EQUIPMENT-TAXONOMY.md](MIL-00R-EQUIPMENT-TAXONOMY.md); PR #49 is not to be merged before the owner reviews it. The owner has approved four refinements of the MIL-00R economy. This document:
 - specifies them;
 - records the evidence;
 - sets the implementation contract between the economy engine and the game-side recovery adapter.
@@ -111,7 +116,9 @@ In the draft.3 configuration the goods are:
 - **The land equipment needed per replacement is what matters under a shortage,** not whether aircraft and naval goods are bought. Raising it makes replacements fragile: under a moderate shortage, 46–51% instead of 72–73%.
 - **Land 33% keeps the requirement of the evidence base** (EQUIPMENT.md and AI-RECRUITMENT.md use it), so their credit and AI results carry over: the army is within 1.2 points of the proposal in all four cases.
 
-### 3.4 Recommendation (for the owner's decision; not approved)
+### 3.4 Recommendation of 2026-12-01: "Land 33%" (not approved on 2026-12-02)
+
+**Superseded.** The owner did not approve this basket. The 67% civilian share was a balancing figure (the remainder of R-7's cost), not an economic derivation. The open basket decision is in [MIL-00R-EQUIPMENT-TAXONOMY.md](MIL-00R-EQUIPMENT-TAXONOMY.md) section 7, which recommends the engine-consistent land basket (57% land equipment, 43% civilian support). The evidence above remains valid. The text below is kept as the record.
 
 **Adopt "Land 33%":**
 1. **Required equipment:** small arms, munitions and military vehicles, the land goods of the engine's military goods mix (33% of the approved one-time cost in draft.3).
@@ -431,6 +438,12 @@ getMilitaryResources(session, countryId): {
 
 **Difference from the study.** The studies credit deliveries before the same week's refits. Production makes them usable one week later, which adds one week to every delivery-to-deployment delay. Integration tests should expect it.
 
+**Alignment with MIL-00R-LAND** (on main, `docs/military/MIL-00R-LAND.md`, "Economic integration handoff"). That table describes the same timing in a different form:
+- it consumes week W−1's settled receipt at the start of week W;
+- it persists the new receipt with the saved states between turns.
+
+Both make deliveries usable from the following week. **Production needs exactly one application point.** The owner approved the post-settlement step above, so the adapter should apply each receipt there and never again at the start of the next week. This document does not edit Codex's handoff; the two should be reconciled when the recovery adapter is implemented.
+
 **Economy side.** `EconomyWeekSummary` gains an optional `replacementReceipts: ReplacementReceipt[]`, sorted by country. The economy's state format is unchanged. The saved session already stores the summary, so the new field is additive: older saves have none, and nothing needs it after a reload.
 
 ### 8.4 Determinism, saves and versioning
@@ -565,15 +578,12 @@ Answers to the owner's five review questions. Approved decisions (E-17, E-18, R-
    - Saves never hold a pending receipt.
    - A missing or inconsistent receipt refuses the whole week (section 8.3).
 
-**Recommendation on the procurement basket (owner decision; not an approved parameter): adopt "Land 33%"** (section 3.4).
-- Buy small arms, munitions and military vehicles as physical quantities at their own share of the mix (33% in draft.3). All of them are required.
-- Move the aircraft and naval share to the civilian support goods (value order).
-- Keep the approved total cost unchanged.
+**Recommendation on the procurement basket (2026-12-01): "Land 33%". Not approved on 2026-12-02.** The basket is reconsidered with the land equipment taxonomy in [MIL-00R-EQUIPMENT-TAXONOMY.md](MIL-00R-EQUIPMENT-TAXONOMY.md).
 
-**Remaining technical decisions for the owner:**
-1. **The procurement basket:** Land 33% (recommended), the original proposal, or another option in section 3.3.
-2. **The R-37 thresholds** as initial playtest values: entry above 100% of the depot target, resume at or below 50%, at least 4 weeks on Hold, 4 fully funded weeks.
-3. **The one-week receipt contract** of section 8.3, an atomic post-settlement step in `advanceGameWeek`, as the integration point for MIL-00R-ECONOMY and Codex's adapter.
+**Decisions after the review (2026-12-02):**
+1. **The R-37 thresholds: approved** as initial playtest values. Entry above 100% of the depot target; resume at or below 50% after at least 4 weeks on Hold; 4 fully funded weeks for R-17's funding Hold.
+2. **The one-week receipt contract of section 8.3: approved.** An atomic post-settlement step in `advanceGameWeek`, with equipment available from the following week.
+3. **Still open:** the procurement basket and the land equipment taxonomy, PR #49's remaining review.
 
 **Recorded for playtesting, not for decision now:**
 - R-17's funding Hold weakened the army more than it saved money (section 6).
