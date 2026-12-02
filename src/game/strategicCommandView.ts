@@ -57,7 +57,8 @@ export function compareStrategicWeek(before: GameState, after: GameState, orders
   const current = readStrategicEngagements(after, viewer);
   const comparison: StrategicComparison = {
     countryId: viewer, week: before.week, reinforcements: [], orderedWithdrawals: [],
-    endedTargets: [...new Set(prior.filter(front => !current.some(other => other.id === front.id)).map(front => front.targetRegionId))],
+    endedTargets: [...new Set(prior.filter(front => !current.some(other => other.id === front.id) &&
+      !events.some(event => event.kind === 'suspension-closed' && event.engagementId === front.id)).map(front => front.targetRegionId))],
     repelledTargets: [],
     lostControl: before.regions.filter(region => region.ownerId === viewer &&
       after.regions.some(other => other.id === region.id && other.ownerId !== viewer)).map(region => region.id),
@@ -84,7 +85,7 @@ export function compareStrategicWeek(before: GameState, after: GameState, orders
   }
   const previousControl = new Map(before.regions.map(region => [region.id, region.ownerId]));
   for (const front of prior) {
-    if (front.kind !== 'assault' || !comparison.endedTargets.includes(front.targetRegionId) ||
+    if (front.kind !== 'assault' || events.some(e => e.kind === 'suspension-closed' && e.engagementId === front.id) || !comparison.endedTargets.includes(front.targetRegionId) ||
       !before.strategicLand.fronts.some(f => f.id === front.id && f.countries[0] === viewer)) continue;
     const controller = after.regions.find(region => region.id === front.targetRegionId)?.ownerId;
     // A confirmed surviving withdrawal from an unsuccessful assault. An ordered exit,
@@ -124,11 +125,16 @@ export function readStrategicReport(game: GameState, viewer: string, comparison?
       case 'loss': losses += event.amount ?? 0; add(`${name} · casualties`, `${(event.amount ?? 0).toLocaleString('en-US')} friendly personnel lost in combat.${remaining}`); break;
       case 'prisoners': prisoners += event.amount ?? 0; add(`${name} surrendered`, `${(event.amount ?? 0).toLocaleString('en-US')} friendly personnel taken prisoner.${remaining}`); break;
       case 'retreat': {
-        const label = !observations ? 'retreated' : observations.orderedWithdrawals.includes(event.divisionId!) ? 'disengaged as ordered' : 'retreated automatically';
+        const label = event.withdrawal === 'disorganised' ? 'withdrew disorganised' :
+          event.withdrawal === 'individual-loss' ? 'withdrew after individual losses' : !observations ? 'retreated' : observations.orderedWithdrawals.includes(event.divisionId!) ? 'disengaged as ordered' : 'retreated automatically';
         add(`${name} ${label}`, `Survivors withdrew to ${target}.${remaining}`); break;
       }
       case 'capture': add(`${target} captured`, 'Your country gained control.'); break;
       case 'moved': add(`${name} moved`, `Arrived in ${target}.`); break;
+      case 'suspension-closed':
+        records.push({ title: `Suspended engagement ended at ${target}`, region,
+          message: 'Remaining formations hold their positions. No territory changed hands in this engagement. Combat will not resume automatically. Another attack requires a new order.' });
+        break;
       case 'suspended': add(`Combat suspended at ${target}`, 'The engagement is awaiting a usable withdrawal route.'); break;
       case 'blocked': add(`${name} blocked`, event.reason ?? 'Withdrawal could not be completed.'); break;
       case 'rejected': add('Order rejected', event.reason ?? 'The order could not be executed.'); break;

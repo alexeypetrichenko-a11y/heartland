@@ -157,7 +157,7 @@ This is a separate UI milestone. UI-01A, UI-01A.2, UI-01B.1 and UI-01B.2 are mer
 
 ### HOME-01 — Minimal cinematic main menu
 
-The owner approved a dedicated home screen. Physical GEO-01 acceptance is complete. HOME-01 remains deferred while MIL-00-UX is in review. Keep HOME-01 in its own review-only draft PR. [GEO-01 stability review](https://github.com/alexeypetrichenko-a11y/heartland/pull/43)
+The owner approved a dedicated home screen. Physical GEO-01 acceptance is complete. HOME-01 remains deferred. Keep HOME-01 in its own review-only draft PR. [GEO-01 stability review](https://github.com/alexeypetrichenko-a11y/heartland/pull/43)
 
 - [ ] Open on a fullscreen composition containing only the **HEARTLAND** title, a cinematic geopolitical background, **Start game** and **Resume game**. Follow the owner's visual reference with dark cartographic imagery and restrained gold accents. Keep the background lightweight for iPhone Safari.
 - [ ] **Start game** opens the existing interactive 3D globe for country selection and campaign configuration. Keep the same geographic interface as the match starts. The globe, geographic toolbar, campaign controls, navigation and technical identifiers belong on the subsequent screens.
@@ -324,22 +324,24 @@ The owner merged the atlas through MAP-01C. MAP-01D administrative region inspec
 
 ### MIL-00 — Strategic land combat
 
-- [ ] Retest individual disengagement on the physical iPhone. The owner passed the other 12 MIL-00-UX checks, including collective staging and continuing engagements. [MIL-00-UX acceptance criteria](docs/military/MIL-00-DESIGN.md#mil-00-ux-acceptance-criteria-for-collective-orders)
+- [x] Accept individual disengagement and all 13 MIL-00-UX checks on physical iPhone. Only division 12 was staged and withdrew with 22,090 PE. Divisions 13 and 14 continued with 42,855 PE combined. [MIL-00-UX acceptance criteria](docs/military/MIL-00-DESIGN.md#mil-00-ux-acceptance-criteria-for-collective-orders)
 - [x] Record owner approval of Model B and the initial calibration. [Design](docs/military/MIL-00-DESIGN.md)
 - [x] Record owner approval of the MIL-00 safeguards.
 - [x] Accept MIL-00-ENGINE on physical iPhone Safari and merge PR #41. [Measurements and loading anomaly](docs/military/MIL-00-ENGINE.md#benchmark-measurements)
 - [x] Record physical Stage A navigation, French flags and Home at `811d71c`. At `c27e3cd` the owner passed eight Stage B checks, including numbered flags, multiple selection, Military synchronisation, Locate, Orders, Details, landscape usability and overall interface ergonomics. [Owner results](docs/world/GEO-01-TRACEABILITY.md#stage-b-physical-results)
 - [x] Accept the six final detailed 2D fluidity checks at `b4f8e52` on iPhone SE 2022, iOS 26.2 Safari. The owner accepted residual jumps during rapid intercontinental navigation and abrupt direction changes. [Final GEO-01 acceptance](docs/world/GEO-01-TRACEABILITY.md#physical-review-history)
-- [ ] Complete MIL-00-UX owner review after the withdrawal retest. Keep MIL-01A and PR #39 separate.
+- [x] Record MIL-00-UX acceptance and squash merge of PR #47. General simplification remains in UX-FINAL #48.
 - [ ] Defer HOME-01 implementation. Its approved design remains a separate milestone. Provide a lightweight cinematic title screen with Start game and compatible-save Resume game on desktop and iPhone. Preserve the globe entry, save replacement confirmation and disabled Resume in isolated reviews.
 
 ### MIL-00R — Recovery and replenishment
 
-- [x] Record owner approval of hybrid combat model C for a future `strategic-land-v2` (2026-11-30): offensives from 25% of nominal strength, collective retreat after losing 20% of committed strength, individual withdrawal after 30%, disorganised below 25%, one recovery week, no extra effectiveness penalties. Not implemented; current matches use `strategic-land-v1`. [Readiness and retreat](docs/military/MIL-00R-READINESS.md)
+- [x] Record owner approval of hybrid combat model C for a future `strategic-land-v2` (2026-11-30): offensives from 25% of nominal strength, collective retreat after losing 20% of committed strength, individual withdrawal after 30%, disorganised below 25%, one recovery week, no extra effectiveness penalties. The land resolver is available in an isolated v2 fixture. The strategic review picker uses v1. [Readiness and retreat](docs/military/MIL-00R-READINESS.md)
 
 - [x] Accept MIL-00R design: B1 and hybrid C, R-36 distinct Hold labels, paired v2/recovery for new matches, E-14 model B and complementary B1 defaults including provisional 0.6 recurring cost. R-3 withdrawn. [Final decision matrix](docs/military/MIL-00R-FINAL.md). Production integration and physical acceptance remain separate.
 - [ ] Validate military sustainability at 52, 104 and 156 weeks. The current engine retains personnel and readiness state indefinitely unless a later approved rule changes it. An isolated six-country study is ready for review; acceptance needs the implemented engine. [Scenario results](docs/military/MIL-00R-data/SCENARIOS.md)
-- [ ] After approval: MIL-00R-ENGINE (adapter, recovery save block, the revision 3 retreat and eligibility rules under a new pinned rules id), then MIL-00R-UX after GEO-01 and MIL-00-UX.
+- [x] Record owner approval of suspended-front closure at held positions and defer physical v2 testing to integrated acceptance.
+- [ ] Verify the final MIL-00R-LAND commit for owner-authorized squash merge. [Implementation report](docs/military/MIL-00R-LAND.md)
+- [ ] Integrate the recovery adapter, economy receipts and versioned recovery save block. Joint new-match activation requires integrated and physical acceptance.
 
 ### MIL-ECO — War economy (provisional, not scheduled)
 
