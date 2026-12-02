@@ -501,7 +501,7 @@ Historical first implementation/validation follows. The physical-iPhone-feedback
 
   The owner approved symmetric rules, informational strength bands, B1 recovery, national Hold and joint activation for new matches. The recovery design distinguishes Recruitment Hold from Refit Hold and uses E-14 model B with the provisional 0.6 recurring cost. Overrun, independent fatigue and morale remain deferred. [Final decision matrix](docs/military/MIL-00R-FINAL.md) · [Readiness and retreat](docs/military/MIL-00R-READINESS.md)
 
-  MIL-00R-LAND implements the v2 resolver for isolated testing. The MIL-00-UX review picker uses v1. Joint new-match activation awaits recovery integration and owner acceptance. [Land implementation](docs/military/MIL-00R-LAND.md)
+  MIL-00R-LAND implements the v2 resolver for isolated testing. The owner approved closing a suspended front at held positions. The final verification covers its report, rematch restrictions and save replay. Physical v2 acceptance is deferred to complete MIL-00R integration. The MIL-00-UX review picker uses v1. Joint new-match activation awaits recovery integration and owner acceptance. [Land implementation](docs/military/MIL-00R-LAND.md)
 
 ## GEO-01 — Unified geography
 

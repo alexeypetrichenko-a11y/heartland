@@ -234,3 +234,60 @@ test('v2 full-map fallback avoids a simultaneously contested province and preser
     await assert.rejects(() => decodeGameSave(tampered, async () => europe), /invalid|unsupported/i);
   }
 });
+
+test('v2 SAVE-01 before and after suspended closure preserves the report, recovery and rematch conditions', async () => {
+  const opening = startEuropeGame(runtime, 'fra');
+  let session = { ...opening, game: startStrategicLand(opening.game, 'strategic-land-v2') };
+  while (session.game.week < 6) session = advanceGameWeek(runtime, session.game, session.economy, []);
+  const attack = coordinated(session.game, 'frontier', [division(1), division(2)], { kind: 'attack', targetRegionId: 'deu-bw' });
+  session = advanceGameWeek(runtime, session.game, session.economy, [], [], [attack]);
+  const front = session.game.strategicLand!.fronts[0];
+  front.suspended = 6;
+  front.blocked[0] = 3;
+  session.game.divisions.find(d => d.id === division(1))!.manpower = 14500;
+  const leave = coordinated(session.game, 'individual-exit', [division(1)], { kind: 'disengage', fallbackRegionId: 'fra-idf' });
+  const before = await encodeGameSave(runtime, { ...session, drafts: { ...emptyDrafts(), collective: [leave] } });
+  const load = async (record: string) => restoreGameSave(runtime, await decodeGameSave(record, async () => europe));
+  const resumed = await load(before);
+  const closed = advanceGameWeek(runtime, session.game, session.economy, [], [], [leave]);
+  const replay = advanceGameWeek(runtime, resumed.game, resumed.economy, [], [], resumed.drafts.collective);
+  const encode = (match: typeof closed) => encodeGameSave(runtime, { ...match, drafts: emptyDrafts() });
+  const after = await encode(closed);
+  assert.equal(await encode(replay), after);
+  const restored = await load(after);
+  const report = readWeeklyReport(restored.game, restored.economy)!;
+  assert.deepEqual(report, readWeeklyReport(closed.game, closed.economy));
+  const closure = report.militaryEvents.filter(e => e.title.includes('engagement ended'));
+  assert.equal(closure.length, 1);
+  assert.match(closure[0].message, /hold their positions.*No territory changed hands.*not resume automatically.*new order/);
+  assert.equal(closure[0].engagementId, undefined);
+  assert.deepEqual(restored.game.regions, resumed.game.regions);
+  assert.deepEqual(restored.game.divisions.map(d => d.manpower), resumed.game.divisions.map(d => d.manpower));
+  assert.deepEqual(restored.game.strategicLand!.rematches, closed.game.strategicLand!.rematches);
+  assert.equal(restored.game.strategicLand!.readiness[division(1)].eligibleWeek, 9);
+  const renewed = coordinated(restored.game, 'fresh-order', [division(2)], attack.action);
+  assert.deepEqual(stageCollective(restored.game, [], renewed).reasons, []);
+  const again = advanceGameWeek(runtime, restored.game, restored.economy, [], [], [renewed]);
+  assert.equal(again.game.strategicLand!.fronts[0].committed![division(2)], restored.game.divisions.find(d => d.id === division(2))!.manpower);
+  assert.equal(await encode(again), await encode(advanceGameWeek(runtime, closed.game, closed.economy, [], [], [renewed])));
+
+  // Rechecksum malformed snapshots so corruption is caught by semantic validation.
+  const envelope = JSON.parse(after);
+  type Land = NonNullable<GameState['strategicLand']>;
+  for (const corrupt of [
+    (land: Land) => { land.rules = 'strategic-land-v1'; },
+    (land: Land) => { delete land.rematches; },
+    (land: Land) => { land.rematches![0].suspendedWeek = restored.game.week; },
+    (land: Land) => { land.rematches![0].withdrawalOrigins = [['unknown'], []]; },
+    (land: Land) => { land.rematches!.push(land.rematches![0]); },
+    (land: Land) => { land.events.find(e => e.kind === 'suspension-closed')!.countryId = 'ita'; },
+    (land: Land) => { land.events.find(e => e.kind === 'suspension-closed')!.amount = 42; },
+    (land: Land) => { land.events = land.events.filter(e => !(e.kind === 'suspension-closed' && e.countryId === 'deu')); },
+  ]) {
+    const data = JSON.parse(envelope.payload);
+    corrupt(data.game.strategicLand);
+    const payload = JSON.stringify(data);
+    await assert.rejects(() => load(JSON.stringify({ ...envelope, payload, checksum: createHash('sha256').update(payload).digest('hex') })), /invalid|incomplete/i);
+  }
+  assert.equal(await encode(closed), after);
+});

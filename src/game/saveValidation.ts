@@ -101,16 +101,58 @@ function validateStrategicLand(game: GameState) {
       }
     }
   }
+  const rematchIds = new Set<string>();
+  if (land.rematches !== undefined) {
+    requireSave(v2 && Array.isArray(land.rematches) && land.rematches.length > 0);
+    for (const guard of land.rematches) {
+      requireSave(isSaveObject(guard) && areas.has(guard.target) && integer(guard.suspendedWeek, 1, game.week - 2)
+        && Array.isArray(guard.countries) && guard.countries.length === 2 && guard.countries.every(id => actors.has(id))
+        && guard.countries[0] !== guard.countries[1] && areas.get(guard.target)?.ownerId === guard.countries[1]
+        && (guard.clashOrigin === undefined || (areas.get(guard.clashOrigin)?.ownerId === guard.countries[0]
+          && areas.get(guard.clashOrigin)?.adjacentRegionIds.includes(guard.target)))
+        && Array.isArray(guard.withdrawalOrigins) && guard.withdrawalOrigins.length === 2);
+      for (const side of [0, 1] as const) {
+        const origins = guard.withdrawalOrigins[side];
+        requireSave(Array.isArray(origins) && new Set(origins).size === origins.length && origins.every(id =>
+          areas.has(id) && (side === 1 ? id === guard.target : guard.clashOrigin !== undefined
+            ? id === guard.clashOrigin : areas.get(id)?.adjacentRegionIds.includes(guard.target))));
+      }
+      requireSave(guard.withdrawalOrigins.some(side => side.length));
+      const id = JSON.stringify([guard.target, ...guard.countries, guard.clashOrigin ?? null]);
+      requireSave(!rematchIds.has(id) && !fronts.has(id));
+      rematchIds.add(id);
+    }
+  }
+  const closures = new Map<string, Set<string>>();
   for (const event of land.events) {
     requireSave(isSaveObject(event) && actors.has(event.countryId)
-      && ['loss', 'prisoners', 'retreat', 'capture', 'moved', 'suspended', 'blocked', 'rejected', 'contested'].includes(event.kind)
+      && (event.kind === 'suspension-closed' ? v2 : event.engagementId === undefined &&
+        ['loss', 'prisoners', 'retreat', 'capture', 'moved', 'suspended', 'blocked', 'rejected', 'contested'].includes(event.kind))
       && (event.divisionId === undefined || units.get(event.divisionId)?.ownerId === event.countryId)
       && (event.regionId === undefined || areas.has(event.regionId))
       && (event.amount === undefined || integer(event.amount, 0))
       && (event.reason === undefined || text(event.reason))
       && (event.withdrawal === undefined || (v2 && event.kind === 'retreat' && event.divisionId && event.regionId &&
         (event.withdrawal === 'individual-loss' || event.withdrawal === 'disorganised'))));
+    if (event.kind === 'suspension-closed') {
+      requireSave(text(event.engagementId) && Object.keys(event).every(k => ['kind', 'countryId', 'regionId', 'engagementId'].includes(k)));
+      let identity;
+      try { identity = JSON.parse(event.engagementId); } catch { throw new Error('Invalid closed engagement identity.'); }
+      requireSave(Array.isArray(identity) && identity.length === 4 && JSON.stringify(identity) === event.engagementId);
+      const [target, attacker, defender, origin] = identity;
+      requireSave(areas.has(target) && target === event.regionId && actors.has(attacker) && actors.has(defender) && attacker !== defender
+        && (origin === null || areas.get(origin)?.adjacentRegionIds.includes(target))
+        && (event.countryId === attacker || event.countryId === defender) && !fronts.has(event.engagementId));
+      if (areas.get(target)?.ownerId === defender && (origin === null || areas.get(origin)?.ownerId === attacker)) {
+        requireSave(rematchIds.has(event.engagementId));
+      }
+      const recipients = closures.get(event.engagementId) ?? new Set<string>();
+      requireSave(!recipients.has(event.countryId));
+      recipients.add(event.countryId);
+      closures.set(event.engagementId, recipients);
+    }
   }
+  for (const recipients of closures.values()) requireSave(recipients.size === 2);
 }
 
 function validateCollectiveDraft(value: unknown, game: GameState): asserts value is CollectiveOrder {

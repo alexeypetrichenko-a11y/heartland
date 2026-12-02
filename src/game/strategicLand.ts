@@ -69,9 +69,10 @@ interface LandEvent {
   countryId: string;
   regionId?: string;
   divisionId?: string;
-  kind: 'loss' | 'prisoners' | 'retreat' | 'capture' | 'moved' | 'suspended' | 'blocked' | 'rejected' | 'contested';
+  kind: 'loss' | 'prisoners' | 'retreat' | 'capture' | 'moved' | 'suspended' | 'blocked' | 'rejected' | 'contested' | 'suspension-closed';
   amount?: number;
   reason?: string;
+  engagementId?: string; // Identifies a closed suspension, including two clashes at the same province.
   withdrawal?: 'individual-loss' | 'disorganised';
 }
 
@@ -80,11 +81,21 @@ function individualWithdrawal(manpower: number, committed: number): LandEvent['w
   if (manpower * 100 <= committed * INDIVIDUAL_REMAINING_PERCENT) return 'individual-loss';
 }
 
+interface Rematch {
+  target: string;
+  countries: [string, string];
+  clashOrigin?: string;
+  suspendedWeek: number;
+  // Origins of the previously blocked sides, before anyone took the reopened exit.
+  withdrawalOrigins: [string[], string[]];
+}
+
 export interface StrategicLand {
   rules: LandRulesId;
   readiness: Record<string, Readiness>;
   fronts: Front[];
   events: LandEvent[];
+  rematches?: Rematch[]; // Only closed v2 suspensions which still await a fresh attack.
 }
 
 type LandPlacement = (division: Division) => boolean;
@@ -105,6 +116,28 @@ export function startStrategicLand(game: GameState, rules: LandRulesId = STRATEG
       readiness: Object.fromEntries(game.divisions.map(d => [d.id, { baseline: rules === STRATEGIC_LAND_V2 ? NOMINAL_DIVISION : d.manpower, eligibleWeek: 1, prisoners: 0 }])),
     },
   };
+}
+
+function matchesRematch(front: Pick<Rematch, 'target' | 'countries' | 'clashOrigin'>, unit: Division, target: string) {
+  if (front.clashOrigin && unit.ownerId === front.countries[1]) {
+    return unit.regionId === front.target && target === front.clashOrigin;
+  }
+  return unit.ownerId === front.countries[0] && target === front.target &&
+    (!front.clashOrigin || unit.regionId === front.clashOrigin);
+}
+
+function fallbackRegions(origin: GameState['regions'][number], mayHoldOrigin: boolean) {
+  return [...(mayHoldOrigin ? [origin.id] : []), ...origin.adjacentRegionIds.filter(id => id !== origin.id).sort()];
+}
+
+const rematchBlocked = 'A rematch here must wait for the suspension interval and an open withdrawal route.';
+function rematchAvailable(game: GameState, guard: Rematch, contested: ReadonlySet<string>) {
+  if (game.week < guard.suspendedWeek + 2) return false;
+  return guard.withdrawalOrigins.every((origins, side) => !origins.length || origins.some(id => {
+    const origin = game.regions.find(region => region.id === id)!;
+    return fallbackRegions(origin, side === 0 || guard.clashOrigin !== undefined).some(exit =>
+      !contested.has(exit) && game.regions.some(region => region.id === exit && region.ownerId === guard.countries[side]));
+  }));
 }
 
 export function collectiveReasons(game: GameState, order: CollectiveOrder, present = onLand) {
@@ -149,7 +182,21 @@ export function collectiveReasons(game: GameState, order: CollectiveOrder, prese
           validateMilitaryOrder(game, unit.ownerId, unit.id, {
             kind: front.countries[0] === unit.ownerId ? 'attack' : 'move', targetRegionId: front.target,
           });
-        } else validateMilitaryOrder(game, unit.ownerId, unit.id, action);
+        } else {
+          validateMilitaryOrder(game, unit.ownerId, unit.id, action);
+          if (land.rules === STRATEGIC_LAND_V2 && action.kind === 'attack') {
+            for (const front of land.fronts) {
+              if (front.suspended === undefined) continue;
+              const clashOrigin = front.kind === 'clash' ? game.divisions.find(d => d.id === front.sides[0][0])?.regionId : undefined;
+              if (matchesRematch({ ...front, clashOrigin }, unit, action.targetRegionId)) throw new Error(rematchBlocked);
+            }
+            for (const guard of land.rematches ?? []) {
+              if (!matchesRematch(guard, unit, action.targetRegionId)) continue;
+              const threats = land.fronts.filter(f => f.kind === 'assault' && f.suspended === undefined).map(f => f.target);
+              if (!rematchAvailable(game, guard, new Set(threats))) throw new Error(rematchBlocked);
+            }
+          }
+        }
       }
     } catch (error) {
       reason = (error as Error).message;
@@ -246,14 +293,39 @@ export function resolveStrategicLand(game: GameState, bundles: readonly Collecti
     }
   }
 
+  // At settlement a simultaneous attack can deny an exit which was open during staging.
+  // As for voluntary withdrawal, use declared threats from independently valid bundles.
+  const admittedRematches = new Map<string, Rematch[]>();
+  if (land.rematches?.length) {
+    const denied = new Set<string>();
+    for (const guard of land.rematches) {
+      const threats = new Set(land.fronts.filter(f => f.kind === 'assault' && f.suspended === undefined).map(f => f.target));
+      const sameFront: string[] = [];
+      for (const [id, intent] of intents) {
+        if (intent.kind !== 'attack') continue;
+        if (matchesRematch(guard, units.get(id)!, intent.targetRegionId)) sameFront.push(id);
+        else threats.add(intent.targetRegionId);
+      }
+      if (!sameFront.length) continue;
+      const available = rematchAvailable(game, guard, threats);
+      for (const id of sameFront) {
+        if (available) admittedRematches.set(id, [...admittedRematches.get(id) ?? [], guard]);
+        else denied.add(id);
+      }
+    }
+    for (const bundle of bundles) {
+      const rejected = bundle.divisionIds.filter(id => denied.has(id));
+      if (!rejected.length) continue;
+      for (const id of bundle.divisionIds) intents.delete(id);
+      for (const divisionId of rejected) land.events.push({ countryId: bundle.countryId, kind: 'rejected', divisionId, reason: rematchBlocked });
+    }
+  }
+
   const contested = new Set(land.fronts.filter(f => f.suspended === undefined && (!v2 || f.kind === 'assault')).map(f => f.target));
   for (const intent of intents.values()) if (intent.kind === 'attack') contested.add(intent.targetRegionId);
   function fallback(unit: Division, attacker: boolean, preferred?: string) {
     const origin = areas.get(unit.regionId);
-    const choices = [
-      ...(attacker ? [unit.regionId] : []),
-      ...(origin?.adjacentRegionIds ?? []).filter(id => id !== unit.regionId).sort(),
-    ].filter(id => areas.get(id)?.ownerId === unit.ownerId);
+    const choices = (origin ? fallbackRegions(origin, attacker) : []).filter(id => areas.get(id)?.ownerId === unit.ownerId);
     if (preferred && choices.includes(preferred)) choices.unshift(preferred);
     return { exists: choices.length > 0, destination: choices.find(id => !contested.has(id)) };
   }
@@ -307,9 +379,13 @@ export function resolveStrategicLand(game: GameState, bundles: readonly Collecti
     target, countries: [attacker, defender], sides: [[], []], progress: 0, rounds: 0,
     blocked: zeroPair(), enclosed: {}, ...(v2 && { committed: {} }),
   });
+  const renewed = new Set<Rematch>();
   function join(front: Front, side: 0 | 1, ids: string[]) {
     front.sides[side].push(...ids);
     for (const id of ids) {
+      if (admittedRematches.size && (side === 0 || front.kind === 'clash')) {
+        for (const guard of admittedRematches.get(id) ?? []) renewed.add(guard);
+      }
       if (front.committed) front.committed[id] = units.get(id)!.manpower;
       reserved.add(id);
     }
@@ -435,9 +511,10 @@ export function resolveStrategicLand(game: GameState, bundles: readonly Collecti
 
     // Both side decisions use the same post-loss snapshot, before anyone leaves.
     const committed = front.committed;
-    const qualifies = front.sides.map((ids, side) =>
+    const retreatRequired = (ids: string[], side: number) =>
       (side === 0 ? -front.progress : front.progress) >= LAND_RULES.breakthrough ||
-      strength(ids) * 100 <= LAND_RULES.retreat * ids.reduce((total, id) => total + (committed ? committed[id] : land.readiness[id].baseline), 0));
+      strength(ids) * 100 <= LAND_RULES.retreat * ids.reduce((total, id) => total + (committed ? committed[id] : land.readiness[id].baseline), 0);
+    const qualifies = front.sides.map(retreatRequired);
     for (const side of [0, 1] as const) {
       const remaining: string[] = [];
       let blocked = false;
@@ -480,7 +557,20 @@ export function resolveStrategicLand(game: GameState, bundles: readonly Collecti
     if (!front.sides[0].length || !front.sides[1].length) continue;
     // A subset can take a reopened exit and leave neither side retreat-qualified. Close the
     // suspended operation at its held positions. Any further attack requires a new order.
-    if (v2 && front.suspended !== undefined && !qualifies.some(Boolean)) continue;
+    if (v2 && front.suspended !== undefined && !front.sides.some(retreatRequired)) {
+      const prior = game.strategicLand.fronts.find(f => f.id === front.id)!;
+      const originalRegion = (id: string) => game.divisions.find(d => d.id === id)!.regionId;
+      const origins = (side: 0 | 1) => prior.blocked[side] ? [...new Set(prior.sides[side].map(originalRegion))].sort() : [];
+      const withdrawalOrigins: Rematch['withdrawalOrigins'] = [origins(0), origins(1)];
+      if (!withdrawalOrigins.some(side => side.length)) throw new Error('Invalid suspension without a blocked side.');
+      (land.rematches ??= []).push({
+        target: front.target, countries: front.countries, suspendedWeek: front.suspended,
+        ...(front.kind === 'clash' && { clashOrigin: originalRegion(prior.sides[0][0]) }),
+        withdrawalOrigins,
+      });
+      for (const countryId of front.countries) land.events.push({ kind: 'suspension-closed', countryId, regionId: front.target, engagementId: front.id });
+      continue;
+    }
     if (front.kind === 'clash' && front.rounds >= LAND_RULES.clashRounds && !front.blocked.some(Boolean)) continue;
     if (front.suspended === undefined && front.blocked.some(weeks => weeks >= LAND_RULES.blockedWeeks)) {
       front.suspended = game.week;
@@ -495,6 +585,16 @@ export function resolveStrategicLand(game: GameState, bundles: readonly Collecti
     occupied.set(target, front.countries[0]);
     for (const id of occupiers) units.get(id)!.regionId = target;
     land.events.push({ kind: 'capture', regionId: target, countryId: front.countries[0] });
+  }
+  if (land.rematches) {
+    land.rematches = land.rematches.filter(guard => !renewed.has(guard) &&
+      (occupied.get(guard.target) ?? areas.get(guard.target)?.ownerId) === guard.countries[1] &&
+      (!guard.clashOrigin || (occupied.get(guard.clashOrigin) ?? areas.get(guard.clashOrigin)?.ownerId) === guard.countries[0]))
+      .sort((a, b) => {
+        const key = (g: Rematch) => frontId(g.target, ...g.countries, g.clashOrigin);
+        return key(a) < key(b) ? -1 : 1;
+      });
+    if (!land.rematches.length) delete land.rematches;
   }
   for (const region of regions) region.ownerId = occupied.get(region.id) ?? region.ownerId;
   for (const [id, intent] of intents) {
@@ -513,7 +613,9 @@ export function resolveStrategicLand(game: GameState, bundles: readonly Collecti
     if (committed) front.committed = Object.fromEntries(front.sides.flat().map(id => [id, committed[id]]));
   }
   land.events.sort((left, right) => {
-    const key = (event: LandEvent) => JSON.stringify([event.kind, event.countryId, event.regionId, event.divisionId, event.reason]);
+    const key = (event: LandEvent) => event.kind === 'suspension-closed'
+      ? JSON.stringify([event.kind, event.countryId, event.regionId, event.engagementId])
+      : JSON.stringify([event.kind, event.countryId, event.regionId, event.divisionId, event.reason]);
     const a = key(left), b = key(right);
     return a < b ? -1 : a > b ? 1 : 0;
   });

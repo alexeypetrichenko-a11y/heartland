@@ -14,6 +14,30 @@ This branch starts at accepted main `8a53f7638ed06920ad996ff0e885774ce5cb0792`. 
 
 A departure removes that division's reference and survivors from subsequent side totals. Every continuing member keeps its own reference. Removing, cancelling or replacing a draft never changes the ledger. An already committed member cannot join twice. A withdrawal in week W forbids offensive recommitment throughout W+1. A genuine later entry records the survivors actually returning. This permits rotation at the cost of a missed week and previously lost personnel. Only closing an engagement ends its progress and round history. Owner-authorized read models expose friendly membership, losses and withdrawal causes. Raw commitment ledgers and numeric progress stay inside the simulation and its save.
 
+## Final owner verification · suspended engagements
+
+On 2 December 2026 the owner approved ending a suspended engagement at held positions once neither remaining side meets a collective retreat condition. The owner accepted isolated v2 subject to this verification and deferred physical Safari testing to the combined MIL-00R milestone. The final PR head awaits ChatGPT review before the authorized squash merge.
+
+At reviewed head `0905108`, removing the front produced a generic end-of-engagement line and discarded its rematch conditions. An automatic partial withdrawal could also leave the front suspended until the following week because the closure check used membership from before withdrawals. V2 now checks the surviving membership in the same settlement and records an explicit outcome for each participating country. A separate withdrawal still appears on the withdrawing player's report. An observer receives neither country's closure notice.
+
+> **Suspended engagement ended at Amber Plain**
+>
+> Remaining formations hold their positions. No territory changed hands in this engagement. Combat will not resume automatically. Another attack requires a new order.
+
+A second regression reaches suspension through play from week 1. In week 9 the Amber Plain front suspended. In week 10 the defender's withdrawal was still blocked while the separate fight at Silver Hills ended. In week 11 one defender withdrew to Silver Hills with 17,130 PE. The other held Amber Plain with 8,115 PE. Every formation's personnel and every province's controller matched the opening of week 11. The withdrawing defender became eligible again in week 13.
+
+The closure notice carries no opposing units, strength, loss figures, numerical progress or link to a live engagement. A separate action elsewhere on the map can still change control or cause casualties and receives its own report.
+
+| Verification | Observed result |
+|---|---|
+| Suspension in week 6, partial exit in week 7 | The remaining formations keep their locations and personnel. Both territories keep their controllers. The suspended settlement charges zero ordinary losses. Week 7 reserve orders against the suspended front are rejected. |
+| Recovery and quiet weeks | The formation that withdrew in week 7 first becomes eligible in week 9. Closure preserves every other formation's existing eligibility week. Advancing without a fresh order leaves the front closed. |
+| Rematch at the same front | A formation that held can attack in week 8 if an exit is open. A simultaneous threat to the only exit rejects the entire affected order. A later quiet week or a reopened route alone creates no engagement. A fresh valid order starts round one at actual surviving strength. |
+| Repeated orders | Replacing or cancelling an attack preserves the positions, personnel and rematch conditions. Two consecutive partial rotations preserve the continuing member's commitment and round count. Both rotating divisions pay the full recovery interval. |
+| Save and replay | European SAVE-01 checkpoints immediately before and after closure reproduce the same encoded settlement, visible report and renewed engagement. Invalid recipients, dates, origins, duplicate or missing rematch state and v1 use of v2 records are rejected. |
+
+The v2 checkpoint stores the former sides, geographic front, suspension week and origins of the previously blocked sides. For an assault the restriction follows the attacking country and target. For a reciprocal clash it follows the border in either direction. A usable exit is an uncontested military fallback from a previously blocked origin for each blocked side. Ownership and threats are checked again for a fresh order. As with voluntary withdrawal, simultaneous declared threats count at settlement, including threats which subsequently fail to capture their target. A matching attack must actually join a new operation to consume the restriction. A change of controller that ends that matchup also retires it. These checks apply to that front only. [Approved interval and route rules](MIL-00-DESIGN.md#concurrent-fronts-and-determinism) · [Resolver regressions](../../src/game/strategicLandV2.test.ts) · [SAVE-01 replay](../../src/ui/strategicReplay.test.ts)
+
 ## Calibration
 
 Both versions produced these exact outcomes with the same full-strength starting positions, including reversed formation identities and order submission. Losses are personnel equivalents.
@@ -60,19 +84,19 @@ Each run started France from the licensed Europe draft.3 fixture, settled 156 we
 | Runtime and workload | Start | Median week | P95 week | Slowest week | Save and restore |
 |---|---:|---:|---:|---:|---:|
 | Acceptance limit | 1,000 | 250 | 500 | 1,000 | 1,000 |
-| Node, calm | 86.4 | 48.4 | 96.8 | 172.8 | 193.9 |
-| Node, heavy orders | 33.5 | 51.1 | 57.8 | 163.6 | 172.3 |
-| Chromium, calm | 272.5 | 21.8 | 56.9 | 296.1 | 203.8 |
-| Chromium, heavy orders | 271.4 | 23.1 | 65.2 | 232.9 | 106.7 |
+| Node, calm | 76.0 | 47.5 | 70.8 | 181.0 | 189.2 |
+| Node, heavy orders | 47.6 | 48.7 | 59.1 | 137.3 | 165.6 |
+| Chromium, calm | 351.6 | 22.5 | 59.5 | 209.5 | 161.8 |
+| Chromium, heavy orders | 228.8 | 22.5 | 75.4 | 259.0 | 105.2 |
 
 Heavy orders produced 33 engagement weeks and at most two simultaneous fronts. Seven formations were disorganised and zero had surrendered at each of weeks 52, 104 and 156. Calm runs had zero at all three checkpoints. The calm and heavy saves were 2,545,258 and 2,545,333 bytes respectively. The earlier v1 heavy fixture produced seven engagement weeks, two peak fronts, and nine depleted formations under v1's different eligibility rule. The repeated-order fixture covers one country's deterministic choices. Human balance, funded replacement sustainability and v2 timing on physical iPhone remain open.
 
 ## Verification and reproduction
 
-- 236 game, geography and UI tests and 218 economy tests passed. The separate 10,000-week economy conservation/replay test passed. App and economy typechecks, production and isolated review builds passed.
+- 243 game, geography and UI tests and 218 economy tests passed. The separate 10,000-week economy conservation/replay test passed. App and economy typechecks, production and isolated review builds passed.
 - The independent MIL-00 calibration script passed 72 identifier/order permutations and its safeguard checks. Draft.3 validation passed all 25 checks. The distribution audit found zero European package assets in the standard build and exactly eight approved draft.3 files in the local review build.
-- SAVE-01 passed in Chromium portrait and landscape, including persistent storage, stale-tab protection and failed storage. One run timed out waiting for the country picker in the blocked-storage case. The unchanged suite passed again against the frozen production build. GAME-UX-01 passed four viewports and its restored defeat report. Its previously documented intermittent Week 2 timeout did not occur.
-- The v1 command browser test exercises individual and collective disengagement, map selection, overlay toggling, reinforcements, checkpoints and reports. Two runs counted different visible formations across an Orders toggle after a checkpoint restore (10 to 8 and 5 to 12). A frame trace reproduced the failure on the accepted v1 artifact (13 to 15). The camera began panning while Orders was still off. The pending-withdrawal test now fits France and waits for all 15 formations and a settled camera before comparing marker visibility. It keeps every existing assertion and timeout.
+- SAVE-01 passed in Chromium portrait and landscape, including persistent storage, stale-tab protection and failed storage. During the earlier review of `0905108`, one run timed out waiting for the country picker in the blocked-storage case. The unchanged suite passed again against the frozen production build. GAME-UX-01 passed four viewports and its restored defeat report. Its previously documented intermittent Week 2 timeout did not occur.
+- The v1 command browser test exercises individual and collective disengagement, map selection, overlay toggling, reinforcements, checkpoints and reports. Two runs during the earlier review counted different visible formations across an Orders toggle after a checkpoint restore (10 to 8 and 5 to 12). A frame trace reproduced the failure on the accepted v1 artifact (13 to 15). The camera began panning while Orders was still off. The pending-withdrawal test now fits France and waits for all 15 formations and a settled camera before comparing marker visibility. It keeps every existing assertion and timeout.
 - The final command flow passed in portrait, landscape and desktop Chromium. All four GEO-01 browser suites passed on the isolated geography build, including touch gestures, viewport hit testing, six-country framing, the 90-marker fixture, and recovery after graphics-context or geometry-loading failures. These are development-browser results. The 13 physical iPhone passes recorded in MIL-00-UX apply to v1.
 
 To run the tests and isolated v2 benchmark from the repository root with its supported Node version and installed dependencies:

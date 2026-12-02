@@ -339,7 +339,8 @@ The owner merged the atlas through MAP-01C. MAP-01D administrative region inspec
 
 - [x] Accept MIL-00R design: B1 and hybrid C, R-36 distinct Hold labels, paired v2/recovery for new matches, E-14 model B and complementary B1 defaults including provisional 0.6 recurring cost. R-3 withdrawn. [Final decision matrix](docs/military/MIL-00R-FINAL.md). Production integration and physical acceptance remain separate.
 - [ ] Validate military sustainability at 52, 104 and 156 weeks. The current engine retains personnel and readiness state indefinitely unless a later approved rule changes it. An isolated six-country study is ready for review; acceptance needs the implemented engine. [Scenario results](docs/military/MIL-00R-data/SCENARIOS.md)
-- [ ] Review MIL-00R-LAND and its calibration, replay and performance evidence. [Implementation report](docs/military/MIL-00R-LAND.md)
+- [x] Record owner approval of suspended-front closure at held positions and defer physical v2 testing to integrated acceptance.
+- [ ] Verify the final MIL-00R-LAND commit for owner-authorized squash merge. [Implementation report](docs/military/MIL-00R-LAND.md)
 - [ ] Integrate the recovery adapter, economy receipts and versioned recovery save block. Joint new-match activation requires integrated and physical acceptance.
 
 ### MIL-ECO — War economy (provisional, not scheduled)

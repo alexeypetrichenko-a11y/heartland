@@ -7,7 +7,7 @@ import {
   collectiveReasons, militaryEvents, militarySelection, resolveStrategicLand, stageCollective, startStrategicLand,
   STRATEGIC_LAND_V2, type CollectiveAction, type CollectiveOrder
 } from './strategicLand.ts';
-import { readStrategicReport } from './strategicCommandView.ts';
+import { compareStrategicWeek, readStrategicReport } from './strategicCommandView.ts';
 
 const target = 'amber-plain';
 const attack: CollectiveAction = { kind: 'attack', targetRegionId: target };
@@ -277,22 +277,111 @@ test('blocked individuals cannot occupy a vacated target or follow an eligible o
   }
 });
 
-test('partial voluntary exit that clears a suspended side’s retreat condition releases the front without renewed combat', () => {
-  let game = fixture([25000, 25000], [25000, 25000]);
+// A seeded mid-match checkpoint on the first settlement after suspension.
+// All subsequent closures, orders, cooldowns and loss rounds use the resolver.
+function suspendedPair(side: 0 | 1) {
+  let game = fixture([25000, 25000, 25000, 25000], [25000, 25000]);
+  unit(game, 'a3').ownerId = 'cyrin';
+  unit(game, 'a3').regionId = 'dawn-ridge';
   game = week(game, command(game, ['a0', 'a1']));
   const front = fronts(game)[0];
-  game.week = 8;
+  game.week = 7;
   front.suspended = 6;
-  front.blocked[0] = 3;
-  unit(game, 'a0').manpower = 14500;
-  assert.ok(strength(game, 'a0') + strength(game, 'a1') <= 40000);
-  const oldStrength = game.divisions.map(d => d.manpower);
-  game = week(game, command(game, ['a0'], withdraw));
+  front.blocked[side] = 3;
+  unit(game, front.sides[side][0]).manpower = 14500;
+  assert.ok(front.sides[side].reduce((n, id) => n + strength(game, id), 0) <= 40000);
+  return game;
+}
+
+for (const side of [0, 1] as const) test('suspension closure holds positions, reports only to participants and preserves recovery, side ' + side, () => {
+  const opening = suspendedPair(side);
+  const old = fronts(opening)[0];
+  const [leaving, staying] = old.sides[side];
+  const leave = command(opening, [leaving], { kind: 'disengage', fallbackRegionId: side ? 'silver-hills' : 'reed-coast' });
+  const fresh = command(opening, ['a2']);
+  opening.strategicLand!.readiness.a3.eligibleWeek = 8;
+  const previous = structuredClone(opening);
+  assert.match(collectiveReasons(opening, fresh)[0].reason, /rematch/);
+  const closed = week(opening, leave, fresh);
+  assert.deepEqual(opening, previous);
+  assert.deepEqual(closed.regions, opening.regions);
+  assert.deepEqual(fronts(closed), []);
+  for (const d of opening.divisions) {
+    assert.equal(strength(closed, d.id), d.manpower);
+    if (d.id !== leaving) {
+      assert.equal(unit(closed, d.id).regionId, d.regionId);
+      assert.deepEqual(closed.strategicLand!.readiness[d.id], opening.strategicLand!.readiness[d.id]);
+    }
+  }
+  assert.equal(unit(closed, leaving).regionId, side ? 'silver-hills' : 'reed-coast');
+  assert.equal(closed.strategicLand!.readiness[leaving].eligibleWeek, 9);
+  assert.ok(!closed.strategicLand!.events.some(e => ['loss', 'prisoners', 'capture'].includes(e.kind)));
+  for (const viewer of ['alden', 'belora', 'cyrin']) {
+    const data = compareStrategicWeek({ ...opening, playerCountryId: viewer }, { ...closed, playerCountryId: viewer }, [leave, fresh])!;
+    assert.deepEqual(data.endedTargets, []);
+    assert.deepEqual(data.repelledTargets, []);
+    const result = readStrategicReport(closed, viewer, data);
+    const closure = result.records.filter(r => r.title.includes('engagement ended'));
+    if (viewer === 'cyrin') { assert.deepEqual(result.records, []); continue; }
+    assert.deepEqual(closure, [{ title: 'Suspended engagement ended at Amber Plain',
+      message: 'Remaining formations hold their positions. No territory changed hands in this engagement. Combat will not resume automatically. Another attack requires a new order.',
+      region: { id: target, name: 'Amber Plain' } }]);
+    assert.ok(!result.records.some(r => /repelled|surrender|victory|defeat|captured/.test(r.title)));
+    assert.equal(result.prisoners + result.losses, 0);
+  }
+  const recoveringAttack = command(closed, [leaving], { kind: 'attack', targetRegionId: side ? 'reed-coast' : 'silver-hills' });
+  assert.match(collectiveReasons(closed, recoveringAttack)[0].reason, /recovering/);
+  const idle = week(closed);
+  assert.deepEqual(fronts(idle), []);
+  assert.deepEqual(idle.divisions, closed.divisions);
+  assert.equal(militaryEvents(idle, old.countries[side]).length, 0);
+  assert.deepEqual(collectiveReasons(idle, { ...recoveringAttack, week: idle.week }), []);
+  assert.equal(strength(idle, staying), strength(opening, staying));
+});
+
+test('same-front rematch needs a current exit and explicit attack, independently of personal recovery', () => {
+  const start = suspendedPair(1);
+  let game = week(start, command(start, ['d0'], withdraw));
+  const guard = structuredClone(game.strategicLand!.rematches);
+  assert.deepEqual(guard?.[0].withdrawalOrigins, [[], [target]]);
+  const afterClosure = game;
+  const renewed = command(game, ['a0', 'a1']);
+  assert.deepEqual(collectiveReasons(game, renewed), []);
+  // While the exit is open, replacing and then cancelling the bundle only changes drafts.
+  const staged = stageCollective(game, [], renewed);
+  const replaced = stageCollective(game, staged.drafts, command(game, ['a0'], { kind: 'defend' }));
+  assert.deepEqual(replaced.replaced, [renewed.id]);
+  game = week(game, ...replaced.drafts.filter(d => d.id !== 'a0'));
   assert.deepEqual(fronts(game), []);
-  assert.deepEqual(game.divisions.map(d => d.manpower), oldStrength);
-  assert.deepEqual(militaryEvents(game, 'alden').map(e => [e.kind, e.divisionId]), [['retreat', 'a0']]);
-  assert.equal(unit(game, 'a1').regionId, 'alden-vale');
-  assert.equal(game.regions.find(r => r.id === target)!.ownerId, 'belora');
+  assert.deepEqual(game.divisions, afterClosure.divisions);
+  assert.deepEqual(game.strategicLand!.rematches, guard);
+
+  const order = command(game, ['a0', 'a1']);
+  const blockExit = command(game, ['a3'], { kind: 'attack', targetRegionId: 'silver-hills' });
+  const denied = week(game, order, blockExit);
+  assert.deepEqual(denied, week(game, blockExit, order));
+  assert.deepEqual(militaryEvents(denied, 'alden').filter(e => e.kind === 'rejected').map(e => e.divisionId), ['a0', 'a1']);
+  assert.ok(!fronts(denied).some(f => f.target === target));
+  assert.deepEqual(denied.strategicLand!.rematches, guard);
+  assert.match(collectiveReasons(denied, command(denied, ['a0']))[0].reason, /rematch/);
+  // An unrelated attack or movement keeps its ordinary eligibility.
+  assert.deepEqual(collectiveReasons(denied, command(denied, ['a0'], { kind: 'move', targetRegionId: 'reed-coast' })), []);
+  const reopened = week(denied, command(denied, ['a3'], withdraw));
+  assert.deepEqual(fronts(reopened), []);
+  assert.deepEqual(reopened.strategicLand!.rematches, guard);
+  const newBattle = week(reopened, command(reopened, ['a0', 'a1']));
+  assert.equal(fronts(newBattle)[0].rounds, 1);
+  assert.equal(newBattle.strategicLand!.rematches, undefined);
+  for (const id of ['a0', 'a1', 'd1']) {
+    assert.equal(fronts(newBattle)[0].committed![id], strength(reopened, id));
+    assert.ok(strength(newBattle, id) < strength(reopened, id));
+  }
+
+  // Attacks at the exact first legal week do not penalise a formation that stayed.
+  const earliest = week(afterClosure, renewed);
+  assert.equal(afterClosure.week, guard![0].suspendedWeek + 2);
+  assert.equal(fronts(earliest)[0].rounds, 1);
+  assert.match(collectiveReasons(afterClosure, command(afterClosure, ['d0'], { kind: 'attack', targetRegionId: 'reed-coast' }))[0].reason, /recovering/);
 });
 
 test('resolver rejects mismatched rules and missing commitments before settlement', () => {
@@ -305,4 +394,106 @@ test('resolver rejects mismatched rules and missing commitments before settlemen
   delete fronts(missing)[0].committed;
   assert.throws(() => week(missing), /committed strength/);
   assert.deepEqual(fronts(game)[0].committed, { a0: 25000, d0: 25000 });
+});
+
+test('automatic partial withdrawal closes in the same suspended settlement without reporting a repelled assault', () => {
+  const opening = suspendedPair(0);
+  // One origin is now in enemy hands. Only the more depleted attacker can take an exit.
+  unit(opening, 'a1').regionId = 'cedar-basin';
+  const after = week(opening);
+  assert.deepEqual(fronts(after), []);
+  assert.deepEqual(after.regions, opening.regions);
+  assert.deepEqual(after.divisions.map(d => d.manpower), opening.divisions.map(d => d.manpower));
+  assert.equal(unit(after, 'a1').regionId, 'cedar-basin');
+  assert.equal(after.strategicLand!.readiness.a1.eligibleWeek, 1);
+  assert.equal(after.strategicLand!.readiness.a0.eligibleWeek, opening.week + 2);
+  assert.deepEqual(after.strategicLand!.rematches![0].withdrawalOrigins, [['alden-vale', 'cedar-basin'], []]);
+  const comparison = compareStrategicWeek(opening, after, [])!;
+  assert.deepEqual(comparison.repelledTargets, []);
+  const report = readStrategicReport(after, 'alden', comparison);
+  assert.ok(report.records.some(r => r.title.includes('retreated automatically')));
+  assert.ok(report.records.some(r => r.title === 'Suspended engagement ended at Amber Plain'));
+  assert.ok(!report.records.some(r => /repelled|surrendered|captured/.test(r.title)));
+});
+
+test('partial rotations after closure retain personal losses, the continuing commitment and the recovery week', () => {
+  const start = suspendedPair(0);
+  let game = week(start, command(start, ['a0'], withdraw));
+  const initial = strength(game, 'a1');
+  game = week(game, command(game, ['a1', 'a2']));
+  // Rotate a different participant each time. The engagement may eventually resolve normally.
+  for (const [outgoing, incoming] of [['a2', 'a0'], ['a0', 'a2']]) {
+    const front = fronts(game)[0];
+    const join = { kind: 'reinforce', engagementId: front.id } as const;
+    const before = game;
+    const previousStrength = strength(game, outgoing);
+    game = week(game, command(game, [outgoing], withdraw), command(game, [incoming], join));
+    assert.equal(fronts(game)[0].committed!.a1, initial);
+    assert.equal(fronts(game)[0].committed![incoming], strength(before, incoming));
+    assert.equal(fronts(game)[0].rounds, front.rounds + 1);
+    assert.equal(strength(game, outgoing), previousStrength);
+    assert.match(collectiveReasons(game, command(game, [outgoing], join))[0].reason, /recovering/);
+    game = week(game);
+    assert.equal(strength(game, outgoing), previousStrength);
+    assert.ok(strength(game, 'a1') < strength(before, 'a1'));
+    assert.deepEqual(collectiveReasons(game, command(game, [outgoing], join)), []);
+  }
+});
+
+test('reciprocal clash rematch protects the same border in both directions', () => {
+  let game = fixture([25000, 25000, 25000], [25000, 25000]);
+  const reverse = { kind: 'attack', targetRegionId: 'alden-vale' } as const;
+  game = week(game, command(game, ['a0', 'a1']), command(game, ['d0', 'd1'], reverse));
+  assert.equal(fronts(game)[0].kind, 'clash');
+  game.week = 7;
+  fronts(game)[0].suspended = 6;
+  fronts(game)[0].blocked[0] = 3;
+  unit(game, 'a0').manpower = 14500;
+  const closed = week(game, command(game, ['a0'], withdraw), command(game, ['a2']));
+  assert.deepEqual(fronts(closed), []);
+  const guard = closed.strategicLand!.rematches![0];
+  assert.equal(guard.clashOrigin, 'alden-vale');
+  assert.equal(guard.suspendedWeek, 6);
+  assert.ok(militaryEvents(closed, 'alden').some(e => e.kind === 'rejected' && e.divisionId === 'a2'));
+  const early = { ...closed, week: guard.suspendedWeek + 1 };
+  for (const [id, action] of [['a1', attack], ['d1', reverse]] as const) {
+    assert.match(collectiveReasons(early, command(early, [id], action))[0].reason, /rematch/);
+    assert.deepEqual(collectiveReasons(closed, command(closed, [id], action)), []);
+  }
+  const retried = week(closed, command(closed, ['a1']), command(closed, ['d1'], reverse));
+  assert.equal(fronts(retried)[0].kind, 'clash');
+  assert.equal(fronts(retried)[0].rounds, 1);
+  assert.deepEqual(fronts(retried)[0].committed, { a1: strength(closed, 'a1'), d1: strength(closed, 'd1') });
+  assert.equal(retried.strategicLand!.rematches, undefined);
+});
+
+test('two fronts played from week one reopen the exit before a partial voluntary closure', () => {
+  let game = fixture([16900, 16900, 20000, 16500], [24500, 10000, 21300]);
+  unit(game, 'a2').regionId = 'reed-coast';
+  for (const id of ['d1', 'd2']) unit(game, id).regionId = 'silver-hills';
+  game = week(game, command(game, ['a0', 'a1']));
+  while (game.week < 5) game = week(game);
+  const reinforce = { kind: 'reinforce', engagementId: fronts(game)[0].id } as const;
+  game = week(game, command(game, ['a3'], reinforce), command(game, ['d1'], reinforce),
+    command(game, ['a2'], { kind: 'attack', targetRegionId: 'silver-hills' }));
+  while (game.week < 10) game = week(game);
+  const suspended = fronts(game).find(f => f.target === target)!;
+  assert.equal(suspended.suspended, 9);
+  assert.equal(suspended.blocked[1], 3);
+  assert.ok(fronts(game).some(f => f.target === 'silver-hills'));
+  const leave = { kind: 'disengage', fallbackRegionId: 'silver-hills' } as const;
+  game = week(game, command(game, ['d0'], leave));
+  assert.ok(militaryEvents(game, 'belora').some(e => e.kind === 'blocked' && e.divisionId === 'd0'));
+  assert.deepEqual(fronts(game).map(f => f.target), [target]);
+  const before = game;
+  game = week(game, command(game, ['d0'], leave));
+  assert.deepEqual(fronts(game), []);
+  assert.deepEqual(game.regions, before.regions);
+  assert.deepEqual(game.divisions.map(d => d.manpower), before.divisions.map(d => d.manpower));
+  assert.ok(game.divisions.every(d => d.id === 'd0' || d.regionId === unit(before, d.id).regionId));
+  assert.deepEqual([unit(game, 'd0').regionId, strength(game, 'd0')], ['silver-hills', 17130]);
+  assert.deepEqual([unit(game, 'd1').regionId, strength(game, 'd1')], [target, 8115]);
+  assert.ok(militaryEvents(game, 'belora').some(e => e.kind === 'suspension-closed'));
+  assert.equal(game.strategicLand!.readiness.d0.eligibleWeek, 13);
+  assert.deepEqual(fronts(week(game)), []);
 });
