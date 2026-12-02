@@ -2,12 +2,13 @@
  * MIL-00R / MIL-ECO design study: isolated war-economy scenarios on the europe-2023 1.0.0-draft.3 economy.
  *
  *   node --experimental-strip-types docs/military/tools/mileco_scenarios.ts \
- *     [--study revision2|readiness|review|equipment|ai|basket] [--jobs N] [--out file.json] [--md file.md]
+ *     [--study revision2|readiness|review|equipment|ai|basket|calibration] [--jobs N] [--out file.json] [--md file.md]
  *
  * Studies: revision2 (default; SCENARIOS.md), readiness (READINESS-ECONOMY.md), review (ECONOMIC-REVIEW.md),
  * equipment (EQUIPMENT.md: delivery models A/B/C and national Hold) and ai (AI-RECRUITMENT.md: R-37 with the
  * approved E-17 physical accounting and E-18 reservation price), basket (BASKET-REVIEW.md: replacement basket and AI
- * hysteresis for the final review of PR #49). Each study's runs are isolated and repeatable.
+ * hysteresis for the final review of PR #49), calibration (BASKET-CALIBRATION.md: the selected 57% basket, the debt trace,
+ * paced orders, other countries and R-37 under 57%). Each study's runs are isolated and repeatable.
  *
  * Review-only tool. It changes no production code, no economy engine file and no scenario package. It reads the
  * immutable draft.3 week-1 save and advances the UNCHANGED economy engine with effects and commands that already
@@ -119,6 +120,15 @@ interface Params {
   ai?: { resumeBp: number; minWeeks: number };
   /** AI study: multiplier on every recruitable pool (exhausted-pool test). */
   poolX?: number;
+  /** Calibration study: extra checkpoint fields (spending, deliveries, prices). */
+  calib?: boolean;
+  /**
+   * Calibration study (debt remedy test): pace replacement-equipment orders. Each week a good is ordered up to this
+   * week's new obligations plus the larger of probeBp of what is owed and factor x last week's delivery.
+   */
+  pace?: { factor: number; probeBp: number };
+  /** Calibration study: record a weekly trace of the focal country's debt, GDP, budget and replacement flows. */
+  trace?: boolean;
 }
 const P0: Params = {
   full: 25000,            // approved M-2: personnel equivalents (PE) of a full-strength division
@@ -292,7 +302,7 @@ const ALL_SCENARIOS = () => [...SCENARIOS, ...EXTRAS, ...READINESS, ...REVIEW, .
 // ---------------------------------------------------------------------------------------------------------
 interface Spec { key: string; scenario: string; country: string; params: Params; note?: string; small?: number }
 const variant = (patch: Partial<Params>): Params => ({ ...P0, ...patch });
-type Study = 'revision2' | 'readiness' | 'review' | 'equipment' | 'ai' | 'basket';
+type Study = 'revision2' | 'readiness' | 'review' | 'equipment' | 'ai' | 'basket' | 'calibration';
 const scaledPools = (factor: number) => Object.fromEntries(Object.entries(P0.policies).map(([k, v]) => [k, { ...v, poolBp: v.poolBp * factor }])) as Record<PolicyId, Policy>;
 /** Rule sets compared in every readiness scenario and country. */
 const READINESS_RULES = ['A80-E90', 'A80', 'B20', 'C'];
@@ -371,8 +381,36 @@ function basketSpecs(): Spec[] {
   out.push({ key: 'determinism', scenario: 'ai-recovery', country: 'fra', params: fx({ gating: 'land', detail: true, basket: 'land57' }), note: 'repeat of basket:land57:ai-recovery' });
   return out;
 }
+/** Final basket calibration (PR #49): 33/43/57% baskets in France, the 57% basket elsewhere, R-37 under 57%, debt trace. */
+const CAL_BASKETS = ['land33', 'landmix', 'land57'] as const;
+const CAL_SCENARIOS = ['ai-none', 'basket-moderate', 'ai-prolonged', 'ai-recovery', 'ai-funding'];
+const CROSS_COUNTRIES = [...PLAYABLE.filter(x => x !== 'fra'), SMALL];
+const CROSS_SCENARIOS = ['ai-none', 'basket-moderate', 'ai-recovery'];
+const AI57_SCENARIOS = [...AI_SCENARIOS.map(x => x.id), 'basket-moderate', 'basket-threshold'];
+/** Debt remedy test: order at most new obligations plus the larger of 2% of what is owed and twice last week's delivery. */
+const PACE_RULE = { factor: 2, probeBp: 200 };
+const PACED_SCENARIOS = ['ai-none', 'basket-moderate', 'ai-prolonged', 'ai-recovery'];
+function calibrationSpecs(): Spec[] {
+  const fx = (basket: 'land33' | 'landmix' | 'land57', patch: Partial<Params> = {}): Params =>
+    variant({ fixture: 'engine', rules: 'C', opponentPct: 100, physical: { gating: 'land', detail: true, basket }, calib: true, ...patch });
+  const out: Spec[] = [{ key: 'baseline', scenario: 'peacetime', country: 'fra', params: fx('land57', { trace: true }) }];
+  for (const b of CAL_BASKETS) for (const sc of CAL_SCENARIOS) {
+    out.push({ key: `cal:${b}:${sc}`, scenario: sc, country: 'fra', params: fx(b, sc === 'basket-moderate' ? { trace: true } : {}) });
+  }
+  for (const c of CROSS_COUNTRIES) for (const sc of CROSS_SCENARIOS) {
+    out.push({ key: `cross:${c}:${sc}`, scenario: sc, country: c, params: fx('land57'), small: c === SMALL ? 1 : undefined });
+  }
+  for (const sc of AI57_SCENARIOS) for (const pol of AI_POLICIES) {
+    out.push({ key: `ai57:${sc}:${pol}`, scenario: sc, country: 'fra', params: fx('land57', { ...(pol === 'ai' ? { ai: AI_RULE } : {}), ...(sc === 'ai-pool' ? { poolX: 0.05 } : {}) }) });
+  }
+  for (const sc of PACED_SCENARIOS) {
+    out.push({ key: `paced:${sc}`, scenario: sc, country: 'fra', params: fx('land57', { pace: PACE_RULE, ...(sc === 'basket-moderate' ? { trace: true } : {}) }) });
+  }
+  out.push({ key: 'determinism', scenario: 'basket-moderate', country: 'fra', params: fx('land57', { trace: true }), note: 'repeat of cal:land57:basket-moderate' });
+  return out;
+}
 function specsFor(study: Study): Spec[] {
-  return study === 'readiness' ? readinessSpecs() : study === 'review' ? reviewSpecs() : study === 'equipment' ? equipmentSpecs() : study === 'ai' ? aiSpecs() : study === 'basket' ? basketSpecs() : specs();
+  return study === 'readiness' ? readinessSpecs() : study === 'review' ? reviewSpecs() : study === 'equipment' ? equipmentSpecs() : study === 'ai' ? aiSpecs() : study === 'basket' ? basketSpecs() : study === 'calibration' ? calibrationSpecs() : specs();
 }
 function specs(): Spec[] {
   const out: Spec[] = [{ key: 'baseline', scenario: 'peacetime', country: 'fra', params: P0 }];
@@ -775,11 +813,14 @@ function runSpec(spec: Spec) {
   const ph = {
     qty: null as number[] | null, ref: null as number[] | null, setValueRef: 0, pendingPe: 0, depot0: k.depot,
     owed: MILITARY_MIX.map(() => 0), stock: MILITARY_MIX.map(() => 0), supportBacklog: 0, gate: { equipped: 0 },
-    deliveredRef: 0, paid: 0, issued: 0, rejectedWeeks: 0, waitingPeak: 0, owedRefPeak: 0, poolExhausted: 0, poolPrev: 0,
+    deliveredRef: 0, paid: 0, issued: 0, rejectedWeeks: 0, waitingPeak: 0, owedRefPeak: 0, poolExhausted: 0, poolPrev: 0, lastGot: MILITARY_MIX.map(() => 0),
     series: [] as { week: number; hold: boolean; waiting: number; credits: number; depot: number; owedRefPctGdp: number; avgStrengthPct: number; poolUsed: number }[],
   };
   /** Complete sets available: the scarcest required good decides (no substitution between goods). */
   const credits = () => !ph.qty ? k.depot : Math.floor(Math.min(...ph.qty.map((q, g) => gatingGoods[g] ? ph.stock[g] / q : Number.POSITIVE_INFINITY)) + 1e-9);
+  const traceRows: Record<string, unknown>[] = [];
+  /** Calibration study: debt dynamics of the focal country from week 13 (when the war starts). */
+  const debtStats = { lastRatio: -1, maxJump: 0, maxJumpWeek: 0, cbBorrowed: 0, interest: 0, treasuryPeakPctGdp: 0, spikeWeeks: 0 };
   const ai = { onHold: false, heldFor: 0, fundedRun: 0, switches: 0, lastSwitch: 0, minSpell: Number.POSITIVE_INFINITY, holdWeeks: 0,
     equipmentWeeks: 0, fundingWeeks: 0, spells: [] as [number, number][], waiting: 0, checkedWeeks: 0 };
   let borrowingOff = false;
@@ -899,10 +940,18 @@ function runSpec(spec: Spec) {
     }
     const physSupportOrder = p.physical && p.money ? physSupport + ph.supportBacklog : 0;
     const physAccept = MILITARY_MIX.map((_, g) => !ph.ref || !last ? 0 : capX <= 0 || last.buyPrices[g] <= capX * ph.ref[g] ? 1 : 0);
+    let replPlanned = 0;
+    const ordQ = MILITARY_MIX.map((_, g) => {
+      if (!physGoods[g]) return 0;
+      if (!p.pace || !ph.qty) return ph.owed[g] * physAccept[g];
+      const paced = physEntrants * ph.qty[g] + Math.max(ph.owed[g] * p.pace.probeBp / 10000, p.pace.factor * ph.lastGot[g]);
+      return Math.min(ph.owed[g], paced) * physAccept[g];
+    });
     if (p.physical && last) {
       for (let g = 0; g < MILITARY_MIX.length; g++) {
-        const q = physSupportOrder * supW[g] / last.buyPrices[g] + (physGoods[g] ? ph.owed[g] * physAccept[g] : 0);
+        const q = physSupportOrder * supW[g] / last.buyPrices[g] + (physGoods[g] ? ordQ[g] : 0);
         if (q > 0) effects.push({ type: 'military-procurement', countryId: spec.country, goodId: first.config.goods[g].id, quantity: q });
+        replPlanned += q * last.buyPrices[g];
       }
     }
     if (wk.militaryYield !== undefined && wk.militaryYield !== yieldNow) {
@@ -1010,6 +1059,7 @@ function runSpec(spec: Spec) {
       eq.trainBacklog = orderTrain;
     }
     const physGot = MILITARY_MIX.map(() => 0);
+    let replPaid = 0;
     if (p.physical && last && ph.qty && ph.ref) {
       const f = r.budget.fundedShare;
       let fillSupport = 0;
@@ -1018,19 +1068,22 @@ function runSpec(spec: Spec) {
       ph.supportBacklog = Math.max(0, physSupportOrder - deliveredSupport - physSupport * (1 - f));
       if (ph.supportBacklog < 1e-12 * Math.max(1e-300, physSupportOrder)) ph.supportBacklog = 0;
       oneTime += deliveredSupport;
+      replPaid += deliveredSupport;
       let rejected = false;
       for (let g = 0; g < MILITARY_MIX.length; g++) {
         if (!physGoods[g]) continue;
         if (!physAccept[g] && ph.owed[g] > 0) rejected = true;
-        physGot[g] = ph.owed[g] * physAccept[g] * f * r.governmentFill[g];
+        physGot[g] = ordQ[g] * f * r.governmentFill[g];
         ph.owed[g] -= physGot[g];
         // Only required goods are held for sets; the others are delivered, paid and used with the replacement.
         if (gatingGoods[g]) ph.stock[g] += physGot[g];
         ph.paid += physGot[g] * r.buyPrices[g];
         ph.deliveredRef += physGot[g] * ph.ref[g];
         oneTime += physGot[g] * r.buyPrices[g];
+        replPaid += physGot[g] * r.buyPrices[g];
       }
       if (rejected) ph.rejectedWeeks++;
+      ph.lastGot = [...physGot];
       if (p.physical.detail && week >= 13) {
         const ordered = MILITARY_MIX.reduce((n, _, g) => n + (physGoods[g] ? ph.owed[g] + physGot[g] : 0) * (ph.ref ? ph.ref[g] : 0), 0);
         if (ordered > 0) {
@@ -1048,6 +1101,33 @@ function runSpec(spec: Spec) {
     } else if (p.physical) ph.supportBacklog = physSupportOrder;
     recurring += extraWeekly * r.budget.fundedShare;
     fundedMin = Math.min(fundedMin, r.budget.fundedShare);
+    if (p.calib && week >= 13) {
+      const ratio = 100 * r.debtToGdp;
+      if (debtStats.lastRatio >= 0 && ratio - debtStats.lastRatio > debtStats.maxJump) { debtStats.maxJump = ratio - debtStats.lastRatio; debtStats.maxJumpWeek = week; }
+      debtStats.lastRatio = ratio;
+      debtStats.cbBorrowed += r.budget.borrowedFromCentralBank;
+      debtStats.interest += r.budget.interest;
+      const gdpYear = r.debtToGdp > 0 ? r.debt / r.debtToGdp : 52 * r.gdpNominal;
+      debtStats.treasuryPeakPctGdp = Math.max(debtStats.treasuryPeakPctGdp, 100 * r.treasury / gdpYear);
+      if (replPlanned > 5 * Math.max(replPaid, 1e-9) && replPlanned > 0.05 * r.gdpNominal) debtStats.spikeWeeks++;
+    }
+    if (p.trace) {
+      const b = r.budget;
+      const cb = r.centralBank.loansToState;
+      traceRows.push({
+        // The report's debt already includes the central bank's loans to the state.
+        week, debt: r.debt, marketDebt: r.debt - cb, cbLoans: cb, treasury: r.treasury, netDebt: r.debt - r.treasury, debtToGdp: r.debtToGdp,
+        gdpSmoothYear: r.debtToGdp > 0 ? r.debt / r.debtToGdp : null, gdpNominal: r.gdpNominal, gdpReal: r.gdpReal, deflator: r.gdpNominal / r.gdpReal,
+        revenue: b.revenue, spending: b.spending, balance: b.balance, interest: b.interest, unpaidInterest: b.unpaidInterest,
+        borrowed: b.borrowed, borrowedFromCentralBank: b.borrowedFromCentralBank, repaid: b.repaid, military: b.military,
+        firmSupport: b.firmSupport, ownershipPurchases: b.ownershipPurchases, centralBankCapital: b.centralBankCapital, moneyCreation: b.moneyCreation,
+        surplusReturned: b.surplusReturned, fundedShare: b.fundedShare, marketRate: r.marketRate, averageRate: r.averageRate, marketAccess: r.marketAccess,
+        replacementPlanned: replPlanned, replacementPaid: replPaid, recurringPaid: extraWeekly * b.fundedShare,
+        owedRef: ph.ref ? ph.owed.reduce((n, q, g) => n + q * ph.ref![g], 0) : 0,
+        landPriceIndex: ph.ref ? MILITARY_MIX.reduce((n, x, g) => n + (isLand(g) ? x / landShare * r.buyPrices[g] / ph.ref![g] : 0), 0) : null,
+        events: result.report.events.filter(e => 'countryId' in e && e.countryId === spec.country && e.type !== 'zone-occupied').map(e => e.type),
+      });
+    }
     pay = payPlanned * r.budget.fundedShare;
     if (p.sna) for (const e of result.report.events) if (e.type === 'sovereign-default' && e.countryId === spec.country) defaults.push(week);
     last = r;
@@ -1165,6 +1245,7 @@ function runSpec(spec: Spec) {
           supportBacklogPctGdpYear: round(100 * ph.supportBacklog / k0.gdpYear, 4),
           deliveredRefPctGdpYear: round(100 * ph.deliveredRef / k0.gdpYear, 4), paidPctGdpYear: round(100 * ph.paid / k0.gdpYear, 4),
           ...(p.physical.detail && ph.ref ? { landPriceIndex: round(MILITARY_MIX.reduce((n, x, g) => n + (isLand(g) ? x / landShare * r.buyPrices[g] / ph.ref![g] : 0), 0), 3) } : {}),
+          ...(p.calib ? { spendingPctGdp: round(100 * r.budget.spending / r.gdpNominal, 3), nominalGdp: r.gdpNominal, issued: ph.issued } : {}),
         } } : {}),
         costs: {
           oneTimePctGdpYear: round(100 * oneTime / k0.gdpYear, 3), recurringPctGdpYear: round(100 * recurring / k0.gdpYear, 3),
@@ -1190,6 +1271,9 @@ function runSpec(spec: Spec) {
         fillMean: landRef.fillWeeks ? round(landRef.fillSum / landRef.fillWeeks, 4) : null, fillMin: round(landRef.fillMin, 4), landPricePeak: round(landRef.pricePeak, 3) } : {}), setValueRefPctGdp: ph.setValueRef ? 100 * ph.setValueRef / k0.gdpYear : null,
       owedRefPeakPctGdpYear: round(100 * ph.owedRefPeak / k0.gdpYear, 4), rejectedWeeks: ph.rejectedWeeks, issued: ph.issued, waitingPeak: ph.waitingPeak,
       paidOverRef: ph.deliveredRef > 0 ? round(ph.paid / ph.deliveredRef, 3) : null, poolExhaustedWeek: ph.poolExhausted || null, series: ph.series } } : {}),
+    ...(p.trace ? { trace: traceRows } : {}),
+    ...(p.calib ? { debtStats: { maxWeeklyJumpPp: round(debtStats.maxJump, 3), maxJumpWeek: debtStats.maxJumpWeek, cbBorrowedPctGdpYear: round(100 * debtStats.cbBorrowed / k0.gdpYear, 3),
+      interestPctGdpYear: round(100 * debtStats.interest / k0.gdpYear, 3), treasuryPeakPctGdp: round(debtStats.treasuryPeakPctGdp, 2), spikeWeeks: debtStats.spikeWeeks } } : {}),
     ...(p.ai ? { ai: { switches: ai.switches, shortestSpell: Number.isFinite(ai.minSpell) ? ai.minSpell : null, holdWeeks: ai.holdWeeks, equipmentWeeks: ai.equipmentWeeks,
       fundingWeeks: ai.fundingWeeks, spells: ai.spells, checkedWeeks: ai.checkedWeeks } } : {}),
     hash: `${hashEconomy(state)}:${JSON.stringify([k.divs.map(d => d.m), k.depot, k.pipeline, k.recruits, k.losses])}`,
@@ -1598,11 +1682,123 @@ function markdownBasket(result: any) {
   return L.join('\n');
 }
 
+/** Final basket calibration tables (PR #49). */
+function markdownCalibration(result: any) {
+  const L: string[] = [];
+  const t = (xs: unknown[]) => `| ${xs.map(x => x === null || x === undefined ? '–' : String(x)).join(' | ')} |`;
+  const sep = (n: number) => t(Array(n).fill('---'));
+  const trio = (r: any, f: (w: any) => any) => CHECKPOINTS.map(w => f(r[`w${w}`]) ?? '–').join(' / ');
+  const runs = result.runs;
+  const get = (key: string) => { const r = runs.find((x: any) => x.key === key); if (!r) throw new Error(`missing ${key}`); return r; };
+  const base = get('baseline');
+  const title = (id: string) => ALL_SCENARIOS().find(x => x.id === id)!.title;
+  const name: Record<string, string> = { land33: '33% / 67%', landmix: '43% / 57%', land57: '57% / 43% (selected)' };
+  const nominalPct = (r: any, w: number) => round(100 * (r.checkpoints[`w${w}`].economy.nominalGdp / base.checkpoints[`w${w}`].byCountry[r.country].nominalGdp - 1), 3);
+  const spendPp = (r: any, w: number) => round(r.checkpoints[`w${w}`].physical.spendingPctGdp - base.checkpoints[`w${w}`].physical.spendingPctGdp, 3);
+  const share = (id: string) => round(100 * EQUIP_SHARE * MILITARY_MIX[goodIndex(id)] / LAND_GOODS.reduce((n, g) => n + MILITARY_MIX[goodIndex(g)], 0), 2);
+  L.push('# MIL-00R basket calibration, debt trace and AI verification (generated)', '');
+  L.push('Generated by `docs/military/tools/mileco_scenarios.ts --study calibration` on the unchanged economy engine and the immutable draft.3 save. Do not edit by hand. Approved combat rules (model C) with the engine-arithmetic fixture; three divisions engaged from week 13 (one for the small country); E-17 physical accounting and the E-18 reservation price (4 × match-start price). Values at weeks 52 / 104 / 156 unless stated; changes against the shared peacetime baseline.', '');
+  L.push(`Runs: ${runs.length}. Worst audit error ${result.audit.toExponential(2)}. Repeat run identical: ${result.deterministic}.`, '');
+  L.push('**Selected basket (57% / 43%)**, derived from the engine\'s military goods mix and keeping the approved total cost:', '');
+  L.push(t(['Small arms', 'Munitions', 'Military vehicles', 'Civilian support']));
+  L.push(sep(4));
+  L.push(t([`${share('small_arms')}%`, `${share('munitions')}%`, `${share('military_vehicles')}%`, `${round(100 * (1 - EQUIP_SHARE), 2)}%`]), '');
+  L.push('The other baskets compared are 33% / 67% (land goods at their own share of the mix) and 43% / 57% (the mix without aircraft and naval goods). No basket buys aircraft or naval goods.', '');
+  L.push('## Scenarios', '');
+  for (const id of [...new Set([...CAL_SCENARIOS, ...AI57_SCENARIOS])]) L.push(`- **${title(id)}** (\`${id}\`): ${ALL_SCENARIOS().find(x => x.id === id)!.text}`);
+  L.push('');
+
+  // Debt trace.
+  L.push('## Debt trace: France, moderate shortage', '');
+  const traced = [['baseline', 'Peacetime baseline'], ['cal:land33:basket-moderate', '33% / 67%'], ['cal:landmix:basket-moderate', '43% / 57%'], ['cal:land57:basket-moderate', '57% / 43%'], ['paced:basket-moderate', '57% / 43%, paced orders']];
+  const tr = (key: string, w: number) => get(key).trace.find((x: any) => x.week === w);
+  const ratio = (x: any, v: number) => round(100 * v / x.gdpSmoothYear, 2);
+  L.push(t(['Run', 'Gross debt, % of GDP: 52 / 104 / 152 / 156', 'Net of treasury cash: 152 / 156', 'Treasury cash: 152 / 156', 'Central-bank loans to the state, 156', 'Largest weekly rise of gross debt, pp (week)', 'Central-bank borrowing, % of a year\'s GDP', 'Interest paid, % of a year\'s GDP']));
+  L.push(sep(8));
+  for (const [key, label] of traced) {
+    const r = get(key); const d = r.debtStats;
+    L.push(t([label, [52, 104, 152, 156].map(w => round(100 * tr(key, w).debtToGdp, 2)).join(' / '), [152, 156].map(w => ratio(tr(key, w), tr(key, w).netDebt)).join(' / '),
+      [152, 156].map(w => ratio(tr(key, w), tr(key, w).treasury)).join(' / '), ratio(tr(key, 156), tr(key, 156).cbLoans), `${d.maxWeeklyJumpPp} (${d.maxJumpWeek})`, d.cbBorrowedPctGdpYear, d.interestPctGdpYear]));
+  }
+  L.push('', 'Gross debt includes the central bank\'s loans to the state (as the engine reports it); *net* subtracts the treasury\'s cash. Ratios use the engine\'s smoothed annual GDP.', '');
+  L.push('**Spike weeks of the 57% run** (replacement orders planned at more than five times what was delivered, and above 5% of weekly GDP):', '');
+  L.push(t(['Week', 'Land equipment price (× match start)', 'Replacement orders planned', 'Paid on delivery', 'Borrowed (of which central bank)', 'Treasury cash: before → after', 'Gross debt, % of GDP']));
+  L.push(sep(7));
+  const T57 = get('cal:land57:basket-moderate').trace;
+  for (let i = 1; i < T57.length; i++) {
+    const x = T57[i]; const prev = T57[i - 1];
+    if (x.week >= 13 && x.replacementPlanned > 5 * Math.max(x.replacementPaid, 1e-9) && x.replacementPlanned > 0.05 * x.gdpNominal) {
+      L.push(t([x.week, round(x.landPriceIndex, 2), round(x.replacementPlanned, 2), round(x.replacementPaid, 2), `${round(x.borrowed, 1)} (${round(x.borrowedFromCentralBank, 1)})`, `${round(prev.treasury, 1)} → ${round(x.treasury, 1)}`, round(100 * x.debtToGdp, 2)]));
+    }
+  }
+  const a = tr('cal:land57:basket-moderate', 156); const b = tr('cal:land33:basket-moderate', 156);
+  L.push('', `**Week 156, 57% against 33%:** gross debt-to-GDP ${round(100 * (a.debtToGdp - b.debtToGdp), 2)} pp higher. Of this, treasury cash held is ${round(100 * (a.treasury / a.gdpSmoothYear - b.treasury / b.gdpSmoothYear), 2)} pp; debt net of cash is ${round(100 * (a.netDebt / a.gdpSmoothYear - b.netDebt / b.gdpSmoothYear), 2)} pp; smoothed GDP is ${round(100 * (a.gdpSmoothYear / b.gdpSmoothYear - 1), 2)}% different.`, '');
+
+  // Basket comparison, France.
+  L.push('## Basket comparison: France', '');
+  for (const sc of CAL_SCENARIOS) {
+    L.push(`### ${title(sc)}`, '');
+    L.push(t(['Basket', 'Army strength', 'Recruited', 'Waiting for equipment', 'Credits available', 'Equipment delivered, % of a year\'s GDP at reference prices']));
+    L.push(sep(6));
+    for (const bk of CAL_BASKETS) {
+      const r = get(`cal:${bk}:${sc}`);
+      L.push(t([name[bk], trio(r.checkpoints, w => `${w.military.avgStrengthAllPct}%`), trio(r.checkpoints, w => w.military.recruits), trio(r.checkpoints, w => w.physical.waiting), trio(r.checkpoints, w => w.physical.credits), trio(r.checkpoints, w => w.physical.deliveredRefPctGdpYear)]));
+    }
+    L.push('');
+    L.push(t(['Basket', 'Military-industry output %', 'Military-industry capacity %', 'Industrial capacity %', 'Land equipment price (× match start)', 'Government spending, pp of GDP', 'Public debt, pp', 'Nominal GDP %', 'Real GDP %']));
+    L.push(sep(9));
+    for (const bk of CAL_BASKETS) {
+      const r = get(`cal:${bk}:${sc}`);
+      L.push(t([name[bk], trio(r.vsBaseline, w => w.militaryOutputPct), trio(r.vsBaseline, w => w.militaryCapacityPct), trio(r.vsBaseline, w => w.industrialCapacityPct), trio(r.checkpoints, w => w.physical.landPriceIndex),
+        CHECKPOINTS.map(w => spendPp(r, w)).join(' / '), trio(r.vsBaseline, w => w.debtPp), CHECKPOINTS.map(w => nominalPct(r, w)).join(' / '), trio(r.vsBaseline, w => w.realGdpPct)]));
+    }
+    L.push('');
+  }
+
+  // Paced orders.
+  L.push('## Remedy test: paced replacement orders (57% / 43%, France)', '');
+  L.push(`Each week a good is ordered up to this week's new obligations plus the larger of ${PACE_RULE.probeBp / 100}% of what is owed and ${PACE_RULE.factor} × last week's delivery. Unpaced runs order everything owed whenever its price is within the reservation price.`, '');
+  L.push(t(['Scenario', 'Orders', 'Army strength', 'Waiting at 156', 'Delivered at 156, % of a year\'s GDP', 'Public debt, pp', 'Largest weekly rise of gross debt, pp', 'Central-bank borrowing, % of a year\'s GDP', 'Interest, % of a year\'s GDP', 'Peak treasury cash, % of GDP']));
+  L.push(sep(10));
+  for (const sc of PACED_SCENARIOS) for (const [key, label] of [[`cal:land57:${sc}`, 'All owed'], [`paced:${sc}`, 'Paced']]) {
+    const r = get(key); const d = r.debtStats;
+    L.push(t([title(sc), label, trio(r.checkpoints, w => `${w.military.avgStrengthAllPct}%`), r.checkpoints.w156.physical.waiting, r.checkpoints.w156.physical.deliveredRefPctGdpYear, trio(r.vsBaseline, w => w.debtPp), d.maxWeeklyJumpPp, d.cbBorrowedPctGdpYear, d.interestPctGdpYear, d.treasuryPeakPctGdp]));
+  }
+  L.push('');
+
+  // Cross-check.
+  L.push('## Cross-check of the 57% basket: other countries', '');
+  L.push(t(['Country', 'Scenario', 'Army strength', 'Recruited (156)', 'Waiting for equipment', 'Owed at reference prices, % of a year\'s GDP (156)', 'Public debt, pp', 'Real GDP %', 'Largest weekly rise of gross debt, pp', 'Central-bank borrowing, % of a year\'s GDP']));
+  L.push(sep(10));
+  const fraRows = CROSS_SCENARIOS.map(sc => [`fra`, sc, `cal:land57:${sc}`]);
+  const crossRows = CROSS_COUNTRIES.flatMap(c => CROSS_SCENARIOS.map(sc => [c, sc, `cross:${c}:${sc}`]));
+  for (const [c, sc, key] of [...fraRows, ...crossRows]) {
+    const r = get(key); const d = r.debtStats;
+    L.push(t([c === SMALL ? `${c} (small, one division)` : c, title(sc), trio(r.checkpoints, w => `${w.military.avgStrengthAllPct}%`), r.checkpoints.w156.military.recruits, trio(r.checkpoints, w => w.physical.waiting),
+      r.checkpoints.w156.physical.owedRefPctGdpYear, trio(r.vsBaseline, w => w.debtPp), trio(r.vsBaseline, w => w.realGdpPct), d.maxWeeklyJumpPp, d.cbBorrowedPctGdpYear]));
+  }
+  L.push('');
+
+  // AI under 57%.
+  L.push('## R-37 AI recruitment under the 57% basket (France)', '');
+  L.push(`Approved thresholds: Hold above the depot target; resume at or below ${AI_RULE.resumeBp / 100}% after at least ${AI_RULE.minWeeks} weeks on Hold and ${AI_RULE.minWeeks} fully funded weeks. *Continuous* keeps Increased recruitment throughout (a human who keeps recruiting).`, '');
+  L.push(t(['Scenario', 'Policy', 'Switches', 'Weeks on Hold (equipment / funding)', 'Shortest spell', 'Spells', 'Waiting peak', 'Waiting 52 / 104 / 156', 'Recruited (156)', 'Army strength', 'Public debt, pp', 'Cost, % of a year\'s GDP', 'Largest weekly rise of gross debt, pp']));
+  L.push(sep(13));
+  for (const sc of AI57_SCENARIOS) for (const pol of AI_POLICIES) {
+    const r = get(`ai57:${sc}:${pol}`); const ai = r.ai; const c = r.checkpoints.w156.costs;
+    L.push(t([title(sc), pol === 'ai' ? 'Adaptive AI' : 'Continuous', ai ? ai.switches : '–', ai ? `${ai.holdWeeks} (${ai.equipmentWeeks} / ${ai.fundingWeeks})` : '–', ai ? ai.shortestSpell : '–',
+      ai ? (ai.spells.length ? ai.spells.map((x: number[]) => `${x[0]}–${x[1]}`).join(', ') : 'none') : '–', r.physical.waitingPeak, trio(r.checkpoints, w => w.physical.waiting),
+      r.checkpoints.w156.military.recruits, trio(r.checkpoints, w => `${w.military.avgStrengthAllPct}%`), trio(r.vsBaseline, w => w.debtPp), round(c.oneTimePctGdpYear + c.recurringPctGdpYear, 2), r.debtStats.maxWeeklyJumpPp]));
+  }
+  L.push('', 'Every AI Hold week is checked; the study fails if Hold recruits, changes the pool, loses a cohort, releases reserves, changes an obligation or the stock other than by delivery or issue, or cuts or leaves unpaid the standing military budget.', '');
+  return L.join('\n');
+}
+
 async function main() {
   const args = process.argv.slice(2);
   const opt = (name: string, fallback: string) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : fallback; };
   const study = opt('--study', 'revision2') as Study;
-  if (!['revision2', 'readiness', 'review', 'equipment', 'ai', 'basket'].includes(study)) throw new Error(`Unknown study ${study}`);
+  if (!['revision2', 'readiness', 'review', 'equipment', 'ai', 'basket', 'calibration'].includes(study)) throw new Error(`Unknown study ${study}`);
   const all = specsFor(study);
   const runAt = args.indexOf('--run');
   if (runAt >= 0) {
@@ -1623,7 +1819,7 @@ async function main() {
   const base = runs[0];
   const audit = Math.max(...runs.map(r => r.audit));
   if (audit > 1e-6) throw new Error(`Audit error ${audit}`);
-  const original = runs.find(r => r.key === (study === 'readiness' ? 'prolonged:C:fra' : study === 'review' ? 'cap:general:0' : study === 'equipment' ? 'equip-recovery:proportional:fra' : study === 'ai' ? 'ai-cycles:ai' : study === 'basket' ? 'basket:land57:ai-recovery' : 'general:fra'))!;
+  const original = runs.find(r => r.key === (study === 'readiness' ? 'prolonged:C:fra' : study === 'review' ? 'cap:general:0' : study === 'equipment' ? 'equip-recovery:proportional:fra' : study === 'ai' ? 'ai-cycles:ai' : study === 'basket' ? 'basket:land57:ai-recovery' : study === 'calibration' ? 'cal:land57:basket-moderate' : 'general:fra'))!;
   const repeat = runs.find(r => r.key === 'determinism')!;
   const deterministic = original.hash === repeat.hash;
   if (!deterministic) throw new Error('Non-deterministic run.');
@@ -1637,7 +1833,7 @@ async function main() {
   };
   const out = opt('--out', '');
   const md = opt('--md', '');
-  const render = study === 'readiness' ? markdownReadiness : study === 'review' ? markdownReview : study === 'equipment' ? markdownEquipment : study === 'ai' ? markdownAi : study === 'basket' ? markdownBasket : markdown;
+  const render = study === 'readiness' ? markdownReadiness : study === 'review' ? markdownReview : study === 'equipment' ? markdownEquipment : study === 'ai' ? markdownAi : study === 'basket' ? markdownBasket : study === 'calibration' ? markdownCalibration : markdown;
   if (out) writeFileSync(out, JSON.stringify(result, null, 1) + '\n');
   if (md) writeFileSync(md, render(result));
   if (!out && !md) console.log(render(result));
