@@ -521,6 +521,23 @@ All runs are on the final tested commit of this branch (after the merge of `main
 - The new code is idle unless the effects are sent, which these benchmarks do not do.
 - `main` was `0355a3c` after the synchronisation, and `07c1f86` before it. Both have identical economy code.
 
+**Final round, on the final tested commit `f35b816`.** Engine, game and scenario code are identical to `f23651c`. Branch and `main` `0355a3c` ran alternately: two rounds of land runs and one economy run each; ms.
+- **Land: all 16 runs passed every limit.**
+  - Median week: branch 46.3–52.6, `main` 47.6–51.5.
+  - Highest values: 95th percentile 90.3, slowest week 237, save and restore 153.
+  - Start: 397 once, on `main` (a cold start); otherwise at most 75.
+- **Economy benchmark,** branch against `main`. The audit errors are identical.
+
+| World | Branch | `main` |
+|---|---:|---:|
+| Meridian, legacy 7 goods | 1.13 | 1.29 |
+| Meridian, catalogue 31 goods | 3.38 | 4.12 |
+| Generated 30 zones, 31 goods | 14.68 | 14.25 |
+| Generated 60 zones, 31 goods | 45.69 | 43.12 |
+| Generated 120 zones, 31 goods | 160.04 | 164.00 |
+
+The earlier rounds below show the same picture.
+
 **Land benchmark** (after the synchronisation; two rounds each; ms):
 - **Limits:** start 1,000, median week 250, 95th percentile 500, slowest week 1,000, save and restore 1,000.
 - **All 16 runs passed every limit.** Highest observed values: 95th percentile 97.9, slowest week 262, start 68, save and restore 182.
