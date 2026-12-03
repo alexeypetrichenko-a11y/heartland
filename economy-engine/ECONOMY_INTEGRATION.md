@@ -81,6 +81,8 @@ npm run sim -- --load /tmp/w.json --turns 52 --audit
 | `set-lane` | `laneId`, `costMultiplier`, `throughput` | blockade, war zone, port capture (throughput 0 = closed, 1 = open) |
 | `set-mobilization` | `zoneId`, `personnel` | manpower taken from the labour force |
 | `military-procurement` | `countryId`, `goodId`, `quantity` | extra orders for equipment |
+| `replacement-procurement` | `countryId`, `requestId`, `lines: [{ goodId, quantity, maxUnitPrice │ null }]` | MIL-00R-ECONOMY: replacement purchases in physical quantities on top of the military budget, with a reservation price per line; settled in a receipt (`TurnReport.replacementReceipts`). See `docs/military/MIL-00R-ECONOMY.md` |
+| `military-personnel-cost` | `countryId`, `value` | MIL-00R-ECONOMY: a recurring cost added to this week's military budget (pay and goods), without changing the budget share |
 | `production-shock` | `zoneId`, `goodId`, `factor`, `recoveryWeeks` | disaster, crop failure, accident, epidemic (the 0.3% weekly events) |
 | `stability-modifier` | `countryId`, `value` | war weariness, occupation, propaganda (a *level*, replaced each time) |
 | `transfer-funds` | `fromCountryId`, `toCountryId`, `amount` | aid, indemnities; capped by the sender's treasury, creates no money |

@@ -1,6 +1,7 @@
 import type {
   AuditReport, BudgetReport, CountryReport, EconomyEvent, EconomyState, GoodLedger, GoodReport, HistoryState,
-  HistoryTier, LaneReport, OccupationReport, RequisitionReport, StepOptions, TradeFlow, TurnReport, ZoneReport,
+  HistoryTier, LaneReport, OccupationReport, ReplacementReceipt, ReplacementReceiptLine, RequisitionReport, StepOptions, TradeFlow,
+  TurnReport, ZoneReport,
 } from '../types.ts';
 import type { Model, Workspace } from './model.ts';
 import { EPSILON, firmLoanRate, OWNERSHIP_COUNT, TIER_COUNT } from './model.ts';
@@ -337,8 +338,12 @@ export function finishTurn(s: EconomyState, w: Workspace, m: Model, options: Ste
     gdpReal: s.world.realGdp, gdpNominal: worldNominal, inflation: s.world.inflation * 52,
     interestRate: s.world.interestRate, money: s.world.baseMoney, debt: worldDebt, population: worldPopulation, rebases: s.world.rebases,
   };
+  // MIL-00R-ECONOMY: receipts are part of every report (also 'none'), because the host must consume them.
+  const receipts = w.replacementRequests.length > 0 ? replacementReceipts(s, w) : null;
   if (options.report === 'none') {
-    return { turn: s.turn, countries: [], goods: [], zones: [], occupations: [], transport: { lanes: [], requisitions: [] }, world, events, audit: auditReport };
+    const brief: TurnReport = { turn: s.turn, countries: [], goods: [], zones: [], occupations: [], transport: { lanes: [], requisitions: [] }, world, events, audit: auditReport };
+    if (receipts) brief.replacementReceipts = receipts;
+    return brief;
   }
 
   // Full report.
@@ -457,7 +462,50 @@ export function finishTurn(s: EconomyState, w: Workspace, m: Model, options: Ste
     }
     report.trade = trade;
   }
+  if (receipts) report.replacementReceipts = receipts;
   return report;
+}
+
+/** Plain code-unit order, independent of locale. */
+function byId(a: string, b: string): number {
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
+/**
+ * MIL-00R-ECONOMY: the settled outcome of every replacement request this week (ReplacementReceipt in types.ts).
+ * Markets record what each line received, refused and paid; this only adds them up and guarantees the identities
+ * exactly in floating point (the corrections below only ever act at the level of rounding).
+ */
+function replacementReceipts(s: EconomyState, w: Workspace): ReplacementReceipt[] {
+  const G = s.config.goods.length;
+  const goods = s.config.goods;
+  const receipts: ReplacementReceipt[] = [];
+  for (const request of w.replacementRequests) {
+    const c = request.country;
+    const fundedShare = Math.min(1, Math.max(0, w.fundedShare[c]));
+    const lines: ReplacementReceiptLine[] = request.goods.map(g => {
+      const line = c * G + g;
+      const ordered = w.replOrdered[line];
+      const funded = ordered * fundedShare;
+      // Shares of the country's markets add up to one only within rounding: never report more than was funded.
+      const delivered = Math.min(w.replDelivered[line], funded);
+      let rejected = w.replRejected[line];
+      if (!(delivered <= funded - rejected)) rejected = Math.max(0, (funded - delivered) - 4 * Number.EPSILON * funded);
+      return {
+        goodId: goods[g].id, ordered, funded, rejected, delivered, paid: delivered > 0 ? w.replPaid[line] : 0,
+        maxUnitPrice: w.replMaxPrice[line] === Infinity ? null : w.replMaxPrice[line],
+      };
+    });
+    lines.sort((a, b) => byId(a.goodId, b.goodId));
+    const pay = w.personnelPaidPay[c];
+    const goodsPaid = w.personnelPaidGoods[c];
+    receipts.push({
+      countryId: s.countries[c].id, week: s.turn - 1, requestId: request.requestId, fundedShare, lines,
+      personnelCost: w.personnelRequested[c] === 1 ? { planned: w.personnelCost[c], paid: pay + goodsPaid, pay, goods: goodsPaid } : null,
+    });
+  }
+  receipts.sort((a, b) => byId(a.countryId, b.countryId));
+  return receipts;
 }
 
 /** Occupied zones this week (Milestone 4). */

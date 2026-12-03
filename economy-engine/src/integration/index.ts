@@ -9,12 +9,12 @@
  */
 export {
   advanceEconomyWeek, advanceWeekTogether, checkEconomyCommands, createEconomySession, economyFingerprint, fiscalCommands, fiscalLimits,
-  getCountryEconomy, getRegionEconomy, INTEGRATION_CONTRACT_VERSION, legacyEconomyView, loadEconomySession, regionControlEffects,
+  getCountryEconomy, getMilitaryResources, getRegionEconomy, INTEGRATION_CONTRACT_VERSION, legacyEconomyView, loadEconomySession, regionControlEffects,
   saveEconomySession, SESSION_FORMAT, SESSION_VERSION, SPENDING_CATEGORIES, startEconomyFromSave, TAX_KINDS, withPlayerCountry,
 } from './session.ts';
 export type {
   BudgetView, CountryEconomyView, CreateSessionOptions, EconomySession, EconomyWeekInput, EconomyWeekSummary, FiscalLimits, FiscalPolicyView,
-  GameTurnState, RegionEconomyView, SectorEconomyView,
+  GameTurnState, MilitaryResourcesView, RegionEconomyView, SectorEconomyView,
 } from './session.ts';
 export { describeEconomyEvent, weeklyEconomyNotices } from './events.ts';
 export type { EconomyNotice, EconomyNoticeSeverity } from './events.ts';
@@ -25,5 +25,7 @@ export type { GameWorldInput, RegionProfile } from './scenario.ts';
 // Command, effect and event shapes the game sends and receives (unchanged engine contracts).
 export type {
   BudgetReport, CentralBankReport, EconomyCommand, EconomyEvent, ExternalEffect, OccupationPolicy, TaxKind, SpendingCategory,
+  // MIL-00R-ECONOMY (additive).
+  PersonnelCostReceipt, ReplacementLine, ReplacementReceipt, ReplacementReceiptLine,
 } from '../types.ts';
 export { CATALOGUE_GOODS, CATALOGUE_SECTORS } from '../config/defaults.ts';

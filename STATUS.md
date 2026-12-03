@@ -527,6 +527,22 @@ Historical first implementation/validation follows. The physical-iPhone-feedback
   - **Remedy:** paced replacement orders approved (factor 2, probe 200 basis points of opening backlog); integrated implementation and verification are mandatory before activation.
   - **Other checks:** R-37 holds under the 57% basket with unchanged thresholds, and the 57% basket was cross-checked in six other countries.
   - **Final review:** approved, with conditional squash merge authorization. All eight studies reported reproducible; 243 game and 218 economy tests reported passing. No production code in this design PR. [Final calibration](docs/military/MIL-00R-data/BASKET-CALIBRATION.md)
+- **MIL-00R-ECONOMY implementation: review-only draft on `claude/mil00r-economy`, not merged.**
+  - **What it adds:**
+    - the economy engine accepts the additive `replacement-procurement` and `military-personnel-cost` effects;
+    - it returns one physical delivery receipt per country (ordered, funded, refused at the reservation price, delivered and paid);
+    - it pays at the clearing price;
+    - it provides the read-only `getMilitaryResources`.
+  - **Not activated:**
+    - `strategic-land-v2` and `mil00r-v1` stay inactive;
+    - games that do not send the new effects are byte-identical to `main`.
+  - **Verification:** 239 economy and 243 game tests pass, and a new 10,000-week conservation test passes.
+  - **Paced orders:**
+    - a diagnostic fixture confirms that they remove the debt spikes (largest weekly gross-debt rise 0.42 points of GDP against 8.97) and the central-bank lending;
+    - known limitation: they leave up to 0.69 points of GDP of extra treasury cash in short bursts, which falls under ECO-REVIEW-01.
+  - **Still to build:** the recovery adapter, AI policy, saves and interface (Codex). Integration and physical iPhone acceptance follow.
+
+  [Implementation report](docs/military/MIL-00R-ECONOMY.md)
 
 ## GEO-01 — Unified geography
 

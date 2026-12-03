@@ -371,6 +371,13 @@ The owner merged the atlas through MAP-01C. MAP-01D administrative region inspec
   - economy-side tests and the integration API.
 
   Codex builds `strategic-land-v2`, the recovery adapter, credit consumption, AI integration, replenishment, saves and the interface against the same contract.
+
+  **Status:** implemented for review on `claude/mil00r-economy` (draft pull request, not merged). It includes:
+  - the effects, receipts, funding and payment accounting, reservation price and `getMilitaryResources`;
+  - 21 economy acceptance tests, including the paced-order debt-spike fixture;
+  - a 10,000-week test.
+
+  Open questions are in the [implementation report](docs/military/MIL-00R-ECONOMY.md#10-questions-for-review).
 - [ ] Validate military sustainability at 52, 104 and 156 weeks. The current engine retains personnel and readiness state indefinitely unless a later approved rule changes it. An isolated six-country study is ready for review; acceptance needs the implemented engine. [Scenario results](docs/military/MIL-00R-data/SCENARIOS.md)
 - [x] Record owner approval of suspended-front closure at held positions and defer physical v2 testing to integrated acceptance.
 - [ ] Verify the final MIL-00R-LAND commit for owner-authorized squash merge. [Implementation report](docs/military/MIL-00R-LAND.md)

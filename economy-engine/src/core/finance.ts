@@ -164,7 +164,15 @@ export function planBudgets(s: EconomyState, w: Workspace, m: Model, events: Eco
   for (let c = 0; c < C; c++) {
     // ECON-07 (A): the shares apply to the budget base, which follows a falling GDP only slowly.
     const base = country.spendingBase[c];
-    const military = country.spendMilitary[c] * base;
+    let military = country.spendMilitary[c] * base;
+    // MIL-00R-ECONOMY: a recurring personnel cost is added to this week's military budget and split like it
+    // (pay and goods); the budget share itself is not changed.
+    const personnel = w.personnelCost[c];
+    if (personnel > 0) {
+      military += personnel;
+      w.personnelPlanPay[c] = personnel * p.militaryPayShare;
+      w.personnelPlanGoods[c] = personnel - w.personnelPlanPay[c];
+    }
     w.planAdministration[c] = country.spendAdministration[c] * base;
     w.planSocial[c] = country.spendSocial[c] * base;
     w.planMilitaryPay[c] = military * p.militaryPayShare;
@@ -175,6 +183,8 @@ export function planBudgets(s: EconomyState, w: Workspace, m: Model, events: Eco
     for (let g = 0; g < G; g++) {
       extras += w.procurement[c * G + g] * w.countryPrice[c * G + g];
       reserves += w.reserveBuy[c * G + g] * w.countryPrice[c * G + g];
+      // MIL-00R-ECONOMY: replacement lines are planned like military procurement, at last week's buying price.
+      if (w.replOrdered[c * G + g] > 0) extras += w.replOrdered[c * G + g] * w.countryPrice[c * G + g];
     }
     w.planExtras[c] = reserves;
     // Core spending: the four budgets and military procurement. Reserve purchases are paid
@@ -302,6 +312,8 @@ export function planBudgets(s: EconomyState, w: Workspace, m: Model, events: Eco
     w.planMilitaryPay[c] *= funded;
     w.planMilitaryGoods[c] *= funded;
     w.planInfrastructure[c] *= funded;
+    w.personnelPlanPay[c] *= funded;
+    w.personnelPlanGoods[c] *= funded;
     // Reserves are bought only with cash beyond this week's core spending.
     const spare = country.treasury[c] - planned * funded;
     w.reserveFunded[c] = w.planExtras[c] > 0 ? clamp(spare / w.planExtras[c], 0, 1) : 0;
@@ -335,6 +347,8 @@ export function planBudgets(s: EconomyState, w: Workspace, m: Model, events: Eco
       w.householdIncome[z] += cash;
       w.spentSocial[c] += social;
       w.spentMilitary[c] += cash - social;
+      // MIL-00R-ECONOMY: the personnel cost's part of the military pay just paid (for its receipt).
+      if (w.personnelPlanPay[c] > 0 && w.planMilitaryPay[c] > 0) w.personnelPaidPay[c] += (cash - social) * w.personnelPlanPay[c] / w.planMilitaryPay[c];
     }
     for (let g = 0; g < G; g++) {
       const price = s.zoneGood.buyPrice[z * G + g];
@@ -342,13 +356,22 @@ export function planBudgets(s: EconomyState, w: Workspace, m: Model, events: Eco
       const military = w.planMilitaryGoods[c] * m.military[g] * share + w.procurement[c * G + g] * funded * share * price;
       const infrastructure = w.planInfrastructure[c] * m.infrastructure[g] * share;
       const value = administration + military + infrastructure;
+      // MIL-00R-ECONOMY: replacement lines are ordered as physical quantities, kept apart from the spending
+      // categories so they can be priced, paid and reported on their own (market.ts).
+      const replacement = w.replOrdered[c * G + g] > 0 ? w.replOrdered[c * G + g] * funded * share : 0;
+      if (value > 0 || replacement > 0) {
+        const quantity = (value > 0 ? value / price : 0) + replacement;
+        w.demandGovernment[z * G + g] = quantity;
+        w.governmentOrdered[c * G + g] += quantity;
+        if (replacement > 0) w.demandReplacement[z * G + g] = replacement;
+      }
       if (value > 0) {
-        w.demandGovernment[z * G + g] = value / price;
-        w.governmentOrdered[c * G + g] += value / price;
         const base = (c * G + g) * 3;
         w.governmentCategoryShare[base] += administration;
         w.governmentCategoryShare[base + 1] += military;
         w.governmentCategoryShare[base + 2] += infrastructure;
+        // MIL-00R-ECONOMY: the personnel cost's part of the military goods value (for its receipt).
+        if (w.personnelPlanGoods[c] > 0) w.personnelGoodsOrdered[c * G + g] += w.personnelPlanGoods[c] * m.military[g] * share;
       }
       const reserve = w.reserveBuy[c * G + g] * w.reserveFunded[c] * share;
       if (reserve > 0) w.demandReserve[z * G + g] = reserve;

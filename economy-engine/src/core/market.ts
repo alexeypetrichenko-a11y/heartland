@@ -364,6 +364,19 @@ function clearGood(s: EconomyState, w: Workspace, m: Model, routes: RouteTable, 
       fill = Math.min(1, got / demand);
       qGovernment = dGovernment * fill;
     }
+    // MIL-00R-ECONOMY: the replacement part of the government's purchase (pro rata with its other orders). Where the
+    // clearing price is above the line's maximum (E-18) it is not taken: the goods stay with the sellers (see `keep`).
+    let qReplacement = 0;
+    const dReplacement = w.demandReplacement[index];
+    if (dReplacement > 0) {
+      const line = c * G + g;
+      qReplacement = Math.min(dReplacement, qGovernment, dGovernment > 0 ? qGovernment * (dReplacement / dGovernment) : 0);
+      if (price > w.replMaxPrice[line]) {
+        w.replRejected[line] += qReplacement;
+        qGovernment = qReplacement < qGovernment ? qGovernment - qReplacement : 0;
+        qReplacement = 0;
+      }
+    }
     let qHousehold = dHousehold * fill;
     let qInput = dInput * fill;
     let qInvestment = dInvestment * fill;
@@ -406,6 +419,7 @@ function clearGood(s: EconomyState, w: Workspace, m: Model, routes: RouteTable, 
     if (stateCost > s.country.treasury[c]) {
       const ratio = stateCost > EPSILON ? Math.max(0, s.country.treasury[c]) / stateCost : 0;
       qGovernment *= ratio; qReserve *= ratio;
+      if (qReplacement > 0) qReplacement = Math.min(qReplacement * ratio, qGovernment);
     }
     const kept = qHousehold + qInput + qInvestment + qGovernment + qReserve;
     const keep = kept < got ? kept / got : 1;
@@ -472,14 +486,26 @@ function clearGood(s: EconomyState, w: Workspace, m: Model, routes: RouteTable, 
     }
     if (qGovernment > 0) {
       w.governmentBought[c * G + g] += qGovernment;
+      // MIL-00R-ECONOMY: replacement purchases are military spending, paid at this market's clearing price;
+      // the rest of the government's purchase is split between its spending categories as before.
+      let ordinary = qGovernment;
+      if (qReplacement > 0) {
+        const line = c * G + g;
+        const paid = qReplacement * price;
+        w.replDelivered[line] += qReplacement;
+        w.replPaid[line] += paid;
+        w.spentMilitary[c] += paid;
+        ordinary = qGovernment - qReplacement;
+      }
       const shares = (c * G + g) * 3;
       const total = w.governmentCategoryShare[shares] + w.governmentCategoryShare[shares + 1] + w.governmentCategoryShare[shares + 2];
       if (total > 0) {
-        const value = qGovernment * price;
+        const value = ordinary * price;
         w.spentAdministration[c] += value * w.governmentCategoryShare[shares] / total;
         w.spentMilitary[c] += value * w.governmentCategoryShare[shares + 1] / total;
         w.spentInfrastructure[c] += value * w.governmentCategoryShare[shares + 2] / total;
-        w.infrastructureReal[c] += qGovernment * m.basePrice[g] * w.governmentCategoryShare[shares + 2] / total;
+        w.infrastructureReal[c] += ordinary * m.basePrice[g] * w.governmentCategoryShare[shares + 2] / total;
+        if (w.personnelGoodsOrdered[c * G + g] > 0) w.personnelPaidGoods[c] += value * w.personnelGoodsOrdered[c * G + g] / total;
       }
     }
     zg.shortage[index] += 0.3 * ((demand > EPSILON ? 1 - Math.min(1, kept / demand) : 0) - zg.shortage[index]);
