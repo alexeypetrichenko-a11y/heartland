@@ -1,6 +1,10 @@
 # MIL-00R-ECONOMY · Implementation report: physical replacement purchases, receipts and personnel cost
 
 **Status: review only (draft pull request).** This adds the economy-engine side of the contract in [MIL-00R-ECONOMY-DESIGN.md](MIL-00R-ECONOMY-DESIGN.md) section 8.
+- **Synchronised** with `main` `0355a3c`, which includes Codex's recovery adapter ([MIL-00R-ENGINE-A.md](MIL-00R-ENGINE-A.md), PR #51). The adapter is unchanged here.
+- **Compatibility, with real receipts** (section 10):
+  - the adapter accepts the economy's effects, receipts and views in every scenario without personnel costs;
+  - **one adapter check refuses ordinary weeks with a personnel cost (D1)**. A one-line change, for Codex, fixes it.
 - Nothing is switched on for ordinary matches.
 - `strategic-land-v2` and `mil00r-v1` stay inactive.
 - No game-side system is included: no pipeline, reserves, ledger, pacing, credits, AI policy, replenishment, save validation or interface. Those belong to Codex's recovery adapter.
@@ -18,7 +22,7 @@ It also accepts the **recurring personnel cost** (the 0.6 supplementary cost abo
 
 Equipment is never swapped for a different good. Nothing is paid for goods that did not arrive. Money is created or destroyed nowhere.
 
-A new read-only function, `getMilitaryResources`, gives the adapter the figures it plans with: last week's funded share, prices, the military goods mix, population and labour force.
+A new read-only function, `getMilitaryResources`, gives the adapter the figures it plans with: last week's funded share, prices, the military goods mix, population, labour force and the annual military budget.
 
 **Games that do not send the new effects play exactly as before.** Weekly fingerprints, saves and reports are byte-identical to `main`.
 
@@ -32,17 +36,18 @@ A new read-only function, `getMilitaryResources`, gives the adapter the figures 
 | `economy-engine/src/core/finance.ts` | Planning and funding of replacement lines and of the personnel cost. |
 | `economy-engine/src/core/market.ts` | The replacement share of each government purchase, the reservation-price check, and payment at the clearing price. |
 | `economy-engine/src/core/stats.ts` | Builds the receipts and attaches them to every report. |
-| `economy-engine/src/integration/session.ts` and `index.ts` | `EconomyWeekSummary.replacementReceipts`, `getMilitaryResources`, `MilitaryResourcesView`, exported types; the session loader also rejects a malformed receipts field. |
+| `economy-engine/src/integration/session.ts` and `index.ts` | `EconomyWeekSummary.replacementReceipts`, `getMilitaryResources`, `MilitaryResourcesView` (including `annualMilitaryBudget`, added for the adapter's opening inputs), exported types; the session loader also rejects a malformed receipts field. |
 | `economy-engine/ECONOMY_INTEGRATION.md`, `economy-engine/INTEGRATION_API.md` | The two effects and the new function. |
 | `economy-engine/tests/mil00r-economy.test.ts` | 18 economy acceptance tests (new). |
 | `economy-engine/tests/mil00r-pacing.test.ts` | 3 tests: the pacing rule, prolonged shortage and recovery, and the diagnostic debt-spike fixture (new). |
 | `economy-engine/tests/long/mil00r-long.test.ts` | 10,000-week conservation, receipt and save test (new, `npm run test:long`). |
+| `docs/military/tools/mil00r_adapter_compat.ts` | Diagnostic check: Codex's unchanged adapter driven through the economy with real receipts (section 10). It is not wired into the game. |
 | `docs/military/MIL-00R-ECONOMY.md`, `STATUS.md`, `TASKS.md` | This report and status entries. |
 
 **Not changed:**
 - the saved economy state format (`serializeEconomy`);
 - scenario packages and existing saves;
-- game code under `src/`;
+- game code under `src/`, including Codex's recovery adapter;
 - the player's military budget, and the treasury cash-planning rule (ECO-REVIEW-01);
 - `INTEGRATION_CONTRACT_VERSION` (still `1.0.0`; see section 9).
 
@@ -153,12 +158,15 @@ export interface MilitaryResourcesView {
   militaryMix: Array<{ goodId: GoodId; share: number; sector: string }>;  // goods with a positive share, catalogue order
   population: number;                 // regions the country controls
   labourForce: number;                // population × participation rate, before mobilisation
+  annualMilitaryBudget: number;       // 52 × military spending share × the budget base the next week plans with
+                                      // (before funding, personnel costs and replacement orders)
 }
 ```
 
 **Use:**
 - **Reference prices.** At match creation, store `buyPrices` as the E-17 reference prices, and `gdpDeflator` as the week-1 deflator. The reservation price is `4 × reference price` from `mil00r-v1`.
-- **Price index.** The design's `priceIndex` is `gdpDeflator / week-1 gdpDeflator`. Section 9 explains why the view returns the deflator itself.
+- **Annual budget.** `annualMilitaryBudget` at week 1 is the adapter's `OpeningResources.annualMilitaryBudget`. It is the same definition the studies used (`docs/military/tools/mil00r_economy_check.ts`).
+- **Price index.** The design's `priceIndex` is `gdpDeflator / week-1 gdpDeflator`. Section 10 explains why the view returns the deflator itself.
 - **Read-only.** The function changes nothing: the session, state and summary are identical after the call (tested).
 
 **Values on draft.3 France, week 1:**
@@ -168,36 +176,40 @@ export interface MilitaryResourcesView {
 | `gdpDeflator` | 0.853929 |
 | `buyPrices` | small arms 0.932154; munitions 0.932753; military vehicles 0.932914; fuels 0.911184 |
 | `population`, `labourForce` | 66.2728, 31.8110 |
+| `annualMilitaryBudget` | 53.819 |
 | `militaryMix` | fuels 0.13, electronic components 0.04, vehicles 0.06, processed food 0.06, small arms 0.06, munitions 0.12, military vehicles 0.15, military aircraft 0.14, naval vessels 0.10, general services 0.10, tech services 0.04 (sum 1) |
 
 ## 4. Integration instructions (recovery adapter)
 
-These follow the approved one-week contract (design 8.3). The economy side imposes nothing beyond it.
+These follow the approved one-week contract (design 8.3) and the names in Codex's adapter (`src/game/recovery/types.ts`). The economy side imposes nothing beyond them. The mapping below is the one `docs/military/tools/mil00r_adapter_compat.ts` uses, with real receipts (section 10).
 
-1. **Match creation.** Call `getMilitaryResources` for every participating country and store `buyPrices` as reference prices and `gdpDeflator` as the week-1 deflator, in the versioned recovery state. Use fixed point there, as the design requires.
-2. **Planning (turn of week W).**
-   - Use only the ledger and `getMilitaryResources(S_W, c)`, which describes week W−1.
-   - Apply the approved pacing per equipment good: `min(total owed, new obligations + max(2% × opening owed, 2 × last week's delivered))`, where `opening owed` is the backlog before this week's new obligations.
-   - Do not order lines whose last buying price is above their reservation price.
-   - Build at most one `replacement-procurement` per country, with `requestId = "<countryId>:<W>"`.
-     - Equipment lines carry `maxUnitPrice = 4 × reference price`.
-     - Support goods carry `maxUnitPrice: null`. Their quantities are the support value divided by last week's buying prices.
-   - Build at most one `military-personnel-cost` per country.
-   - Sort effects by country and lines by good. The receipts are sorted anyway, and the result does not depend on the order (tested).
-3. **Combined week.** Pass the effects to `advanceWeekTogether` with the game step, as today.
-4. **Post-settlement step,** once, inside the same turn:
-   - **Receipt checks.** Read `next.session.summary.replacementReceipts`. For each country that ordered, find its receipt and check:
-     - `requestId` and `week = W`;
-     - `ordered` equals what was planned;
-     - the identities in 3.2.
+**Adapter inputs from the economy:**
 
-     Check them on the floating-point numbers **before** converting to fixed point.
-   - **Ledger.** Apply `delivered` to the ledger (`owed −= delivered`; `stock += delivered`), and the funded share `fundedShare` to the cohort.
-   - **Rounding.** Convert to fixed point with one rounding rule (for example floor for `delivered` and ceil for `owed`) so the ledger can never credit more than arrived.
-   - **Failure.** If any check fails, throw: the whole week is refused and both old states are kept.
-5. **Never apply a receipt twice.** The saved session summary still contains the last week's receipts after a save and reload. That copy is information only: the ledger's `lastReceiptWeek` already includes it.
-6. **Do not use `armsStock` or `governmentBought`.** These existing engine figures include replacement deliveries (section 9). The receipt is the only source for the ledger.
-7. **Tests only:** the integration fixture injects an embargo by editing a cloned economy state (other countries' export sanctions). Game code should use the ordinary `set-sanction` commands of the countries concerned.
+| Adapter field | Economy source |
+|---|---|
+| `OpeningResources.militaryMix`, `.buyPrices` | `getMilitaryResources(S_1, c).militaryMix`, `.buyPrices` at week 1 |
+| `OpeningResources.annualMilitaryBudget` | `getMilitaryResources(S_1, c).annualMilitaryBudget` at week 1 |
+| `OpeningResources.provinces[].populationPE` | `getRegionEconomy(S_1, regionId).population × 1,000,000` (economy population is in millions), once |
+| `WeeklyResources.week` | `getMilitaryResources(S_W, c).week` (= the game week W) |
+| `WeeklyResources.fundedShareLastWeek` | `getMilitaryResources(S_W, c).fundedShareLastWeek` |
+| `WeeklyResources.priceIndex` | `getMilitaryResources(S_W, c).gdpDeflator ÷ the week-1 gdpDeflator`, which ENGINE-B keeps with its frozen opening inputs (D3) |
+| `WeeklyResources.buyPrices` | `getMilitaryResources(S_W, c).buyPrices` |
+| `WeeklyResources.marketAccess` | `getCountryEconomy(S_W, c).marketAccess`: the state's access to the bond market, as in [MIL-00R-DESIGN.md](MIL-00R-DESIGN.md) 4.4 (D5) |
+| `WeeklyResources.atWar` | game state (not economic) |
+| `RecoverySummary.week` | `S_{W+1}.summary.week − 1`: the economy summary carries the new session week (D2) |
+| `RecoverySummary.fundedShare[c]` | `getCountryEconomy(S_{W+1}, c).budget.fundedShare`; equal to the receipt's `fundedShare` exactly |
+| `RecoverySummary.replacementReceipts` | `S_{W+1}.summary.replacementReceipts` as is (absent when no country ordered) |
+
+**Weekly order:**
+1. **Planning (turn of week W).** `planRecovery` uses only the ledger and the week-W view, which describes week W−1. Its effects are already in the form the economy accepts:
+   - one `replacement-procurement` with `requestId = "<countryId>:<W>"`, only when there are lines;
+   - one `military-personnel-cost` when it is non-zero;
+   - `set-mobilization` per zone.
+2. **Combined week.** Pass them to `advanceWeekTogether` together with the game step: `applyRecovery(advanceTurn(…), plan)` inside `advanceGame`.
+3. **Post-settlement step,** once, inside the same turn. Call `settleRecoveryWeek(applied, recoverySummary)` with the mapping above. It checks every receipt on the floating-point numbers before converting to micro-units. Any failure throws, so the whole week is refused and both old states are kept.
+4. **Never apply a receipt twice.** The saved session summary still contains the last week's receipts after a save and reload. That copy is information only: the ledger's `lastReceiptWeek` already includes it.
+5. **Do not use `armsStock` or `governmentBought`.** These existing engine figures include replacement deliveries (section 9). The receipt is the only source for the ledger.
+6. **Tests only:** the integration fixture injects an embargo by editing a cloned economy state (other countries' export sanctions). Game code should use the ordinary `set-sanction` commands of the countries concerned.
 
 ## 5. Worked accounting examples (real engine values)
 
@@ -355,21 +367,22 @@ The study's historical variant, `2% × (opening + new)`, gives 12.2 for the firs
 
 ## 7. Verification
 
-All runs are on this branch on Node 22.
+All runs are on this branch, after the merge of `main` `0355a3c`, on Node 22.
 
 | Check | Result |
 |---|---|
 | Economy suite, `npm test` in `economy-engine` | **239/239 pass**, including the 21 new tests |
-| Game suite, `npm test` | **243/243 pass** |
+| Game suite, `npm test` | **262/262 pass**, including Codex's 19 adapter tests (`src/game/recovery.test.ts`, also 19/19 on their own) |
 | `npm run typecheck` in `economy-engine` | pass |
 | `npm run build` (root) | pass |
 | `npm run build -- --mode world04-local` | pass |
 | `npm run test:long` in `economy-engine` | pass: the existing 10,000-week test and the new one |
 | New 10,000-week test | worst audit error 4.66e-14; military lines delivered in 29,375 and refused in 627 country-weeks; 30,000 receipts; a save after 5,000 weeks replays the next 500 exactly |
+| Adapter compatibility (`docs/military/tools/mil00r_adapter_compat.ts`) | see section 10: compatible except D1 |
 
 **Legacy behaviour is unchanged:**
 - **Golden fingerprint.** The economy's golden fingerprint test passes.
-- **draft.3 replay.** A 60-week replay on draft.3 produced the same weekly fingerprints on this branch and on `main` `07c1f86`. It covered France as the player, `military-procurement`, mobilisation, a production shock and `set-spending`.
+- **draft.3 replay.** A 60-week replay on draft.3 produced the same weekly fingerprints on this branch and on `main` `0355a3c` (and, before the merge, `07c1f86`). It covered France as the player, `military-procurement`, mobilisation, a production shock and `set-spending`.
   - Last fingerprint: `4e97d8e435760fce`.
   - Save hash: `7623c38673a7f709` (2,006,926 bytes).
 - **Unchanged without the new effects:**
@@ -391,7 +404,7 @@ All runs are on this branch on Node 22.
 | Atomic rollback | invalid inputs leave both states untouched; a failing game step in `advanceWeekTogether` too |
 | Deterministic receipts | permutations of countries and lines give the same state and the same receipts |
 | Save and restore | receipts survive in the saved summary; a restored session continues identically |
-| Read-only view | `getMilitaryResources` values; the session unchanged by the call |
+| Read-only view | `getMilitaryResources` values, including `annualMilitaryBudget`; the session unchanged by the call |
 | Report options | receipts with `report: 'none'` as well |
 
 ## 8. Performance
@@ -435,26 +448,123 @@ Both branches ran on the same machine, one after the other. The new code is idle
 
 ## 9. Deviations from the design and remaining limitations
 
-- **`gdpDeflator`, not `priceIndex`.** Design 8.2 names a `priceIndex` "relative to week 1". The economy does not store week-1 values, so the view returns the deflator itself, and the adapter stores the week-1 value (section 4, step 1). The ratio is identical.
-- **Receipts only for countries with a request.** See 3.2.
+- **`gdpDeflator`, not `priceIndex`.** Design 8.2 names a `priceIndex` "relative to week 1". The economy does not store week-1 values, so the view returns the deflator itself, and the bridge divides by the week-1 value (D3). The ratio is identical.
+- **Receipts only for countries with a request.** This matches the adapter, which expects no receipt in a personnel-cost-only week (D7).
 - **`armsStock` and `governmentBought` include replacement deliveries.** They are existing engine figures (the arms stock reported per country), and the game does not use them for MIL-00R. The adapter must not add them to its ledger.
-- **Personnel goods at clearing prices.** They are bought at clearing prices and can fall short in a shortage, so `personnelCost.paid` can differ slightly from the funded value. Example A: 0.0499935 for 0.05.
+- **Personnel goods at clearing prices.** The goods part of the personnel cost is bought at the week's clearing prices, like the rest of the military budget, and can fall short in a shortage. `personnelCost.paid` is therefore 0.806–1.022 times `planned × fundedShare` in the compatibility runs. Example A: 0.0499935 for 0.05. Codex's adapter does not accept values above 1 (D1).
 - **Refused goods under procurement priority.** With priority on, goods refused at the reservation price go back to the sellers, not to other buyers in that market. The same holds without priority. Clearing prices are not recomputed.
 - **Several markets per country.** A country with several markets can have a line accepted in some and refused in others. The receipt then shows both `rejected` and `delivered`.
 - **Redenomination.** Money values in effects are not converted if a currency redenomination happens in the same week. This is existing engine behaviour for all money effects.
 - **Extra treasury cash under pacing.** Up to 0.69 points of GDP, briefly (section 6). The design's "within rounding" wording is not met literally. Changing it belongs to ECO-REVIEW-01.
 - **Contract version.** `INTEGRATION_CONTRACT_VERSION` is still `1.0.0`. The change is additive, and scenario packages record 1.0.0. Raising it would need a package-compatibility decision.
-- **Receipt timing in MIL-00R-LAND.** Codex's MIL-00R-LAND handoff still describes consuming receipts at the start of the next week. Design 8.3 approved the post-settlement step. The two should be reconciled when the adapter is built (design 8.3, "Alignment with MIL-00R-LAND").
-- **Test adapter only.** The pacing fixture's adapter emulator is test code. Codex's adapter must pass its own tests (design 8.5, adapter side), and the integration oracle is still to be run.
+- **Receipt timing: resolved.** PR #51 changed MIL-00R-LAND's handoff to the approved post-settlement step, which Codex's adapter implements (`settleRecoveryWeek`).
+- **Not the integration.** The compatibility check (section 10) uses Codex's real adapter, but not ENGINE-B. Still to be built and run:
+  - the game bridge;
+  - joint game and economy saves;
+  - the interface;
+  - the integration oracle on draft.3.
 - **Not activated.** `strategic-land-v2` and `mil00r-v1` remain inactive for ordinary matches. Physical iPhone acceptance is still required before activation.
 
-## 10. Questions for review
+## 10. Compatibility with Codex's recovery adapter (MIL-00R-ENGINE-A)
 
-- Is `gdpDeflator` in place of `priceIndex` acceptable (section 9)?
-- Should a country that sends only a personnel cost also get a receipt?
-- Should `INTEGRATION_CONTRACT_VERSION` be raised when the adapter is integrated?
+**Method.** `docs/military/tools/mil00r_adapter_compat.ts` drives Codex's adapter **unchanged** through the economy's `advanceWeekTogether`, with real receipts. It uses `planRecovery`, `applyRecovery` with the game's `advanceTurn`, and `settleRecoveryWeek`.
+- **World:** the fictional world of the adapter's own fixtures. Alden is human, on Increased; Belora and Cyrin follow the adapter's AI rule.
+- **Inputs:** the mapping in section 4.
+- **Not ENGINE-B:** it is a diagnostic, not wired into the game bridge or saves.
 
-## 11. Reproduce
+**Two kinds of fixture:**
+- The fictional game's own divisions (one per country, at 1,000 PE). Recruitment never exceeds funded strength, so the adapter sends no personnel cost.
+- Every division at 25,000 PE, as in the adapter's own fixtures. Increased recruitment exceeds funded strength from week 1, so the adapter sends the 0.6 personnel cost.
+
+### 10.1 Results with the adapter as merged
+
+| Scenario | Weeks settled | Receipts | Lines | Partial | Refused (E-18) | Partly funded | Personnel cost: with receipt / alone | AI Hold weeks | Refused week |
+|---|---:|---:|---:|---:|---:|---:|---|---:|---|
+| normal supply | 60 of 60 | 180 | 1,620 | 14 | 0 | 0 | 0 / 0 | 0 | none |
+| partial funding, weeks 5–12 | 40 of 40 | 120 | 1,080 | 30 | 0 | 36 | 0 / 0 | 0 | none |
+| shortage, weeks 5–25, then recovery | 60 of 60 | 138 | 956 | 185 | 32 | 0 | 0 / 0 | 66 | none |
+| shortage with procurement priority | 60 of 60 | 138 | 956 | 183 | 32 | 0 | 0 / 0 | 66 | none |
+| reservation price just above the market | 40 of 40 | 108 | 757 | 142 | 19 | 0 | 0 / 0 | 26 | none |
+| AI at war, shortage | 60 of 60 | 146 | 1,002 | 186 | 30 | 0 | 0 / 0 | 58 | none |
+| full strength: normal supply | **0 of 60** | 1 | 9 | 1 | 0 | 0 | 1 / 0 | 0 | week 1: `Recovery: inconsistent personnel cost` |
+| full strength: partial funding | **0 of 40** | 1 | 9 | 1 | 0 | 0 | 1 / 0 | 0 | week 1: same |
+| full strength: shortage | **0 of 60** | 1 | 9 | 1 | 0 | 0 | 1 / 0 | 0 | week 1: same |
+| full strength: shortage with priority | **0 of 60** | 1 | 9 | 1 | 0 | 0 | 1 / 0 | 0 | week 1: same |
+
+**Without a personnel cost, everything is compatible.** The adapter accepted all 830 receipts and 6,371 lines, including:
+- 740 partial deliveries;
+- 113 refusals at the reservation price;
+- 36 partly funded receipts;
+- procurement priority;
+- AI Hold periods under shortage.
+
+### 10.2 Results with the one-line change proposed for D1
+
+These runs use a copy of the repository in which only this line of `src/game/recovery/equipment.ts` differs. It checks the cash pay instead of the total:
+
+```diff
+-        && near(cost.pay + cost.goods, cost.paid) && (cost.paid <= cost.planned * share || near(cost.paid, cost.planned * share)),
++        && near(cost.pay + cost.goods, cost.paid) && (cost.pay <= cost.planned * share || near(cost.pay, cost.planned * share)),
+```
+
+| Scenario | Weeks settled | Receipts | Lines | Partial | Refused | Partly funded | Personnel cost: with receipt / alone | Personnel paid ÷ (planned × funded share) |
+|---|---:|---:|---:|---:|---:|---:|---|---|
+| full strength: normal supply | 60 of 60 | 11 | 91 | 4 | 0 | 0 | 11 / 49 | 1.0012–1.0099 |
+| full strength: partial funding | 40 of 40 | 40 | 360 | 16 | 0 | 36 | 40 / 0 | 0.9756–1.0217 |
+| full strength: shortage | 60 of 60 | 26 | 137 | 46 | 3 | 0 | 26 / 34 | 0.8062–1.0080 |
+| full strength: shortage with priority | 60 of 60 | 26 | 136 | 43 | 3 | 0 | 26 / 34 | 0.8062–1.0084 |
+
+The six scenarios without a personnel cost are identical to 10.1. With the change, every scenario settles every week:
+- 103 weeks with a personnel cost and a receipt, plus 117 personnel-cost-only weeks with no receipt;
+- `paid` was above `planned × fundedShare` in 41 of the 103.
+
+### 10.3 Start conditions on draft.3 (immutable package)
+
+- **Funded share.** The week-1 funded share is exactly 1 in all 21 countries, as `planRecovery` requires for week 1.
+- **Opening basis.** `openingBasis` accepts the week-1 views of all six countries with divisions.
+- **Ledger precision.** One PE's equipment set is stored in whole micro-units:
+
+| Country | Divisions | Annual military budget | One PE's set, micro-units: small arms / munitions / vehicles | Largest rounding against 6:12:15 |
+|---|---:|---:|---|---:|
+| France | 15 | 53.819 | 16 / 32 / 40 | 0.36% |
+| Germany | 13 | 52.477 | 18 / 36 / 45 | 0.26% |
+| United Kingdom | 14 | 66.530 | 21 / 42 / 53 | 0.68% |
+| Italy | 15 | 31.031 | 9 / 18 / 23 | 1.89% |
+| Poland | 13 | 27.416 | 9 / 19 / 23 | 3.10% |
+| Türkiye | 20 | 46.508 | 10 / 20 / 25 | 2.05% |
+
+### 10.4 Discrepancies
+
+| # | Discrepancy | Effect | Proposed resolution |
+|---|---|---|---|
+| **D1** | The adapter's `receive` requires `personnelCost.paid ≤ planned × fundedShare`. The economy buys the cost's goods part (65%) at the week's clearing prices, as design 8.2 specifies ("spent like the military budget"), so `paid` moves with prices. | **Blocking.** The week is refused whenever military goods prices rise between planning and clearing. At full strength under normal supply, that happens in week 1 (+0.12%). | **Codex:** check the cash part instead (diff in 10.2). It is verified: every scenario settles. The receipt still reports `paid`, `pay` and `goods` exactly. **Not recommended:** making the economy cap the goods part at its funded value. That would buy part of the military budget differently from the rest. |
+| D2 | `EconomyWeekSummary.week` is the new session week (W+1). `RecoverySummary.week` is the settled week W. | None, if mapped. | ENGINE-B passes `summary.week − 1`. The receipts already carry `week = W`, which the adapter checks. |
+| D3 | Design 8.2 names `priceIndex`; the view gives `gdpDeflator`. The adapter's opening inputs have no field for the week-1 deflator. | ENGINE-B must keep the week-1 deflator. | Keep it with ENGINE-B's frozen opening inputs, or re-read it from the immutable week-1 session. |
+| D4 | The adapter needs the week-1 annual military budget, which no public view exposed. | It would have required reading internal engine state. | **Resolved here:** `MilitaryResourcesView.annualMilitaryBudget` (additive). |
+| D5 | `WeeklyResources.marketAccess` is not defined in the economy contract. | The AI's Hold rule depends on it. | Use `getCountryEconomy(…).marketAccess`, the state's access to the bond market. That is the condition [MIL-00R-DESIGN.md](MIL-00R-DESIGN.md) 4.4 names next to the funded share. Codex to confirm. The economy has no separate "goods market access" flag. |
+| D6 | The adapter stores one PE's set in whole micro-units: 9–53 on draft.3 (10.3). | Ordered and credited quantities deviate from 6:12:15 by up to 3.1% (Poland). The economy settles exactly what it is sent. | **Codex, before ENGINE-B:** a finer unit, or quantities per complete set rather than per PE. Not changed here. |
+| D7 | A personnel-cost-only week: is a receipt expected? | None. | The adapter expects none and the economy sends none. Verified in 117 weeks. This closes the earlier question about receipts for personnel-cost-only weeks. |
+
+**Compatible as merged:**
+- **Effects:**
+  - the adapter's effects pass the economy's validation unchanged, including `set-mobilization` in millions of workers;
+  - `requestId` is `"<countryId>:<W>"` on both sides.
+- **Receipts:**
+  - the receipt types are field-for-field identical;
+  - `ordered` and `maxUnitPrice` are echoed exactly, as the adapter's `===` checks require;
+  - `funded`, `delivered + rejected ≤ funded`, `paid ≤ delivered × maxUnitPrice` and `delivered ≤ ordered` hold within the adapter's tolerances.
+- **Funded share:** it is identical, to the last bit, in the receipt, the country view and `getMilitaryResources`. One engine assignment produces all three.
+- **Support goods:** support payments are reported at actual transaction prices, which the adapter uses to discharge its support backlog.
+
+## 11. Questions for review
+
+1. **D1:** should Codex change the adapter's personnel-cost check as proposed? Or should the economy cap the personnel cost's goods at their funded value instead (not recommended)?
+2. **D3:** is `gdpDeflator` in place of `priceIndex` acceptable, with the week-1 value kept by ENGINE-B?
+3. **D5:** does `marketAccess` mean the state's bond-market access?
+4. **D6:** should ENGINE-B store equipment sets more finely before activation?
+5. Should `INTEGRATION_CONTRACT_VERSION` be raised when the adapter is integrated?
+
+## 12. Reproduce
 
 ```bash
 cd economy-engine && npm test
@@ -480,4 +590,15 @@ npm test && npm run build && npm run build -- --mode world04-local
 node --experimental-strip-types scripts/economy/bench_mil00_node.ts && node --experimental-strip-types scripts/economy/bench_mil00_node.ts --land-v2
 ```
 
-The worked examples in section 5 come from a short script (not committed) that loads the draft.3 session, advances 11 weeks with `advanceEconomyWeek`, and sends the effects shown. Example C turns borrowing off with `set-borrowing` and lowers the treasury in a cloned state. Example D adds `destroy-stock` (fraction 0.97) for the three land-equipment goods in every region.
+```bash
+node --experimental-strip-types docs/military/tools/mil00r_adapter_compat.ts
+```
+
+**The 10.2 runs** used a copy of the repository with the one-line change, passed as `--root <copy>`. In that copy, `src` was copied and `economy-engine`, `scenarios`, `node_modules` and `package.json` were linked to the originals.
+
+**The worked examples in section 5** come from a short script (not committed). It:
+- loads the draft.3 session;
+- advances 11 weeks with `advanceEconomyWeek`;
+- sends the effects shown.
+
+Example C turns borrowing off with `set-borrowing` and lowers the treasury in a cloned state. Example D adds `destroy-stock` (fraction 0.97) for the three land-equipment goods in every region.

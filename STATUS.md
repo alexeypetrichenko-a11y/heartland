@@ -532,15 +532,19 @@ Historical first implementation/validation follows. The physical-iPhone-feedback
     - the economy engine accepts the additive `replacement-procurement` and `military-personnel-cost` effects;
     - it returns one physical delivery receipt per country (ordered, funded, refused at the reservation price, delivered and paid);
     - it pays at the clearing price;
-    - it provides the read-only `getMilitaryResources`.
+    - it provides the read-only `getMilitaryResources`, including the week-1 annual military budget the recovery adapter needs.
   - **Not activated:**
     - `strategic-land-v2` and `mil00r-v1` stay inactive;
     - games that do not send the new effects are byte-identical to `main`.
-  - **Verification:** 239 economy and 243 game tests pass, and a new 10,000-week conservation test passes.
+  - **Verification** (synchronised with `main` `0355a3c`): 239 economy and 262 game tests pass, and a new 10,000-week conservation test passes.
+  - **Compatibility with Codex's merged recovery adapter (ENGINE-A),** checked with real receipts:
+    - compatible in every scenario without a personnel cost;
+    - one adapter check refuses ordinary weeks that carry the 0.6 personnel cost, because goods are paid at clearing prices (D1);
+    - a proposed one-line adapter change for Codex lets every scenario settle.
   - **Paced orders:**
     - a diagnostic fixture confirms that they remove the debt spikes (largest weekly gross-debt rise 0.42 points of GDP against 8.97) and the central-bank lending;
     - known limitation: they leave up to 0.69 points of GDP of extra treasury cash in short bursts, which falls under ECO-REVIEW-01.
-  - **Still to build:** the recovery adapter, AI policy, saves and interface (Codex). Integration and physical iPhone acceptance follow.
+  - **Still to build:** ENGINE-B (Codex): the game bridge, joint saves and interface. Integration and physical iPhone acceptance follow.
 
   [Implementation report](docs/military/MIL-00R-ECONOMY.md)
 

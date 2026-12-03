@@ -375,9 +375,10 @@ The owner merged the atlas through MAP-01C. MAP-01D administrative region inspec
   **Status:** implemented for review on `claude/mil00r-economy` (draft pull request, not merged). It includes:
   - the effects, receipts, funding and payment accounting, reservation price and `getMilitaryResources`;
   - 21 economy acceptance tests, including the paced-order debt-spike fixture;
-  - a 10,000-week test.
+  - a 10,000-week test;
+  - a compatibility check against Codex's merged adapter. It found one blocking discrepancy (D1, the personnel-cost check) with a proposed one-line adapter fix.
 
-  Open questions are in the [implementation report](docs/military/MIL-00R-ECONOMY.md#10-questions-for-review).
+  Open questions are in the [implementation report](docs/military/MIL-00R-ECONOMY.md#11-questions-for-review).
 - [ ] Validate military sustainability at 52, 104 and 156 weeks. The current engine retains personnel and readiness state indefinitely unless a later approved rule changes it. An isolated six-country study is ready for review; acceptance needs the implemented engine. [Scenario results](docs/military/MIL-00R-data/SCENARIOS.md)
 - [x] Record owner approval of suspended-front closure at held positions and defer physical v2 testing to integrated acceptance.
 - [x] MIL-00R-LAND merged through PR #50. [Implementation report](docs/military/MIL-00R-LAND.md)

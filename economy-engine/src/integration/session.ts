@@ -191,6 +191,12 @@ export interface MilitaryResourcesView {
   population: number;
   /** Labour force of those regions before mobilisation: population x the engine's participation rate. */
   labourForce: number;
+  /**
+   * Annual military budget at the current settings: 52 x the military spending share x the budget base the next week
+   * plans with (before funding, personnel costs and replacement orders). The recovery adapter stores its week-1 value
+   * (`OpeningResources.annualMilitaryBudget`).
+   */
+  annualMilitaryBudget: number;
 }
 
 export interface EconomySession {
@@ -547,6 +553,7 @@ export function getMilitaryResources(session: EconomySession, countryId: Country
     militaryMix: goods.filter(good => good.militaryShare > 0).map(good => ({ goodId: good.id, share: good.militaryShare, sector: good.sectorId })),
     population,
     labourForce: population * state.config.params.laborParticipation,
+    annualMilitaryBudget: 52 * state.country.spendMilitary[c] * state.country.spendingBase[c],
   };
 }
 

@@ -456,6 +456,9 @@ test('getMilitaryResources: read-only figures from the last settled week', () =>
   assert.equal(view.gdpDeflator, country.gdpNominal / country.gdpReal);
   assert.equal(view.population, country.population);
   assert.equal(view.labourForce, country.population * state.config.params.laborParticipation);
+  // The planned military line of the coming week, annualised (the studies' "annual military budget").
+  assert.equal(view.annualMilitaryBudget, 52 * country.fiscal.spending.military * state.country.spendingBase[c]);
+  assert.ok(view.annualMilitaryBudget > 0);
   const mixTotal = view.militaryMix.reduce((total, entry) => total + entry.share, 0);
   assert.ok(Math.abs(mixTotal - 1) < 1e-9, `military mix sums to one (${mixTotal})`);
   for (const entry of view.militaryMix) assert.equal(entry.sector, state.config.goods[goodIdx(state, entry.goodId)].sectorId);
