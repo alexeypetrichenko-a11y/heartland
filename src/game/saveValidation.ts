@@ -60,6 +60,7 @@ function validateStrategicLand(game: GameState) {
   const land = game.strategicLand;
   if (land === undefined) return;
   if (!isSaveObject(land) || (land.rules !== STRATEGIC_LAND && land.rules !== STRATEGIC_LAND_V2)) throw new Error('Unsupported combat rules.');
+  if (Object.hasOwn(land, 'recovery')) throw new Error('Recovery fixtures require the isolated mil00r-v1 checkpoint reader.');
   const v2 = land.rules === STRATEGIC_LAND_V2;
   const units = new Map(game.divisions.map(unit => [unit.id, unit]));
   const areas = new Map(game.regions.map(region => [region.id, region]));

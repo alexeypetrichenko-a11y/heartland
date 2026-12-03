@@ -1,3 +1,4 @@
+import type { RecoveryState } from './recovery/types.ts';
 import { parseMilitaryOrder, validateMilitaryOrder } from './military.ts';
 import type { Division, GameState, MilitaryOrder } from './models.ts';
 
@@ -91,6 +92,7 @@ interface Rematch {
 }
 
 export interface StrategicLand {
+  recovery?: RecoveryState; // Explicit isolated fixtures until joint economic activation.
   rules: LandRulesId;
   readiness: Record<string, Readiness>;
   fronts: Front[];
