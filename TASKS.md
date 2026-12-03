@@ -338,6 +338,39 @@ The owner merged the atlas through MAP-01C. MAP-01D administrative region inspec
 - [x] Record owner approval of hybrid combat model C for a future `strategic-land-v2` (2026-11-30): offensives from 25% of nominal strength, collective retreat after losing 20% of committed strength, individual withdrawal after 30%, disorganised below 25%, one recovery week, no extra effectiveness penalties. The land resolver is available in an isolated v2 fixture. The strategic review picker uses v1. [Readiness and retreat](docs/military/MIL-00R-READINESS.md)
 
 - [x] Accept MIL-00R design: B1 and hybrid C, R-36 distinct Hold labels, paired v2/recovery for new matches, E-14 model B and complementary B1 defaults including provisional 0.6 recurring cost. R-3 withdrawn. [Final decision matrix](docs/military/MIL-00R-FINAL.md). Production integration and physical acceptance remain separate.
+- [x] Record owner approval of the economic refinements (2026-12-01):
+  - E-17: replacement equipment counted in delivered physical quantities at match-start reference prices;
+  - E-18: a provisional 4× reservation price for replacement equipment;
+  - R-37: AI Recruitment: Hold while trained men wait for equipment;
+  - the ECO-REVIEW-01 scope extension.
+
+  [Decision matrix](docs/military/MIL-00R-FINAL.md) · [Specification and contract](docs/military/MIL-00R-ECONOMY-DESIGN.md)
+- [x] Record owner approval of the remaining PR #49 decisions (2026-12-02):
+  - the R-37 hysteresis thresholds (resume at 50% of the depot target after 4 weeks on Hold);
+  - the atomic post-settlement receipt contract, with equipment available from the following week;
+  - synchronisation with main.
+
+  The "Land 33%" basket was not approved. [Final review](docs/military/MIL-00R-ECONOMY-DESIGN.md#12-final-review-2026-12-01)
+- [x] Record the owner direction on land equipment (2026-12-02):
+  - architecture C;
+  - one standard combined-arms establishment for every land division (25,000 PE; small arms, main battle tanks, armoured personnel carriers and infantry fighting vehicles, artillery, military transport, ground-based air defence, munitions), with quantities subject to separate calibration;
+  - the catalogue and establishment as versioned rules data;
+  - no specialised division types now;
+  - no detailed equipment model in MIL-00R.
+
+  [Equipment taxonomy](docs/military/MIL-00R-EQUIPMENT-TAXONOMY.md)
+- [x] Record final approval of the 57% / 43% initial replacement basket: small arms 10.36%, munitions 20.73%, military vehicles 25.91%, civilian support 43%, as versioned rules data. [Basket](docs/military/MIL-00R-ECONOMY-DESIGN.md#35-selected-basket-approved-initial-calibration)
+- [x] Trace the 7.36-point debt divergence. It is treasury cash borrowed against undeliverable replacement orders, not new spending or an accounting defect. A paced-order remedy was tested. [Calibration](docs/military/MIL-00R-data/BASKET-CALIBRATION.md)
+- [x] Record final approval of PR #49: 57/43 basket, R-37 verification and paced replacement orders (factor 2, probe 200 basis points of opening backlog). All eight studies reported reproducible; 243 game and 218 economy tests reported passing. Production pacing validation remains mandatory. [Final calibration](docs/military/MIL-00R-ECONOMY-DESIGN.md#13-final-basket-calibration-and-the-debt-divergence-2026-12-02)
+- [ ] Later, separate: calibrate the standard establishment's equipment quantities for owner approval (MIL-ECO).
+- [ ] MIL-00R-ECONOMY (Claude, after the design PR merges), as one separate assignment:
+  - the additive replacement-procurement and personnel-cost effects;
+  - physical delivery receipts;
+  - funding and payment accounting;
+  - the reservation-price safeguard;
+  - economy-side tests and the integration API.
+
+  Codex builds `strategic-land-v2`, the recovery adapter, credit consumption, AI integration, replenishment, saves and the interface against the same contract.
 - [ ] Validate military sustainability at 52, 104 and 156 weeks. The current engine retains personnel and readiness state indefinitely unless a later approved rule changes it. An isolated six-country study is ready for review; acceptance needs the implemented engine. [Scenario results](docs/military/MIL-00R-data/SCENARIOS.md)
 - [x] Record owner approval of suspended-front closure at held positions and defer physical v2 testing to integrated acceptance.
 - [ ] Verify the final MIL-00R-LAND commit for owner-authorized squash merge. [Implementation report](docs/military/MIL-00R-LAND.md)
@@ -349,3 +382,14 @@ The owner merged the atlas through MAP-01C. MAP-01D administrative region inspec
 ### ECO-REVIEW-01 — Economic resilience, input substitution and sanctions (approved future study)
 
 - [ ] Trace France/Poland embargo divergence, fixed input recipes, bottlenecks, domestic adaptation, trade substitution, inflation/nominal GDP and default under extreme shocks. Complete before unrestricted worldwide dual-use embargoes become a player or AI tool. Separate from MIL-00R and MIL-ECO implementation.
+- [ ] Scope extension approved 2026-12-01, not to be implemented now:
+  - military goods price formation;
+  - supply and demand elasticity, and inelastic government procurement demand;
+  - industrial capacity adjustment and persistent equipment shortages;
+  - extreme military price inflation, including the mechanism behind the observed 136-fold rise;
+  - the interaction between sanctions and procurement;
+  - supply-chain adaptation and input substitution;
+  - the unexplained collapse of France's military-industry output under the separate-reserve model.
+
+  The temporary replacement reservation price (E-18) stays separate from any permanent engine change.
+- [ ] Treasury cash planning against undeliverable purchases (found 2026-12-02). The engine borrows to hold five weeks of every planned purchase, including orders a short market cannot fill, and draws on the central bank when the bond market cannot supply. Review it engine-wide. MIL-00R handles its own orders with paced ordering. [Evidence](docs/military/MIL-00R-ECONOMY-DESIGN.md#9-eco-review-01-approved-scope-extension-not-implemented-now)

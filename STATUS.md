@@ -502,6 +502,31 @@ Historical first implementation/validation follows. The physical-iPhone-feedback
   The owner approved symmetric rules, informational strength bands, B1 recovery, national Hold and joint activation for new matches. The recovery design distinguishes Recruitment Hold from Refit Hold and uses E-14 model B with the provisional 0.6 recurring cost. Overrun, independent fatigue and morale remain deferred. [Final decision matrix](docs/military/MIL-00R-FINAL.md) · [Readiness and retreat](docs/military/MIL-00R-READINESS.md)
 
   MIL-00R-LAND implements the v2 resolver for isolated testing. The owner approved closing a suspended front at held positions. The final verification covers its report, rematch restrictions and save replay. Physical v2 acceptance is deferred to complete MIL-00R integration. The MIL-00-UX review picker uses v1. Joint new-match activation awaits recovery integration and owner acceptance. [Land implementation](docs/military/MIL-00R-LAND.md)
+- The owner approved four economic refinements (2026-12-01):
+  - **E-17:** replacement equipment counted in delivered physical quantities at match-start reference prices, with no substitution between goods;
+  - **E-18:** a provisional 4× reservation price for replacement equipment;
+  - **R-37:** AI Recruitment: Hold while trained men wait for equipment;
+  - **the ECO-REVIEW-01 scope extension.**
+
+  On 2026-12-02 the owner also approved:
+  - the AI hysteresis thresholds;
+  - the atomic post-settlement receipt contract, with equipment available from the following week;
+  - synchronisation with main.
+
+  The "Land 33%" procurement basket was not approved. [MIL-00R-ECONOMY-DESIGN.md](docs/military/MIL-00R-ECONOMY-DESIGN.md) specifies the approved rules and the contract between the economy engine and the recovery adapter (review-only; nothing implemented). Supporting studies on the unchanged economy engine:
+  - [delivery models and national Hold](docs/military/MIL-00R-data/EQUIPMENT.md);
+  - [AI recruitment](docs/military/MIL-00R-data/AI-RECRUITMENT.md);
+  - [baskets and hysteresis](docs/military/MIL-00R-data/BASKET-REVIEW.md).
+- **Land equipment direction (owner, 2026-12-02).**
+  - **Architecture C:** aggregated economic production, with a future detailed equipment catalogue as versioned rules data.
+  - **One establishment.** Every land division follows one standard combined-arms establishment (25,000 PE and seven equipment categories). Quantities await separate calibration.
+  - **Deferred:** specialised division types; the detailed equipment model (MIL-ECO).
+  - **Equipment taxonomy:** [MIL-00R-EQUIPMENT-TAXONOMY.md](docs/military/MIL-00R-EQUIPMENT-TAXONOMY.md).
+- **Replacement basket, approved for initial implementation:** 57% land equipment (small arms 10.36%, munitions 20.73%, military vehicles 25.91%) and 43% civilian support.
+  - **Verification:** a 62-run calibration study traced the earlier +7.36-point debt rise to treasury cash borrowed against undeliverable orders. Net debt is unchanged, and there is no accounting defect.
+  - **Remedy:** paced replacement orders approved (factor 2, probe 200 basis points of opening backlog); integrated implementation and verification are mandatory before activation.
+  - **Other checks:** R-37 holds under the 57% basket with unchanged thresholds, and the 57% basket was cross-checked in six other countries.
+  - **Final review:** approved, with conditional squash merge authorization. All eight studies reported reproducible; 243 game and 218 economy tests reported passing. No production code in this design PR. [Final calibration](docs/military/MIL-00R-data/BASKET-CALIBRATION.md)
 
 ## GEO-01 — Unified geography
 
