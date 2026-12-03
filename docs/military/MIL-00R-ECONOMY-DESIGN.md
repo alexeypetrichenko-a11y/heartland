@@ -7,11 +7,11 @@
   - the AI hysteresis thresholds (section 6);
   - the atomic post-settlement receipt contract, with equipment available from the following week (section 8.3);
   - architecture C, and one standard combined-arms establishment for every land division, with no specialised types and no detailed equipment model in MIL-00R ([MIL-00R-EQUIPMENT-TAXONOMY.md](MIL-00R-EQUIPMENT-TAXONOMY.md)).
-- **Provisionally accepted, subject to the verification in section 13:** the **57% land equipment / 43% civilian support** basket: small arms 10.36%, munitions 20.73%, military vehicles 25.91%, civilian support 43% (section 3.5).
+- **Approved initial calibration after review of section 13 (recorded 2026-12-03):** the **57% land equipment / 43% civilian support** basket: small arms 10.36%, munitions 20.73%, military vehicles 25.91%, civilian support 43% (section 3.5).
 - **Not approved:** the "Land 33%" basket (section 3.4).
-- **Found in the verification and proposed for owner acceptance:** paced replacement orders (section 13). They remedy the debt spikes, which come from ordering the whole equipment backlog at once.
+- **Approved provisional safeguard:** paced replacement orders (section 13). They remedy the debt spikes, which come from ordering the whole equipment backlog at once.
 
-PR #49 is not to be merged before the owner's final review.
+Final design approval and conditional squash merge authorization received; production changes and activation remain separate assignments.
 
 **The owner has approved four refinements of the MIL-00R economy.** This document:
 - specifies them;
@@ -25,7 +25,7 @@ PR #49 is not to be merged before the owner's final review.
 - the AI hysteresis;
 - the one-week receipt contract.
 
-It also recommends a procurement basket for the owner's decision.
+Section 13 records the verification of the now-approved procurement basket and pacing.
 
 | Decision | What is approved | Section |
 |---|---|---|
@@ -126,7 +126,7 @@ In the draft.3 configuration the goods are:
 
 ### 3.4 Recommendation of 2026-12-01: "Land 33%" (not approved on 2026-12-02)
 
-**Superseded.** The owner did not approve this basket. The 67% civilian share was a balancing figure (the remainder of R-7's cost), not an economic derivation. The open basket decision is in [MIL-00R-EQUIPMENT-TAXONOMY.md](MIL-00R-EQUIPMENT-TAXONOMY.md) section 8, which recommends the engine-consistent land basket (57% land equipment, 43% civilian support). The evidence above remains valid. The text below is kept as the record.
+**Superseded.** The owner did not approve this basket. The 67% civilian share was a balancing figure (the remainder of R-7's cost), not an economic derivation. The approved basket decision is in [MIL-00R-EQUIPMENT-TAXONOMY.md](MIL-00R-EQUIPMENT-TAXONOMY.md) section 8, which recommends the engine-consistent land basket (57% land equipment, 43% civilian support). The evidence above remains valid. The text below is kept as the record.
 
 **Adopt "Land 33%":**
 1. **Required equipment:** small arms, munitions and military vehicles, the land goods of the engine's military goods mix (33% of the approved one-time cost in draft.3).
@@ -146,7 +146,7 @@ In the draft.3 configuration the goods are:
 
 **Alternative.** If the owner prefers to keep the engine's whole defence mix, the original proposal stands: buy all five military-industry goods physically under E-18, with only the three land goods required. The ledger then also tracks obligations for aircraft and naval goods, but they never enter the stock or the credits.
 
-### 3.5 Selected basket (provisionally accepted 2026-12-02)
+### 3.5 Selected basket (approved initial calibration)
 
 **The engine-consistent land basket** keeps the approved total one-time cost (R-7) and buys no aircraft or naval goods:
 
@@ -163,7 +163,7 @@ In the draft.3 configuration the goods are:
 replacementBasket: {
   equipment: { goods: ['small_arms', 'munitions', 'military_vehicles'], share: 'engine-military-industry', weights: 'engine-mix' },  // 57%, 6:12:15
   support: { goods: 'engine-civilian', weights: 'engine-mix' },                                                                  // 43%
-  orderPacing: { factor: 2, probeBp: 200 },                                                                                      // section 13, if accepted
+  orderPacing: { factor: 2, probeBp: 200 },                                                                                      // approved provisional values, section 13
 }
 ```
 
@@ -438,7 +438,7 @@ getMilitaryResources(session, countryId): {
    - week W−1's funded share and buying prices from `S_W.summary`.
 
    It decides the AI level (R-37 and R-17) and the intake `n_W`. It builds the effects `E_W`:
-   - `replacement-procurement` for every owed line whose last price is within its reservation price, with `requestId = "<countryId>:<W>"`. If order pacing is accepted (section 13), each line's quantity is at most this week's new obligation plus the larger of 2% of what is owed and twice last week's delivery of that good;
+   - `replacement-procurement` for every owed line whose last price is within its reservation price, with `requestId = "<countryId>:<W>"`. Apply the approved pacing: each physical equipment line is capped at total owed and at this week's new obligation plus max(2% of the opening backlog, twice last week's delivered quantity of that good);
    - support goods as a value order at last week's prices;
    - `military-personnel-cost`;
    - `set-mobilization`.
@@ -516,7 +516,7 @@ Both make deliveries usable from the following week. **Production needs exactly 
 
 **Adapter side (Codex):**
 - Every worked example in 4.4, in fixed point.
-- **Order pacing (if accepted):** quantities follow the section 13 rule exactly, from the previous week's applied receipt.
+- **Approved order pacing:** quantities follow the section 13 rule exactly, from the previous week's applied receipt.
 - No substitution between goods; the opening credit.
 - **Funding cut:** cancels only the cut recruits' obligation, and never deliveries.
 - **Receipts:** a duplicate or late receipt is rejected; a receipt arriving after a Hold switch is still applied.
@@ -627,7 +627,7 @@ Answers to the owner's five review questions. Approved decisions (E-17, E-18, R-
 1. **The R-37 thresholds: approved** as initial playtest values. Entry above 100% of the depot target; resume at or below 50% after at least 4 weeks on Hold; 4 fully funded weeks for R-17's funding Hold.
 2. **The one-week receipt contract of section 8.3: approved.** An atomic post-settlement step in `advanceGameWeek`, with equipment available from the following week.
 3. **Land equipment direction: decided.** Architecture C and one standard combined-arms establishment for all land divisions (MIL-00R-EQUIPMENT-TAXONOMY.md).
-4. **Still open:** the initial MIL-00R procurement basket, PR #49's remaining decision.
+4. **Subsequently approved:** the initial 57/43 MIL-00R basket and pacing in section 13.
 
 **Recorded for playtesting, not for decision now:**
 - R-17's funding Hold weakened the army more than it saved money (section 6).
@@ -676,7 +676,7 @@ It is a defect of **ordering the whole backlog at once**, against the engine's c
 
 ### 13.3 Remedy: paced replacement orders (tested)
 
-**Rule:** each week a good is ordered up to this week's new obligations, plus the larger of 2% of what is owed and twice last week's delivery of that good.
+**Rule tested in the historical calibration:** each week a good is ordered up to this week's new obligations, plus the larger of 2% of what is owed and twice last week's delivery of that good. The study's probe includes new obligations in the owed balance. The approved production wording uses the opening backlog (before new obligations), capped at total owed; verify this precise variant in integration rather than claiming the historical results are exact production evidence.
 - It uses only the previous week's applied receipt (section 8.3).
 - It never changes what is owed, what is paid, or the E-18 reservation price.
 
@@ -693,7 +693,7 @@ It is a defect of **ordering the whole backlog at once**, against the engine's c
 - **With the AI rule,** pacing makes the AI resume a little later after supply returns, because deliveries build up again over a few weeks. Army at week 156: 62.9% against 66.2% after recovery, and 53.1% against 59.1% after two long shortages.
 
 **Recommendation.**
-- **Adopt pacing** as provisional versioned rules data (`orderPacing: { factor: 2, probeBp: 200 }`), built by the adapter from its ledger.
+- **Approved for implementation:** pacing as provisional versioned rules data (`orderPacing: { factor: 2, probeBp: 200 }`), built by the adapter from its ledger.
 - **Untested alternative:** make the economy plan treasury cash for replacement lines at the value expected to be delivered, without the four-week buffer. It keeps purchasing behaviour unchanged, but needs a treasury-planning rule inside the economy (including how the funded share treats the backlog). It is the option to revisit if playtests find pacing's ramp-up too slow.
 
 ### 13.4 Comparative results: France, week 156

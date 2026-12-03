@@ -97,16 +97,16 @@ The owner approved the following after reviewing the real-economy equipment stud
 
 These change no approved combat mechanics, scenario packages or existing saves.
 
-**Procurement basket, provisionally accepted 2026-12-02** (subject to the verification in [MIL-00R-ECONOMY-DESIGN.md](MIL-00R-ECONOMY-DESIGN.md) section 13):
+**Final approval of initial procurement basket and pacing (recorded 2026-12-03)**. The player approved the 57/43 basket and provisional pacing after the verification in [MIL-00R-ECONOMY-DESIGN.md](MIL-00R-ECONOMY-DESIGN.md) section 13, and authorized squash merge after final checks:
 
 | ID | Rule | Status |
 |---|---|---|
-| Replacement basket | **57% land military equipment, 43% civilian support**, within the approved total cost (R-7). Small arms 10.36%, munitions 20.73%, military vehicles 25.91% (the engine's 6 : 12 : 15 weights), civilian support 43%. No aircraft or naval goods for land replacements. Versioned rules data derived from the economy configuration at match creation, never hard-coded | **Provisionally accepted** |
+| Replacement basket | **57% land military equipment, 43% civilian support**, within the approved total cost (R-7). Small arms 10.36%, munitions 20.73%, military vehicles 25.91% (the engine's 6 : 12 : 15 weights), civilian support 43%. No aircraft or naval goods for land replacements. Versioned rules data derived from the economy configuration at match creation, never hard-coded | **Approved initial calibration** |
 | Debt divergence (+7.36 points, moderate shortage) | **Traced.** It is treasury cash borrowed against undeliverable replacement orders: the whole equipment backlog is ordered when prices dip under the reservation price, and the engine borrows five weeks of it, partly from the central bank. Net of cash, debt is unchanged. It is not an accounting defect, and it appears with every basket | **Blocking for MIL-00R-ECONOMY** until remedied |
-| Paced replacement orders | Each week, at most new obligations plus the larger of 2% of what is owed and twice last week's delivery. Tested: no spikes and no central-bank borrowing; small military cost | **Proposed for acceptance** (provisional rules data) |
+| Paced replacement orders | Per equipment good, order at most the new obligations plus max(2% of the opening outstanding backlog, 2 × previous week's delivered quantity), capped by total owed. E-18 remains in force. | **Approved provisional parameters** (`factor: 2`, `probeBp: 200`); required production safeguard |
 | ECO-REVIEW-01 | Adds the engine's treasury cash planning against undeliverable purchases (engine-wide) | Recorded; not implemented |
 
-The 57% basket's AI verification (R-37, thresholds unchanged), the comparison of the three baskets and the cross-check in six other countries are in [BASKET-CALIBRATION.md](MIL-00R-data/BASKET-CALIBRATION.md). PR #49 is not to be merged before the owner's final review.
+The 57% basket's AI verification (R-37, thresholds unchanged), the comparison of the three baskets and the cross-check in six other countries are in [BASKET-CALIBRATION.md](MIL-00R-data/BASKET-CALIBRATION.md). Final approval and conditional merge authorization have been received. The author reported all eight studies reproducible and 243 game and 218 economy tests passing at `e978e5a`; these reports were reviewed, not independently rerun. Production validation is still required. The calibration script's probe uses the owed balance after adding new obligations, unlike the approved opening-backlog wording; test the precise approved formula in the integration fixture and retain the historical study unchanged.
 
 **Relation to E-14 B.**
 - E-17 keeps model B (cumulative proportional delivery credits) and changes only how deliveries are measured.

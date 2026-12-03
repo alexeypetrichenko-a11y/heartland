@@ -359,9 +359,9 @@ The owner merged the atlas through MAP-01C. MAP-01D administrative region inspec
   - no detailed equipment model in MIL-00R.
 
   [Equipment taxonomy](docs/military/MIL-00R-EQUIPMENT-TAXONOMY.md)
-- [x] Record provisional acceptance of the 57% / 43% replacement basket (2026-12-02): small arms 10.36%, munitions 20.73%, military vehicles 25.91%, civilian support 43%, as versioned rules data. [Basket](docs/military/MIL-00R-ECONOMY-DESIGN.md#35-selected-basket-provisionally-accepted-2026-12-02)
+- [x] Record final approval of the 57% / 43% initial replacement basket: small arms 10.36%, munitions 20.73%, military vehicles 25.91%, civilian support 43%, as versioned rules data. [Basket](docs/military/MIL-00R-ECONOMY-DESIGN.md#35-selected-basket-approved-initial-calibration)
 - [x] Trace the 7.36-point debt divergence. It is treasury cash borrowed against undeliverable replacement orders, not new spending or an accounting defect. A paced-order remedy was tested. [Calibration](docs/military/MIL-00R-data/BASKET-CALIBRATION.md)
-- [ ] Owner final review of PR #49: the basket verification, the paced-order remedy (blocking for MIL-00R-ECONOMY) and the R-37 results under the 57% basket. Do not merge or start MIL-00R-ECONOMY before it. [Final calibration](docs/military/MIL-00R-ECONOMY-DESIGN.md#13-final-basket-calibration-and-the-debt-divergence-2026-12-02)
+- [x] Record final approval of PR #49: 57/43 basket, R-37 verification and paced replacement orders (factor 2, probe 200 basis points of opening backlog). All eight studies reported reproducible; 243 game and 218 economy tests reported passing. Production pacing validation remains mandatory. [Final calibration](docs/military/MIL-00R-ECONOMY-DESIGN.md#13-final-basket-calibration-and-the-debt-divergence-2026-12-02)
 - [ ] Later, separate: calibrate the standard establishment's equipment quantities for owner approval (MIL-ECO).
 - [ ] MIL-00R-ECONOMY (Claude, after the design PR merges), as one separate assignment:
   - the additive replacement-procurement and personnel-cost effects;

@@ -12,14 +12,7 @@
   - **Versioned rules data.** The catalogue and the establishment are versioned rules data, so specialised division types can be added later without redesigning the economic architecture.
   - **Not now:** no specialised division types, and no detailed equipment model in the current MIL-00R milestone.
 
-**Since then (2026-12-02):** the 57% / 43% basket is provisionally accepted (section 8).
-
-**Still open:**
-- the owner's final review of the basket verification;
-- the paced-order remedy ([MIL-00R-ECONOMY-DESIGN.md](MIL-00R-ECONOMY-DESIGN.md) section 13);
-- the establishment's equipment quantities (separate calibration).
-
-PR #49 is not to be merged until the owner's final review.
+**Final approval recorded 2026-12-03:** the 57% / 43% initial basket and provisional paced-order remedy are approved. The establishment's equipment quantities remain deferred to separate MIL-ECO calibration. Production integration and physical acceptance remain required.
 
 **Unchanged and not reopened:**
 - the approved combat mechanics (hybrid model C and its thresholds);
@@ -203,7 +196,7 @@ landEstablishments: {                       // one entry now; specialised types 
 
 ## 8. Initial MIL-00R procurement basket (phase 0)
 
-**Status (2026-12-02): the 57% / 43% engine-consistent land basket is provisionally accepted.**
+**Status: the 57% / 43% engine-consistent land basket is approved for the initial implementation.**
 - Shares: small arms 10.36%, munitions 20.73%, military vehicles 25.91%, civilian support 43%.
 - They are versioned rules data derived from the engine's mix ([MIL-00R-ECONOMY-DESIGN.md](MIL-00R-ECONOMY-DESIGN.md) section 3.5).
 - **Verification** is in section 13 of that document, with the evidence in [BASKET-CALIBRATION.md](MIL-00R-data/BASKET-CALIBRATION.md).
@@ -260,8 +253,8 @@ Set quantities and reference prices are computed once at match creation from thi
 | Catalogue and establishment as versioned rules data | **Approved** |
 | Specialised division types | **Deferred** (possible later as new establishments) |
 | Detailed equipment model | **Not in MIL-00R**; MIL-ECO, with the requirements of section 7 |
-| Initial MIL-00R procurement basket | **Provisionally accepted (2026-12-02):** engine-consistent land basket 57% / 43% (small arms 10.36%, munitions 20.73%, military vehicles 25.91%, civilian support 43%), as versioned rules data |
-| Paced replacement orders (remedy for the debt spikes) | **Proposed for acceptance** ([MIL-00R-ECONOMY-DESIGN.md](MIL-00R-ECONOMY-DESIGN.md) section 13) |
+| Initial MIL-00R procurement basket | **Approved initial calibration:** engine-consistent land basket 57% / 43% (small arms 10.36%, munitions 20.73%, military vehicles 25.91%, civilian support 43%), as versioned rules data |
+| Paced replacement orders (remedy for the debt spikes) | **Approved provisional parameters** ([MIL-00R-ECONOMY-DESIGN.md](MIL-00R-ECONOMY-DESIGN.md) section 13) |
 
 ## 10. Limitations
 
