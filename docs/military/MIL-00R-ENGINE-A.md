@@ -21,6 +21,12 @@ A caller commits the final game and economy snapshot together after all three st
 - First and Normal tiers share replacements in proportion to shortfall, with a 2,500 PE weekly limit per formation. Saturated claims release capacity for others. A fractional PE stays in the depot. Refit Hold, active or suspended engagements, withdrawal in this settlement, absent regional presence, encirclement and surrender prevent refit. A controlled foreign province also needs a controlled land path home. The next recovery week permits refit while the land engine enforces its original offensive eligibility clock. Only division manpower changes.
 - The AI uses its underlying peacetime or wartime setting for its depot target. It enters Hold strictly above 100% waiting and can resume at or below 50% after four settled Hold weeks. A funding shortfall requires four consecutive fully funded weeks. Loss of market access also triggers Hold. Human choices persist independently. AI frontier priorities depend on friendly geography and public control. [Refit allocation](../../src/game/recovery/refit.ts) · [Versioned rules](../../src/game/recovery/rules.ts)
 
+### Island refit before MIL-02
+
+The owner approved keeping refit land-only in ENGINE-A. Even a controlled home province needs a friendly military land exit. In Europe draft.3, French-controlled Corsica (`fra-cor`) has a civilian maritime link to southeastern France and zero military land exits. A depleted division on Corsica therefore receives zero replacements, even with First priority, trained personnel and complete equipment sets in the national depot. Those resources remain available to eligible formations.
+
+The current check uses province adjacency. On a multi-province island, a friendly internal land edge can satisfy the land-exit check. ENGINE-A has no local island inventory to distinguish stocks already there from supplies on the mainland. MIL-02 must account for the sea crossing whenever an island draws on off-island supplies. [Island supply requirements](MIL-01-DESIGN.md#mil-02-island-supply)
+
 ## Equipment and funding
 
 The match-start military mix fixes the physical set and reference prices. With the approved mix, 57% buys land equipment in small-arms, munitions and vehicle proportions of 6:12:15. The remaining 43% buys civilian support. Increased applies its premium to support. Aircraft and naval goods never appear in replacement orders. Recurring expenditure on personnel above funded strength uses the indexed opening annual budget per nominal PE, the 0.6 coefficient and 52 weeks per year.

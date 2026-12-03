@@ -79,7 +79,7 @@ Measure player decision time with two and four seats over the existing 52/104/15
 
 ## 6. Gameplay examples
 
-1. **Island resupply.** A division uses a game-authored sea route to friendly-controlled Corsica. The civilian shipping lane continues independently. If the game endpoint closes before the division arrives, the report shows the return or fallback with its estimated week. With one departure slot and two orders, one division leaves and the other receives a capacity reason.
+1. **Division transport to an island.** A division uses a game-authored sea route to friendly-controlled Corsica. The civilian shipping lane continues independently. If the game endpoint closes before the division arrives, the report shows the return or fallback with its estimated week. With one departure slot and two orders, one division leaves and the other receives a capacity reason.
 2. **Access and foreign staging.** A UK player aspires to join a mainland conflict. The allied port requires a separate staging grant after that feature exists. A neutral transit offer on its own cannot be used for unloading or to initiate combat. A future fixed crossing is an alternative only when its own permissions and availability pass.
 3. **Transit withdrawn.** A simulated neighbor revokes a corridor grant before the week settles. A staged Turkish division remains at its starting region. A division already traveling uses the interruption rule. The neighbor’s territorial and economic control remains its own.
 
@@ -98,11 +98,21 @@ Recommend **B as the target**, beginning with a bounded **A** implementation on 
 | MIL-01A | Friendly maritime transport in an independent synthetic fixture. Establish capacity, timed arrivals, recoverable waiting, replay and save compatibility. |
 | MIL-01B | Explicit diplomatic land transit and revocation. |
 | MIL-01C | Allied staging with separate authorization and foreign presence rules. |
-| MIL-02 | Military logistics and supply. |
+| MIL-02 | Military logistics and supply, including island resupply by sea. |
 | MIL-03 | Naval warfare, escorts, interception and blockades. |
 | MIL-04 | Mandatory amphibious operations, contested landings, beachheads and evacuation. |
 
 European integration stays gated on validated WORLD-04 and WORLD-05-FINAL. Validate two- and four-seat synchronization before enabling multiplayer. Channel Tunnel work is deferred.
+
+### MIL-02 island supply
+
+Islands, including national territory such as Corsica, depend on maritime supply for replacements from overseas. Preserve the authored land graph. National ownership grants no refit exemption.
+
+- Connect supplying and receiving ports through explicit maritime supply routes. Port connectivity and capacity constrain how much can reach the island.
+- Automatic supply convoys carry both trained replacement personnel and military equipment. Account for naval interdiction and blockades when determining what arrives, in coordination with MIL-03.
+- Track local supply reserves. Replenishment consumes personnel and equipment actually available on the island, including surviving reserves and completed deliveries. A scheduled convoy or a civilian trade link alone supplies neither.
+
+**Acceptance example.** With a stocked mainland depot and empty reserves on Corsica, a French division receives zero replacements until supplies arrive. A capacity-limited delivery permits refit only up to the personnel and complete sets delivered. If a blockade interrupts the next convoy, the division can draw only on what remains locally.
 
 ## 8. Acceptance and test plan
 
