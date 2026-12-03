@@ -374,11 +374,16 @@ The owner merged the atlas through MAP-01C. MAP-01D administrative region inspec
 
   **Status:** implemented for review on `claude/mil00r-economy` (draft pull request, not merged). It includes:
   - the effects, receipts, funding and payment accounting, reservation price and `getMilitaryResources`;
-  - 21 economy acceptance tests, including the paced-order debt-spike fixture;
-  - a 10,000-week test;
-  - a compatibility check against Codex's merged adapter. It found one blocking discrepancy (D1, the personnel-cost check) with a proposed one-line adapter fix.
+  - 23 economy acceptance tests, including the paced-order debt-spike fixture, the personnel cost paid above plan and `armsStock`;
+  - a 10,000-week test and treasury-cash bounds for six countries;
+  - a reproducible compatibility harness against Codex's merged adapter. It found one blocking discrepancy (D1, the personnel-cost check); `--patch-d1` previews the fix.
 
-  Open questions are in the [implementation report](docs/military/MIL-00R-ECONOMY.md#11-questions-for-review).
+  D1–D7 and contract version 1.0.0 were accepted on 2026-12-03. [Accepted resolutions](docs/military/MIL-00R-ECONOMY.md#11-accepted-resolutions-and-remaining-questions)
+- [ ] Next Codex assignment, before activation (accepted 2026-12-03):
+  - D1: correct the adapter's personnel-cost check. The economy pays the personnel cost's goods at clearing prices. Check with `docs/military/tools/mil00r_adapter_compat.ts`: it must exit with status 0 without `--patch-d1`;
+  - D6: improve the adapter ledger's precision;
+  - in ENGINE-B: D2 (settled week), D3 (deflator relative to its frozen opening value) and D5 (bond-market access).
+- [ ] Owner decision: approve the revised treasury-cash acceptance bounds in place of design 8.5's "within rounding" wording. [Proposed bounds](docs/military/MIL-00R-ECONOMY.md#61-proposed-revised-treasury-cash-acceptance-bounds)
 - [ ] Validate military sustainability at 52, 104 and 156 weeks. The current engine retains personnel and readiness state indefinitely unless a later approved rule changes it. An isolated six-country study is ready for review; acceptance needs the implemented engine. [Scenario results](docs/military/MIL-00R-data/SCENARIOS.md)
 - [x] Record owner approval of suspended-front closure at held positions and defer physical v2 testing to integrated acceptance.
 - [x] MIL-00R-LAND merged through PR #50. [Implementation report](docs/military/MIL-00R-LAND.md)

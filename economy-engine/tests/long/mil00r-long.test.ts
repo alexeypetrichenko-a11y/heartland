@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import type { EconomyState, ExternalEffect } from '../../src/index.ts';
 import { advanceEconomyInPlace, auditError, autopilotCommands, deserializeEconomy, hashEconomy, serializeEconomy } from '../../src/index.ts';
 import { allNumbers, world } from '../helpers.ts';
+import { extraCash, largestWeeklyRise, runModerateShortage, TREASURY_CASH_BOUNDS } from '../mil00r-emulator.ts';
 
 /**
  * MIL-00R-ECONOMY over 10,000 weeks (`npm run test:long`): replacement requests and personnel costs every week for three
@@ -68,4 +69,25 @@ test('10,000 weeks with replacement procurement: conserved, finite, receipts con
   for (let week = 5001; week <= 5500; week++) advanceEconomyInPlace(restored, inputs(restored, week, reference), { report: 'none' });
   assert.equal(hashEconomy(restored), tail, 'save and restore after 5,000 weeks changes nothing');
   console.log(`# long: worst audit ${worstAudit}; military lines delivered in ${deliveredWeeks} and refused in ${refusedWeeks} country-weeks`);
+});
+
+test('proposed treasury-cash bounds hold for every draft.3 country with divisions (moderate shortage, paced orders)', { timeout: 900_000 }, () => {
+  // France is the fast suite's fixture (tests/mil00r-pacing.test.ts); these are the other five, with orders and personnel
+  // cost scaled by annual military budget. MIL-00R-ECONOMY.md section 6.1 lists the results.
+  for (const countryId of ['deu', 'gbr', 'ita', 'pol', 'tur']) {
+    const none = runModerateShortage(countryId, 'none');
+    const paced = runModerateShortage(countryId, 'paced');
+    const rise = largestWeeklyRise(paced.rows);
+    const cash = extraCash(paced.rows, none.rows, TREASURY_CASH_BOUNDS.burstThreshold);
+    const lending = paced.rows.filter(row => row.week >= 13).reduce((total, row) => total + row.centralBank, 0);
+    console.log(`# ${countryId}: largest weekly gross-debt rise ${rise.toFixed(3)} pp; extra cash max ${cash.peak.toFixed(3)} pp, `
+      + `mean ${cash.mean.toFixed(3)} pp, longest burst ${cash.longestAbove} weeks, end ${cash.end.toFixed(3)} pp; central-bank lending ${lending}`);
+    assert.equal(paced.adapter.weeks, 144, `${countryId}: every receipt applied`);
+    assert.equal(lending, 0, `${countryId}: no central-bank lending to the state`);
+    assert.ok(rise <= TREASURY_CASH_BOUNDS.weeklyDebtRise, `${countryId}: largest weekly rise ${rise}`);
+    assert.ok(cash.peak <= TREASURY_CASH_BOUNDS.peak, `${countryId}: peak ${cash.peak}`);
+    assert.ok(cash.mean <= TREASURY_CASH_BOUNDS.mean, `${countryId}: mean ${cash.mean}`);
+    assert.ok(cash.longestAbove <= TREASURY_CASH_BOUNDS.longestBurst, `${countryId}: burst ${cash.longestAbove}`);
+    assert.ok(cash.end <= TREASURY_CASH_BOUNDS.end, `${countryId}: end ${cash.end}`);
+  }
 });

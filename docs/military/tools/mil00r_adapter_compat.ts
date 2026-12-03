@@ -1,29 +1,62 @@
 /**
  * MIL-00R-ECONOMY compatibility check against Codex's recovery adapter (MIL-00R-ENGINE-A, PR #51).
  *
- *   node --experimental-strip-types docs/military/tools/mil00r_adapter_compat.ts [--root DIR] [--only PREFIX]
+ *   node --experimental-strip-types docs/military/tools/mil00r_adapter_compat.ts [--patch-d1] [--root DIR] [--only PREFIX]
  *
  * A diagnostic, not the ENGINE-B integration. It drives the adapter's own planRecovery, applyRecovery and
- * settleRecoveryWeek, unchanged, through the economy's advanceWeekTogether with real receipts. The fictional world is
- * the adapter fixtures' world. Every country plans recovery, and Alden is human. The mapping from economy views to
- * the adapter's inputs is the one proposed in MIL-00R-ECONOMY.md section 10.
+ * settleRecoveryWeek through the economy's advanceWeekTogether with real receipts. The fictional world is the adapter
+ * fixtures' world. Every country plans recovery, and Alden is human. The mapping from economy views to the adapter's
+ * inputs is the one in MIL-00R-ECONOMY.md section 4 (accepted resolutions D2, D3 and D5).
  *
- * It also checks on the immutable draft.3 package that the adapter's start conditions hold:
- * - the week-1 funded share is exactly 1 in every country;
- * - openingBasis accepts every country with divisions.
- * It reports the ledger precision of one PE's equipment set.
+ * Every week it also checks, for every country:
+ * - the treasury is never negative, and its change equals borrowed - repaid + budget balance (every payment counted once);
+ * - the personnel cost's cash pay equals planned x military pay share x funded share;
+ * - in weeks when the personnel cost was paid above planned x funded share, debt changed by exactly borrowed - repaid;
+ * - the adapter's ledger (stock + issued sets) grew by exactly the receipted land deliveries, rounded down to
+ *   micro-units: nothing else (armsStock, government purchases, personnel or support goods) is credited.
  *
- * `--root DIR` runs against another checkout, for example a copy of the repository with a proposed adapter change.
- * The economy, scenarios and fictional save are read from the same root.
+ * On the immutable draft.3 package it checks the adapter's start conditions (week-1 funded share exactly 1 everywhere;
+ * openingBasis accepts every country with divisions) and reports the ledger precision of one PE's equipment set.
+ *
+ * `--patch-d1` runs a temporary copy of the game code in which only the adapter's personnel-cost check is changed as
+ * proposed for D1 (MIL-00R-ECONOMY.md section 10.2). The checkout itself is never modified; the copy is deleted on exit.
+ * `--root DIR` runs against another checkout. The economy, scenarios and fictional save are read from the same root.
+ *
+ * Exit status 0: every scenario settled every week and every check held. Otherwise 1.
  */
-import { readFileSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
+import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const args = process.argv.slice(2);
 const option = (name: string) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : undefined; };
-const ROOT = resolve(option('--root') ?? resolve(dirname(fileURLToPath(import.meta.url)), '../../..'));
+const SOURCE = resolve(option('--root') ?? resolve(dirname(fileURLToPath(import.meta.url)), '../../..'));
 const ONLY = option('--only');
+const PATCH_D1 = args.includes('--patch-d1');
+
+/** The adapter's personnel-cost check as merged (PR #51), and the change proposed for D1: check the cash pay. */
+const D1_MERGED = '(cost.paid <= cost.planned * share || near(cost.paid, cost.planned * share))';
+const D1_PROPOSED = '(cost.pay <= cost.planned * share || near(cost.pay, cost.planned * share))';
+
+/** A temporary root: `src` copied with the D1 change, everything else linked to the source checkout. */
+function patchedRoot(source: string): string {
+  const root = mkdtempSync(join(tmpdir(), 'mil00r-compat-'));
+  process.on('exit', () => rmSync(root, { recursive: true, force: true }));
+  cpSync(join(source, 'src'), join(root, 'src'), { recursive: true });
+  for (const name of ['economy-engine', 'scenarios', 'node_modules', 'package.json']) {
+    if (existsSync(join(source, name))) symlinkSync(join(source, name), join(root, name));
+  }
+  const file = join(root, 'src/game/recovery/equipment.ts');
+  const text = readFileSync(file, 'utf8');
+  if (text.split(D1_MERGED).length !== 2) {
+    throw new Error(text.includes(D1_PROPOSED) ? '--patch-d1: the adapter already has the D1 change; run without --patch-d1.'
+      : '--patch-d1: the adapter\'s personnel-cost check is no longer the merged one; run without --patch-d1.');
+  }
+  writeFileSync(file, text.replace(D1_MERGED, D1_PROPOSED));
+  return root;
+}
+const ROOT = PATCH_D1 ? patchedRoot(SOURCE) : SOURCE;
 
 const { advanceTurn } = await import(`${ROOT}/src/game/advanceTurn.ts`);
 const { createInitialState } = await import(`${ROOT}/src/game/initialState.ts`);
@@ -31,6 +64,7 @@ const { selectCountry } = await import(`${ROOT}/src/game/selectCountry.ts`);
 const { startStrategicLand, STRATEGIC_LAND_V2 } = await import(`${ROOT}/src/game/strategicLand.ts`);
 const { applyRecovery, planRecovery, recoveryState, settleRecoveryWeek, startRecoveryFixture } = await import(`${ROOT}/src/game/recovery/adapter.ts`);
 const { openingBasis } = await import(`${ROOT}/src/game/recovery/equipment.ts`);
+const { MICRO, scale } = await import(`${ROOT}/src/game/recovery/rules.ts`);
 const api = await import(`${ROOT}/economy-engine/src/integration/index.ts`);
 const { cloneEconomy } = await import(`${ROOT}/economy-engine/src/index.ts`);
 
@@ -81,11 +115,19 @@ function run(scenario: Scenario) {
   let game = startRecoveryFixture(land, opening);
   const out = { scenario: scenario.name, weeksSettled: 0, receipts: 0, lines: 0, partial: 0, refused: 0, partlyFunded: 0,
     personnelWithReceipt: 0, personnelOnly: 0, personnelAbovePlan: 0, personnelRatioMin: Infinity, personnelRatioMax: 0,
-    aiHoldWeeks: 0, refusedWeek: '' };
+    aiHoldWeeks: 0, refusedWeek: '',
+    // Weekly checks (see the header): counts of failures, and the extreme values observed.
+    countryWeeks: 0, lowestTreasury: Infinity, stockFlowGap: 0, payError: 0, debtMismatch: 0, ledgerMismatch: 0,
+    credited: 0, deliveredMicro: 0 };
+  const credited = (current: any, id: string) => {
+    const country = recoveryState(current).countries[id];
+    return Object.fromEntries(LAND.map(goodId => [goodId, country.stock[goodId] + country.issued * country.basis.setQty[goodId]]));
+  };
   for (let week = 1; week <= scenario.weeks; week++) {
     if (scenario.edit) session = scenario.edit(week, session);
     try {
       const plan = planRecovery(game, weeklyResources(session, ids, deflator0, Boolean(scenario.atWar)), { policy: scenario.policy });
+      const before = Object.fromEntries(ids.map(id => [id, credited(game, id)]));
       let applied: any = null;
       const next = api.advanceWeekTogether({
         game, session, economyCommands: scenario.commands?.(week) ?? [],
@@ -93,8 +135,9 @@ function run(scenario: Scenario) {
         advanceGame: (current: any) => { applied = applyRecovery(advanceTurn(current, [], false), plan); return applied.afterRefits; },
       });
       const summary = next.session.summary;
+      const receipts = new Map<string, any>((summary.replacementReceipts ?? []).map((receipt: any) => [receipt.countryId, receipt]));
       for (const id of ids) if (plan.countries[id].personnelCost > 0 && plan.countries[id].lines.length === 0) out.personnelOnly++;
-      for (const receipt of summary.replacementReceipts ?? []) {
+      for (const receipt of receipts.values()) {
         out.receipts++;
         if (receipt.fundedShare < 1) out.partlyFunded++;
         for (const line of receipt.lines) {
@@ -110,11 +153,48 @@ function run(scenario: Scenario) {
           if (ratio > 1) out.personnelAbovePlan++;
         }
       }
+      // Treasury and funding: every country, every week.
+      const payShare = next.session.state.config.params.militaryPayShare;
+      for (const id of ids) {
+        const c = session.state.countries.findIndex((country: any) => country.id === id);
+        const view = api.getCountryEconomy(next.session, id);
+        const budget = view.budget;
+        const after = next.session.state.country.treasury[c];
+        const change = after - session.state.country.treasury[c];
+        out.countryWeeks++;
+        out.lowestTreasury = Math.min(out.lowestTreasury, after);
+        out.stockFlowGap = Math.max(out.stockFlowGap, Math.abs(change - (budget.borrowed - budget.repaid + budget.balance))
+          / Math.max(1, budget.expenditure, Math.abs(change)));
+        const cost = receipts.get(id)?.personnelCost;
+        if (cost) {
+          const share = receipts.get(id).fundedShare;
+          const pay = cost.planned * payShare * share;
+          out.payError = Math.max(out.payError, pay > 0 ? Math.abs(cost.pay - pay) / pay : cost.pay);
+          if (cost.paid > cost.planned * share) {
+            const debt = (state: any) => state.country.debt[c] + state.country.cbStateLoans[c];
+            const debtChange = debt(next.session.state) - debt(session.state);
+            const expected = budget.borrowed - budget.repaid + budget.detail.unpaidInterest;
+            if (Math.abs(debtChange - expected) > 1e-12 * Math.max(1, debt(session.state))) out.debtMismatch++;
+          }
+        }
+      }
       game = settleRecoveryWeek(applied, {
-        week: summary.week - 1, // the settled week: the economy's summary carries the new session week
+        week: summary.week - 1, // the settled week: the economy's summary carries the new session week (D2)
         fundedShare: Object.fromEntries(ids.map(id => [id, api.getCountryEconomy(next.session, id).budget.fundedShare])),
         replacementReceipts: summary.replacementReceipts,
       });
+      // The ledger: stock + issued sets grows by exactly the receipted land deliveries, rounded down to micro-units.
+      for (const id of ids) {
+        const now = credited(game, id);
+        const lines = new Map<string, any>((receipts.get(id)?.lines ?? []).map((line: any) => [line.goodId, line]));
+        for (const goodId of LAND) {
+          const delivered = lines.get(goodId)?.delivered ?? 0;
+          const expected = scale(delivered, MICRO);
+          if (now[goodId] - before[id][goodId] !== expected) out.ledgerMismatch++;
+          out.credited += now[goodId] - before[id][goodId];
+          out.deliveredMicro += delivered * MICRO;
+        }
+      }
       session = next.session;
       for (const id of ids) if (id !== 'alden' && recoveryState(game).countries[id].policy === 'Hold') out.aiHoldWeeks++;
       out.weeksSettled++;
@@ -153,15 +233,29 @@ const SCENARIOS: Scenario[] = [
   { name: 'full strength: shortage with priority', weeks: 60, full: true, policy: 'Increased', commands: priority, effects: destroy(0.9, 5, 25) },
 ];
 
-console.log(`# Adapter compatibility (root ${ROOT})\n`);
+console.log(`# Adapter compatibility (adapter: ${PATCH_D1 ? 'with the proposed D1 change, in a temporary copy' : 'as in this checkout'})\n`);
 console.log('| Scenario | Weeks settled | Receipts | Lines | Partial | Refused | Partly funded | Personnel cost: with receipt / alone | Personnel paid ÷ (planned × funded share) | AI Hold weeks | Refused week |');
 console.log('|---|---:|---:|---:|---:|---:|---:|---|---|---:|---|');
+const results = [];
 for (const scenario of SCENARIOS) {
   if (ONLY && !scenario.name.startsWith(ONLY)) continue;
   const r = run(scenario);
+  results.push(r);
   const ratio = r.personnelWithReceipt ? `${r.personnelRatioMin.toFixed(4)}–${r.personnelRatioMax.toFixed(4)} (above 1 in ${r.personnelAbovePlan})` : '—';
   console.log(`| ${r.scenario} | ${r.weeksSettled} of ${scenario.weeks} | ${r.receipts} | ${r.lines} | ${r.partial} | ${r.refused} | ${r.partlyFunded} | ${r.personnelWithReceipt} / ${r.personnelOnly} | ${ratio} | ${r.aiHoldWeeks} | ${r.refusedWeek || 'none'} |`);
 }
+console.log('\n# Weekly checks (every country, every settled week)\n');
+console.log('| Scenario | Country-weeks | Lowest treasury | Largest stock-flow gap | Largest pay error | Debt ≠ borrowed − repaid (weeks paid above plan) | Ledger ≠ receipts | Credited ÷ delivered |');
+console.log('|---|---:|---:|---:|---:|---:|---:|---:|');
+let failures = 0;
+for (const r of results) {
+  const bad = r.refusedWeek !== '' || r.lowestTreasury < 0 || r.stockFlowGap > 1e-12 || r.payError > 1e-12 || r.debtMismatch > 0 || r.ledgerMismatch > 0;
+  if (bad) failures++;
+  const share = r.deliveredMicro > 0 ? (r.credited / r.deliveredMicro).toFixed(9) : '—';
+  console.log(`| ${r.scenario} | ${r.countryWeeks} | ${r.lowestTreasury.toFixed(3)} | ${r.stockFlowGap.toExponential(1)} | ${r.payError.toExponential(1)} | ${r.debtMismatch} | ${r.ledgerMismatch} | ${share} |`);
+}
+console.log(`\nResult: ${results.length - failures} of ${results.length} scenarios settled every week with every check holding.`);
+if (failures) process.exitCode = 1;
 
 // Draft.3: the adapter's start conditions on the immutable package.
 const dir = `${ROOT}/scenarios/europe-2023/1.0.0-draft.3`;

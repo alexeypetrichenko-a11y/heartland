@@ -536,14 +536,24 @@ Historical first implementation/validation follows. The physical-iPhone-feedback
   - **Not activated:**
     - `strategic-land-v2` and `mil00r-v1` stay inactive;
     - games that do not send the new effects are byte-identical to `main`.
-  - **Verification** (synchronised with `main` `0355a3c`): 239 economy and 262 game tests pass, and a new 10,000-week conservation test passes.
+  - **Verification** (synchronised with `main` `0355a3c`): 241 economy and 262 game tests pass. The long suite passes, including a new 10,000-week conservation test and the treasury-cash bounds for five more countries.
   - **Compatibility with Codex's merged recovery adapter (ENGINE-A),** checked with real receipts:
     - compatible in every scenario without a personnel cost;
     - one adapter check refuses ordinary weeks that carry the 0.6 personnel cost, because goods are paid at clearing prices (D1);
-    - a proposed one-line adapter change for Codex lets every scenario settle.
+    - the harness's `--patch-d1` preview of the adapter fix lets every scenario settle, with every weekly treasury and ledger check holding.
+  - **Accepted resolutions (2026-12-03):**
+    - D1: Codex corrects the adapter in its next assignment; the economy keeps clearing-price accounting;
+    - D2, D3, D5: ENGINE-B maps the settled week, the deflator ratio and bond-market access;
+    - D4: `annualMilitaryBudget` stays in the view;
+    - D6: Codex improves ledger precision before activation;
+    - D7: no receipt in personnel-cost-only weeks;
+    - the contract stays at version 1.0.0; backward compatibility is verified.
+  - **Final verification:**
+    - the treasury and funding invariants hold when the personnel cost is paid above plan;
+    - replacement deliveries are counted once: the ledger credits receipts only, and `armsStock` is a statistic nothing reads.
   - **Paced orders:**
     - a diagnostic fixture confirms that they remove the debt spikes (largest weekly gross-debt rise 0.42 points of GDP against 8.97) and the central-bank lending;
-    - known limitation: they leave up to 0.69 points of GDP of extra treasury cash in short bursts, which falls under ECO-REVIEW-01.
+    - known limitation: they leave extra treasury cash in short bursts, up to 0.85 points of GDP across six countries. Revised acceptance bounds are proposed for owner approval; the cash rule itself falls under ECO-REVIEW-01.
   - **Still to build:** ENGINE-B (Codex): the game bridge, joint saves and interface. Integration and physical iPhone acceptance follow.
 
   [Implementation report](docs/military/MIL-00R-ECONOMY.md)

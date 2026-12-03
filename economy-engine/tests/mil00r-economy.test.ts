@@ -333,6 +333,101 @@ test('recurring personnel cost: split into pay and goods each week, the player\'
   assert.equal(receiptOf(next, OST).personnelCost, null);
 });
 
+test('personnel cost paid above its funded plan: funding and borrowing are fixed before the markets, the treasury is never overdrawn', () => {
+  // The goods part of the personnel cost is bought at the week's clearing prices, so what is paid can exceed
+  // planned x fundedShare (D1). In the settled Meridian world an ordinary week already clears slightly above plan.
+  const start = settled();
+  const c = idx(start, OST);
+  const payShare = start.config.params.militaryPayShare;
+  const value = 0.5;
+  const personnel: ExternalEffect = { type: 'military-personnel-cost', countryId: OST, value };
+  const fundedPlan = (receipt: ReplacementReceipt) => receipt.personnelCost!.planned * receipt.fundedShare;
+
+  // The same plan cleared twice: as it is, and with half of every military-mix good's stock destroyed this week.
+  const mix = start.config.goods.filter(good => good.militaryShare > 0).map(good => good.id);
+  const [base, above, below] = variants(start, [
+    { effects: [request(OST, [])] },
+    { effects: [request(OST, []), personnel] },
+    { effects: [request(OST, []), personnel, ...mix.flatMap(goodId => shortage(start, goodId, 0.5))] },
+  ]);
+  const over = receiptOf(above.report, OST);
+  const under = receiptOf(below.report, OST);
+  assert.ok(over.personnelCost!.paid > fundedPlan(over), `paid ${over.personnelCost!.paid} above the funded plan ${fundedPlan(over)}`);
+  assert.ok(under.personnelCost!.paid < fundedPlan(under), 'and below it when goods are short');
+  for (const [run, receipt] of [[above, over], [below, under]] as const) {
+    const budget = run.report.countries[c].budget;
+    assert.equal(receipt.fundedShare, budget.fundedShare, 'one funded share for the receipt and the country');
+    // Only the goods part moves with clearing prices: the cash pay is exactly the funded plan.
+    const pay = value * payShare * receipt.fundedShare;
+    assert.ok(Math.abs(receipt.personnelCost!.pay - pay) <= 1e-12 * pay, `pay ${receipt.personnelCost!.pay} against ${pay}`);
+  }
+  // Funding and borrowing are decided from planned spending before the markets: the clearing cost changes neither.
+  const one = above.report.countries[c].budget;
+  const two = below.report.countries[c].budget;
+  assert.equal(one.fundedShare, two.fundedShare);
+  assert.equal(one.borrowed, two.borrowed);
+  assert.equal(one.borrowedFromCentralBank, two.borrowedFromCentralBank);
+  // After the markets, only the existing end-of-week rule acts on debt: cash well above the planned target repays some.
+  // It uses the actual cash, so `repaid` may differ, but nothing is borrowed after planning: debt changes by exactly
+  // borrowed - repaid. Every payment is counted once and the treasury is never overdrawn.
+  const publicDebt = (state: EconomyState) => state.country.debt[c] + state.country.cbStateLoans[c];
+  for (const run of [base, above, below]) {
+    checkStockFlow(start, run.state, run.report);
+    assert.ok(run.state.country.treasury[c] >= 0);
+    const budget = run.report.countries[c].budget;
+    const change = publicDebt(run.state) - publicDebt(start);
+    assert.equal(budget.unpaidInterest, 0);
+    assert.ok(Math.abs(change - (budget.borrowed - budget.repaid)) <= 1e-12 * publicDebt(start), `debt change ${change}`);
+  }
+
+  // Partial funding with borrowing off: paying above plan can only use cash the treasury actually holds.
+  const prepared = cloneEconomy(start);
+  step(prepared, { commands: [{ type: 'set-borrowing', countryId: OST, enabled: false }] });
+  for (const factor of [0.2, 0.05]) {
+    const state = cloneEconomy(prepared);
+    setTreasury(state, c, factor * state.country.spendingBase[c]);
+    const before = cloneEconomy(state);
+    const opening = state.country.treasury[c];
+    const report = step(state, { effects: [request(OST, []), { type: 'military-personnel-cost', countryId: OST, value: 5 }] });
+    const receipt = receiptOf(report, OST);
+    const budget = report.countries[c].budget;
+    assert.ok(receipt.fundedShare > 0 && receipt.fundedShare < 1, `partly funded (${receipt.fundedShare})`);
+    assert.ok(receipt.personnelCost!.paid > fundedPlan(receipt), 'paid above the funded plan');
+    assert.equal(budget.borrowed, 0, 'no borrowing');
+    assert.equal(budget.borrowedFromCentralBank, 0, 'no central-bank money');
+    assert.ok(state.country.treasury[c] >= 0, 'never overdrawn');
+    assert.ok(budget.spending <= opening + budget.revenue, 'spending within the opening cash and the week\'s revenue');
+    checkStockFlow(before, state, report);
+  }
+});
+
+test('armsStock counts replacement deliveries once, with all other government purchases; the economy keeps no replacement inventory', () => {
+  // armsStock is an existing statistic: a slowly decaying sum of the government's purchases of the arms good (the good
+  // with the largest military share). Nothing in the engine reads it. It is not attributable, so the recovery ledger
+  // must use receipts only.
+  const start = settled();
+  const c = idx(start, OST);
+  const goods = start.config.goods;
+  const arms = goods.reduce((best, good, g) => (good.militaryShare > goods[best].militaryShare ? g : best), 0);
+  const armsId = goods[arms].id;
+  const quantity = 0.01;
+  const [without, withOrder] = variants(start, [
+    { effects: [request(OST, [])] },
+    { effects: [request(OST, [{ goodId: armsId, quantity, maxUnitPrice: null }])] },
+  ]);
+  const delivered = line(receiptOf(withOrder.report, OST), armsId).delivered;
+  assert.equal(delivered, quantity, 'full delivery in an ordinary week');
+  const a = without.report.countries[c];
+  const b = withOrder.report.countries[c];
+  const near = (x: number, y: number, scale: number) => Math.abs(x - y) <= 1e-12 * scale;
+  assert.ok(near(b.armsDelivered - a.armsDelivered, delivered, b.armsDelivered), 'arms deliveries rise by the receipt, once');
+  assert.ok(near(b.armsStock - a.armsStock, delivered, b.armsStock), 'so does the arms stock');
+  assert.ok(near(b.governmentPurchases[arms] - a.governmentPurchases[arms], delivered, b.governmentPurchases[arms]));
+  assert.ok(b.armsDelivered > 2 * delivered, 'the statistic also holds the ordinary military budget\'s purchases');
+  // Delivered goods are used by the state at once: none goes into the economy's own stores.
+  assert.deepEqual(Array.from(withOrder.state.countryGood.reserves), Array.from(without.state.countryGood.reserves));
+});
+
 // ---------------------------------------------------------------------------------------------------------------------
 // No duplicates; validation and atomic rollback
 
