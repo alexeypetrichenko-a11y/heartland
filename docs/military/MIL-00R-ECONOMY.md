@@ -409,38 +409,51 @@ All runs are on this branch, after the merge of `main` `0355a3c`, on Node 22.
 
 ## 8. Performance
 
-`scripts/economy/bench_mil00_node.ts` runs 156 weeks with 61 zones and 90 divisions, with and without `--land-v2`. `npm run bench` is the economy benchmark.
+**What was measured:**
+- `scripts/economy/bench_mil00_node.ts` runs 156 weeks with 61 zones and 90 divisions, with and without `--land-v2`.
+- `npm run bench` is the economy benchmark.
 
-Both branches ran on the same machine, one after the other. The new code is idle unless the effects are sent, which these benchmarks do not do.
+**How:**
+- Branch and `main` ran on the same machine, alternately, with nothing else running.
+- The new code is idle unless the effects are sent, which these benchmarks do not do.
+- `main` was `0355a3c` after the synchronisation, and `07c1f86` before it. Both have identical economy code.
 
-**Land benchmark** (`bench_mil00_node.ts`, 156 weeks, 61 zones, 90 divisions; median week in ms):
+**Land benchmark** (after the synchronisation; two rounds each; ms):
 - **Limits:** start 1,000, median week 250, 95th percentile 500, slowest week 1,000, save and restore 1,000.
-- **All runs passed every limit:** 6 on the branch and 6 on `main`.
+- **All 16 runs passed every limit.** Highest observed values: 95th percentile 97.9, slowest week 262, start 68, save and restore 182.
 
 | Rules, mode | Branch: median week | `main`: median week | Branch: slowest week | `main`: slowest week |
 |---|---:|---:|---:|---:|
-| v1, calm | 50.3 | 60.2 | 251 | 227 |
-| v1, heavy orders | 52.6 | 49.6 | 160 | 139 |
-| v2, calm (two runs) | 48.3 / 58.0 | 48.8 / 47.6 | 245 / 284 | 245 / 289 |
-| v2, heavy orders (two runs) | 57.2 / 62.2 | 49.8 / 54.9 | 195 / 152 | 202 / 139 |
+| v1, calm | 47.4 / 49.1 | 48.7 / 47.8 | 262 / 224 | 197 / 224 |
+| v1, heavy orders | 53.1 / 50.3 | 49.6 / 49.3 | 186 / 145 | 129 / 164 |
+| v2, calm | 47.7 / 47.2 | 47.4 / 46.9 | 209 / 237 | 206 / 260 |
+| v2, heavy orders | 48.8 / 49.8 | 49.2 / 53.1 | 140 / 128 | 177 / 208 |
 
-**Economy benchmark** (`npm run bench`, ms per week; range of three runs each, alternating branch and `main`):
+Before the synchronisation, 12 further runs against `07c1f86` also passed every limit.
+
+**Economy benchmark** (`npm run bench`, ms per week; range of four runs each: three before the synchronisation and one after):
 
 | World | Branch | `main` |
 |---|---:|---:|
-| Meridian, legacy 7 goods | 1.05–1.17 | 1.06–1.21 |
-| Meridian, catalogue 31 goods | 3.51–3.64 | 3.49–4.06 |
-| Generated 30 zones, 31 goods | 14.1–16.2 | 13.3–15.5 |
-| Generated 60 zones, 31 goods | 43.4–48.5 | 47.3–50.1 |
-| Generated 120 zones, 31 goods | 162.8–180.1 | 156.9–174.2 |
+| Meridian, legacy 7 goods | 1.05–1.28 | 1.05–1.21 |
+| Meridian, catalogue 31 goods | 3.32–3.64 | 3.49–4.06 |
+| Generated 30 zones, 31 goods | 14.1–16.3 | 13.3–16.1 |
+| Generated 60 zones, 31 goods | 43.4–48.5 | 44.5–50.1 |
+| Generated 120 zones, 31 goods | 162.8–180.1 | 156.9–184.3 |
 
-**Weekly timing on draft.3** (80 weeks after warm-up, five runs each, alternating): median week 46.4 ms on the branch (runs 44.7–57.7) and 50.1 ms on `main` (runs 44.5–83.2).
+**Weekly timing on draft.3** (80 weeks after warm-up; eight alternating pairs; the median week of each run):
+
+| | Branch | `main` |
+|---|---:|---:|
+| Median of the eight runs | 46.7 | 49.1 |
+| Range | 44.7–59.4 | 42.7–83.2 |
+| Faster in | 3 pairs | 5 pairs |
 
 **Reading:**
-- Run-to-run noise on this shared machine (up to ±20%, and more in single runs) is larger than any difference between the branch and `main`.
-- No overhead is measurable. That is expected: when the effects are not used, the new code adds only a few comparisons per market.
-- Audit errors are identical on the branch and `main` in every world and run (at most 6.0e-14).
-- `npm run bench` rewrites `economy-engine/reports/BENCHMARK.md`; that file was restored and is not part of this change.
+- **Noise dominates.** Run-to-run noise on this shared machine (often ±10–20%, more in single runs) is larger than any difference between the branch and `main`, in both directions.
+- **No overhead is measurable, as expected.** When the effects are not used, the new code adds a few thousand array resets and comparisons per week: microseconds against a 45 ms week.
+- **Audit errors** are identical on the branch and `main` in every world and run (at most 6.0e-14).
+- **Housekeeping:** `npm run bench` rewrites `economy-engine/reports/BENCHMARK.md`. That file was restored and is not part of this change.
 
 **Cost of the new effects themselves:** about 58–65 ms per week on draft.3 (the whole economy: 21 countries, 61 regions) with whole-backlog orders, paced orders or none for France. The three runs were concurrent, so this is only an indication; no difference between them was visible.
 
