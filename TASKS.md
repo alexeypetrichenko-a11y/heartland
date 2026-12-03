@@ -373,8 +373,9 @@ The owner merged the atlas through MAP-01C. MAP-01D administrative region inspec
   Codex builds `strategic-land-v2`, the recovery adapter, credit consumption, AI integration, replenishment, saves and the interface against the same contract.
 - [ ] Validate military sustainability at 52, 104 and 156 weeks. The current engine retains personnel and readiness state indefinitely unless a later approved rule changes it. An isolated six-country study is ready for review; acceptance needs the implemented engine. [Scenario results](docs/military/MIL-00R-data/SCENARIOS.md)
 - [x] Record owner approval of suspended-front closure at held positions and defer physical v2 testing to integrated acceptance.
-- [ ] Verify the final MIL-00R-LAND commit for owner-authorized squash merge. [Implementation report](docs/military/MIL-00R-LAND.md)
-- [ ] Integrate the recovery adapter, economy receipts and versioned recovery save block. Joint new-match activation requires integrated and physical acceptance.
+- [x] MIL-00R-LAND merged through PR #50. [Implementation report](docs/military/MIL-00R-LAND.md)
+- [x] MIL-00R-ENGINE-A implements the isolated game-side adapter, simulated receipt settlement, and paired v2 fixture checkpoints for review. [Adapter handoff](docs/military/MIL-00R-ENGINE-A.md)
+- [ ] MIL-00R-ENGINE-B awaits adapter review and Claude’s final production API. Integrate the recovery adapter, actual economy receipts and versioned recovery save block. Joint new-match activation requires integrated and physical acceptance.
 
 ### MIL-ECO — War economy (provisional, not scheduled)
 

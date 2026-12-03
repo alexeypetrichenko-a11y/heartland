@@ -543,3 +543,7 @@ Historical first implementation/validation follows. The physical-iPhone-feedback
 - The owner passed all 13 MIL-00-UX checks on iPhone SE 2022, iOS 26.2 Safari. At `4c4fb59`, Prepare disengagement and Pending orders both contained only division 12. It withdrew with 22,090 PE. Divisions 13 and 14 continued with 42,855 PE combined. PR #47 was squash-merged at `8a53f7638ed06920ad996ff0e885774ce5cb0792`. General simplification remains in UX-FINAL #48. [Acceptance report](docs/military/MIL-00-UX.md#physical-acceptance-and-individual-disengagement)
 
 - The isolated draft.3 review exposes the five collective commands, shared numbered formations, continuing engagements, authorized reports and a tab-memory SAVE-01 checkpoint. [Owner checklist and verification](docs/military/MIL-00-UX.md)
+
+## MIL-00R-ENGINE-A — game-side recovery adapter
+
+PRs #49 and #50 are merged. On the review branch, isolated strategic-land-v2 fixtures can recruit, graduate and refit formations using a finite manpower pool, a physical equipment ledger and simulated weekly receipts. The ordinary match picker and economic bridge retain their existing behavior. ENGINE-B awaits review and the final economy API. [Implementation and verification](docs/military/MIL-00R-ENGINE-A.md)
