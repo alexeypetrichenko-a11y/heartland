@@ -553,8 +553,8 @@ Historical first implementation/validation follows. The physical-iPhone-feedback
     - replacement deliveries are counted once: the ledger credits receipts only, and `armsStock` is a statistic nothing reads.
   - **Paced orders:**
     - a diagnostic fixture confirms that they remove the debt spikes (largest weekly gross-debt rise 0.42 points of GDP against 8.97) and the central-bank lending;
-    - known limitation: they leave extra treasury cash in short bursts, up to 0.85 points of GDP across six countries. Revised acceptance bounds are proposed for owner approval; the cash rule itself falls under ECO-REVIEW-01.
-  - **Still to build:** ENGINE-B (Codex): the game bridge, joint saves and interface. Integration and physical iPhone acceptance follow.
+    - known limitation: they leave extra treasury cash in short bursts, up to 0.85 points of GDP across six countries. All six revised diagnostic acceptance bounds were approved on 2026-12-04; the cash rule itself falls under the separate ECO-REVIEW-01 study.
+  - **Final decision (2026-12-04):** PR #52 approved for squash merge; ENGINE-B (Codex) authorized, including D1 and D6, the game bridge and joint saves. UI, activation and physical iPhone acceptance remain separate gates.
 
   [Implementation report](docs/military/MIL-00R-ECONOMY.md)
 
@@ -576,4 +576,4 @@ Historical first implementation/validation follows. The physical-iPhone-feedback
 
 ## MIL-00R-ENGINE-A — game-side recovery adapter
 
-PRs #49 and #50 are merged. On the review branch, isolated strategic-land-v2 fixtures can recruit, graduate and refit formations using a finite manpower pool, a physical equipment ledger and simulated weekly receipts. The ordinary match picker and economic bridge retain their existing behavior. ENGINE-B awaits review and the final economy API. [Implementation and verification](docs/military/MIL-00R-ENGINE-A.md)
+PRs #49 and #50 are merged. On the review branch, isolated strategic-land-v2 fixtures can recruit, graduate and refit formations using a finite manpower pool, a physical equipment ledger and simulated weekly receipts. The ordinary match picker and economic bridge retain their existing behavior. ENGINE-B is authorized following the PR #52 economy merge. [Implementation and verification](docs/military/MIL-00R-ENGINE-A.md)

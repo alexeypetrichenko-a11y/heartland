@@ -6,7 +6,7 @@
   - the adapter accepts the economy's effects, receipts and views in every scenario without personnel costs;
   - **one adapter check refuses ordinary weeks with a personnel cost (D1)**. The resolution is accepted: Codex corrects the adapter in its next assignment, and the economy keeps actual clearing-price accounting. `--patch-d1` in the compatibility harness previews the fix (10.2).
 - **Accepted resolutions** D1–D7 and contract version `1.0.0`: section 11.
-- **Final verification:** treasury and funding invariants when the personnel cost is paid above plan (3.4); `armsStock` and the recovery ledger, with no double counting (4.1); proposed revised treasury-cash acceptance bounds (6.1).
+- **Final verification:** treasury and funding invariants when the personnel cost is paid above plan (3.4); `armsStock` and the recovery ledger, with no double counting (4.1); approved revised treasury-cash acceptance bounds (6.1).
 - Nothing is switched on for ordinary matches.
 - `strategic-land-v2` and `mil00r-v1` stay inactive.
 - No game-side system is included: no pipeline, reserves, ledger, pacing, credits, AI policy, replenishment, save validation or interface. Those belong to Codex's recovery adapter.
@@ -42,7 +42,7 @@ A new read-only function, `getMilitaryResources`, gives the adapter the figures 
 | `economy-engine/ECONOMY_INTEGRATION.md`, `economy-engine/INTEGRATION_API.md` | The two effects and the new function. |
 | `economy-engine/tests/mil00r-economy.test.ts` | 20 economy acceptance tests (new), including the personnel cost paid above plan (3.4) and `armsStock` (4.1). |
 | `economy-engine/tests/mil00r-pacing.test.ts` | 3 tests: the pacing rule, prolonged shortage and recovery, and the diagnostic debt-spike fixture, which also checks the proposed treasury-cash bounds (new). |
-| `economy-engine/tests/mil00r-emulator.ts` | Test support, not a test file: the minimal adapter emulator with paced orders, the moderate-shortage fixture for any draft.3 country, and the proposed treasury-cash bounds (6.1) (new). |
+| `economy-engine/tests/mil00r-emulator.ts` | Test support, not a test file: the minimal adapter emulator with paced orders, the moderate-shortage fixture for any draft.3 country, and the approved treasury-cash bounds (6.1) (new). |
 | `economy-engine/tests/long/mil00r-long.test.ts` | `npm run test:long`: 10,000-week conservation, receipt and save test; the treasury-cash bounds for the five other draft.3 countries with divisions (new). |
 | `docs/military/tools/mil00r_adapter_compat.ts` | Reproducible compatibility harness for Codex: the adapter driven through the economy with real receipts, weekly treasury and ledger checks, and `--patch-d1` to preview the D1 fix in a temporary copy (section 10). It is not wired into the game. |
 | `docs/military/MIL-00R-ECONOMY.md`, `STATUS.md`, `TASKS.md` | This report and status entries. |
@@ -425,13 +425,13 @@ The study's historical variant, `2% × (opening + new)`, gives 12.2 for the firs
   - The treasury borrows to hold four extra weeks of planned spending in cash.
   - Money planned for goods that do not arrive is not spent, because payment is only for deliveries.
 - **Not changed here:** that is the general treasury cash-planning mechanism, which the assignment excludes (ECO-REVIEW-01).
-- Section 6.1 proposes explicit bounds in place of "within rounding". The fixtures assert them.
+- Section 6.1 records the approved explicit bounds in place of "within rounding". The fixtures assert them.
 
-### 6.1 Proposed revised treasury-cash acceptance bounds
+### 6.1 Approved revised treasury-cash acceptance bounds
 
-**Status: proposal for owner approval.** The approved text of design 8.5 is unchanged.
+**Status: approved 2026-12-04 as provisional diagnostic acceptance criteria, not gameplay financing caps.** Design 8.5 is updated accordingly.
 
-**Proposed wording for design 8.5,** in place of "Gross debt must stay within rounding of debt net of the treasury's cash":
+**Approved replacement wording for design 8.5,** in place of the former "within rounding" requirement:
 
 > In the BASKET-CALIBRATION.md moderate shortage with paced orders, the extra treasury cash caused by replacement orders (gross debt minus debt net of cash, against the same run without orders, in points of annual GDP) must:
 > - stay at or below **1.0 point** in every week;
@@ -451,7 +451,7 @@ The study's historical variant, `2% × (opening + new)`, gives 12.2 for the firs
 | Italy | 0.345 | 0.456 | 0.101 | 3 weeks | 0.040 | 0 |
 | Poland | 0.469 | 0.723 | 0.149 | 6 weeks | 0.047 | 0 |
 | Türkiye | 0.338 | 0.502 | 0.133 | 5 weeks | 0.069 | 0 |
-| **Proposed bound** | **≤ 1.0** | **≤ 1.0** | **≤ 0.30** | **≤ 10 weeks** | **≤ 0.25** | **0** |
+| **Approved bound** | **≤ 1.0** | **≤ 1.0** | **≤ 0.30** | **≤ 10 weeks** | **≤ 0.25** | **0** |
 
 Points of annual GDP. Bold marks the worst measured value.
 
@@ -591,7 +591,7 @@ Before the synchronisation, 12 further runs against `07c1f86` also passed every 
 - **Refused goods under procurement priority.** With priority on, goods refused at the reservation price go back to the sellers, not to other buyers in that market. The same holds without priority. Clearing prices are not recomputed.
 - **Several markets per country.** A country with several markets can have a line accepted in some and refused in others. The receipt then shows both `rejected` and `delivered`.
 - **Redenomination.** Money values in effects are not converted if a currency redenomination happens in the same week. This is existing engine behaviour for all money effects.
-- **Extra treasury cash under pacing.** Up to 0.85 points of GDP across the six countries, in bursts of at most 7 weeks (6.1). The design's "within rounding" wording is not met literally. Explicit bounds are proposed for approval in 6.1. Changing the cash rule itself belongs to ECO-REVIEW-01.
+- **Extra treasury cash under pacing.** Up to 0.85 points of GDP across the six countries, in bursts of at most 7 weeks (6.1). The design's "within rounding" wording is not met literally. The replacement bounds are approved in 6.1. Changing the cash rule itself belongs to ECO-REVIEW-01.
 - **Contract version `1.0.0`, kept as accepted: backward compatibility verified.**
   - The change is additive: two new effects, an optional summary field, a new read-only function, and a new view field.
   - Scenario packages record 1.0.0 and load unchanged.
@@ -747,8 +747,7 @@ These are the checks listed in the harness header. They were run with `--patch-d
 | D7 | No replacement receipt for personnel-cost-only weeks. | Already so on both sides |
 | Contract | Keep `INTEGRATION_CONTRACT_VERSION` at `1.0.0`. Backward compatibility is verified (section 9). | — |
 
-**Remaining for the owner:**
-1. **Treasury cash:** approve the revised bounds in 6.1 in place of design 8.5's "within rounding" wording, or set others.
+**Final approval (2026-12-04):** the six treasury-cash bounds in 6.1 are approved, together with the economy implementation and conditional squash merge. ENGINE-B is authorized, including D1 and D6; ECO-REVIEW-01 remains separate. Integrated settlement and activation are not yet accepted.
 
 ## 12. Reproduce
 
