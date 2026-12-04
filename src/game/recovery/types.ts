@@ -1,3 +1,5 @@
+import type { ExternalEffect, ReplacementLine, ReplacementReceipt } from '../../../economy-engine/src/integration/index.ts';
+export type { ReplacementReceipt } from '../../../economy-engine/src/integration/index.ts';
 import type { GameState } from '../models.ts';
 import type { LandGood, Policy, Priority } from './rules.ts';
 
@@ -5,6 +7,8 @@ import type { LandGood, Policy, Priority } from './rules.ts';
 export interface OpeningResources {
   countryId: string;
   annualMilitaryBudget: number;
+  openingDeflator: number;
+  militaryPayShare: number;
   provinces: { regionId: string; zoneId: string; populationPE: number }[];
   militaryMix: { goodId: string; share: number; sector: string }[];
   buyPrices: Record<string, number>;
@@ -16,10 +20,13 @@ export interface WeeklyResources {
   buyPrices: Record<string, number>;
   atWar: boolean;
   marketAccess: boolean;
+  hasDomesticMarket?: boolean; // No country buying prices when its last zone is lost.
 }
 export interface RecoveryBasis {
   establishment: number;
   annualBudgetMicro: number;
+  openingDeflator: number;
+  militaryPayShare: number;
   provinces: OpeningResources['provinces'];
   equipmentWeight: number;
   supportWeights: Record<string, number>;
@@ -39,6 +46,7 @@ export interface RecoveryCountry {
   roundingSurplus: Record<LandGood, number>; // Delivered fraction of a PE subsequently cut by funding.
   lastDelivered: Record<LandGood, number>;
   supportBacklog: number;
+  lastRequestId: string | null;
   lastReceiptWeek: number;
   lastFundedShare: number;
   heldWeeks: number;
@@ -46,21 +54,13 @@ export interface RecoveryCountry {
 }
 export interface RecoveryState {
   rules: 'mil00r-v1';
+  quantityScale: 1_000_000_000;
+  economyFingerprint?: string; // Set on both boundaries of an integrated week.
+  receiptRecord?: string; // Canonical record of the integrated economy report just applied.
   countries: Record<string, RecoveryCountry>;
 }
-export interface ProcurementLine { goodId: string; quantity: number; maxUnitPrice: number | null }
-export type RecoveryEffect =
-  | { type: 'replacement-procurement'; countryId: string; requestId: string; lines: ProcurementLine[] }
-  | { type: 'military-personnel-cost'; countryId: string; value: number }
-  | { type: 'set-mobilization'; zoneId: string; personnel: number };
-export interface ReplacementReceipt {
-  countryId: string;
-  week: number;
-  requestId: string;
-  fundedShare: number;
-  lines: { goodId: string; ordered: number; funded: number; rejected: number; delivered: number; paid: number; maxUnitPrice: number | null }[];
-  personnelCost: { planned: number; paid: number; pay: number; goods: number } | null;
-}
+export type ProcurementLine = ReplacementLine;
+export type RecoveryEffect = Extract<ExternalEffect, { type: 'replacement-procurement' | 'military-personnel-cost' | 'set-mobilization'}>;
 export interface RecoverySummary {
   week: number; // The settled week, not the new session cursor.
   fundedShare: Record<string, number>;

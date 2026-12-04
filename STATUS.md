@@ -577,3 +577,7 @@ Historical first implementation/validation follows. The physical-iPhone-feedback
 ## MIL-00R-ENGINE-A — game-side recovery adapter
 
 PRs #49 and #50 are merged. On the review branch, isolated strategic-land-v2 fixtures can recruit, graduate and refit formations using a finite manpower pool, a physical equipment ledger and simulated weekly receipts. The ordinary match picker and economic bridge retain their existing behavior. ENGINE-B is authorized following the PR #52 economy merge. [Implementation and verification](docs/military/MIL-00R-ENGINE-A.md)
+
+## MIL-00R-ENGINE-B — Integrated recovery and economy
+
+Based on the merged PR #52 economy, the local draft.3 review now exercises strategic-land-v2 and mil00r-v1 together through the atomic weekly bridge. Real deliveries fund the physical ledger. Paired checkpoints include military and financial history. The six-country treasury diagnostic passed all approved limits. Physical iPhone measurements and player-facing activation remain pending. [Implementation, measurements and local review](docs/military/MIL-00R-ENGINE-B.md)
