@@ -512,7 +512,7 @@ Both make deliveries usable from the following week. **Production needs exactly 
 - **Personnel cost:** split into pay and goods, funded share applied, the player's share unchanged.
 - Receipt identities; determinism under permutations of countries and lines; a save and restore round trip.
 - The 156-week benchmarks with 61 zones and 90 divisions still within the five thresholds.
-- **No spurious borrowing.** In the BASKET-CALIBRATION.md moderate-shortage case, replacement orders must not raise gross debt by more than about 1 point of GDP in any week. The state must not borrow from its central bank because of them. Gross debt must stay within rounding of debt net of the treasury's cash.
+- **No spurious borrowing (revised criteria approved 2026-12-04).** For each of the six playable draft.3 countries, in the specified moderate-shortage paced-order diagnostic, relative to the same run without replacement orders (same personnel cost), extra treasury cash in points of annual GDP must be at most 1.0 in any week, average at most 0.30 from week 13, exceed 0.25 for at most 10 consecutive weeks, and be at most 0.25 at week 156. The largest weekly gross-debt rise must be at most 1.0 point of GDP, and central-bank lending caused by the orders must be zero. These are provisional diagnostic acceptance criteria, not gameplay debt or financing caps. See [implementation report, section 6.1](MIL-00R-ECONOMY.md#61-approved-revised-treasury-cash-acceptance-bounds). The existing engine-wide cash rule is deferred to ECO-REVIEW-01.
 
 **Adapter side (Codex):**
 - Every worked example in 4.4, in fixed point.

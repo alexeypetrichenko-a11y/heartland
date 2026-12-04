@@ -170,7 +170,9 @@ export function getModel(config: EconomyConfig): Model {
 const ZONE_GOOD_FIELDS = ['plan', 'want', 'output', 'effectiveCapacity', 'unitCost', 'demandHousehold', 'demandInput',
   'demandInvestment', 'demandGovernment', 'demandReserve', 'gotHousehold', 'gotInput', 'gotInvestment',
   'gotGovernment', 'gotReserve', 'orders', 'sold', 'previousConsumerPrice', 'potential', 'staffPerUnit',
-  'laborCost', 'inputCost', 'inputNeed'] as const;
+  'laborCost', 'inputCost', 'inputNeed',
+  // MIL-00R-ECONOMY: the replacement part of demandGovernment (physical quantity).
+  'demandReplacement'] as const;
 /** Per zone, good and ownership. */
 const OWNER_GOOD_FIELDS = ['ownerBuild', 'saleShare'] as const;
 /** Per production line (zone, good, ownership, tier). */
@@ -197,9 +199,13 @@ const COUNTRY_FIELDS = ['population', 'planAdministration', 'planSocial', 'planM
   'countryScratch', 'countryInflation', 'countryUnemployment', 'countryDeprivation', 'countryHouseholdShortage',
   'countryLiving', 'reportCpi', 'reportWage', 'reportConsumption', 'reportArms', 'reportRevenue',
   'reportSpending', 'revenueOccupation', 'spentOccupationSecurity', 'spentTransport', 'spendPopulation',
-  'politicsPopulation', 'interestUnpaid', 'spentSurplusReturn', 'planReturn'] as const;
+  'politicsPopulation', 'interestUnpaid', 'spentSurplusReturn', 'planReturn',
+  // MIL-00R-ECONOMY: recurring personnel cost (requested, its funded pay and goods plans, and what was paid).
+  'personnelRequested', 'personnelCost', 'personnelPlanPay', 'personnelPlanGoods', 'personnelPaidPay', 'personnelPaidGoods'] as const;
 const COUNTRY_GOOD_FIELDS = ['procurement', 'releaseOffer', 'releaseSold', 'reserveBuy', 'governmentOrdered',
-  'governmentBought', 'countryPrice', 'countryRefPrice', 'countryShortage', 'countryUse'] as const;
+  'governmentBought', 'countryPrice', 'countryRefPrice', 'countryShortage', 'countryUse',
+  // MIL-00R-ECONOMY: replacement lines (quantity, maximum price, outcome) and the personnel cost's goods value per good.
+  'replOrdered', 'replMaxPrice', 'replRejected', 'replDelivered', 'replPaid', 'personnelGoodsOrdered'] as const;
 const GOOD_FIELDS = ['ledgerBefore', 'ledgerProduced', 'ledgerUsed', 'ledgerSpoiled', 'ledgerDestroyed', 'ledgerDust',
   'useHousehold', 'useInput', 'useInvestment', 'useGovernment', 'traded', 'unmet', 'goodScratchA', 'goodScratchB',
   'goodScratchC'] as const;
@@ -222,6 +228,14 @@ export interface RequisitionResult {
   cost: number;
 }
 
+/** MIL-00R-ECONOMY: one country's `replacement-procurement` effect this week. */
+export interface ReplacementRequest {
+  country: number;
+  requestId: string;
+  /** Goods of its lines (indices), in the order given. */
+  goods: number[];
+}
+
 /** Scratch memory for one turn. Reused between turns; never saved. */
 export type Workspace = Record<FloatFields, Float64Array> & {
   zoneCount: number;
@@ -236,6 +250,8 @@ export type Workspace = Record<FloatFields, Float64Array> & {
   lanesAtRisk: boolean;
   /** Military requisitions served this week, in the order of state.requisitions. */
   requisitionResults: RequisitionResult[];
+  /** MIL-00R-ECONOMY: replacement requests this week, in the order applied. */
+  replacementRequests: ReplacementRequest[];
   /** Value ordered by each government per good and category (administration, military, infrastructure). */
   governmentCategoryShare: Float64Array;
   /** blocked[(buyer country * C + seller country) * G + good] = 1 when trade is forbidden. */
@@ -277,6 +293,7 @@ function allocate(Z: number, C: number, G: number, S: number, L: number, rowSize
   const extra = {
     zoneCount: Z, countryCount: C, goodCount: G, sectorCount: S, laneCount: L, rowSize, transportLimited: false, lanesAtRisk: false,
     requisitionResults: [] as RequisitionResult[],
+    replacementRequests: [] as ReplacementRequest[],
     governmentCategoryShare: new Float64Array(C * G * 3),
     blocked: new Uint8Array(C * C * G),
     tariff: new Float64Array(C * C * G),
@@ -313,6 +330,7 @@ export function getWorkspace(state: EconomyState): Workspace {
   workspace.transportLimited = false;
   workspace.lanesAtRisk = false;
   workspace.requisitionResults = [];
+  workspace.replacementRequests = [];
   return workspace;
 }
 

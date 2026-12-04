@@ -333,6 +333,43 @@ function resolveEffect(state: EconomyState, input: unknown): Action {
       const quantity = numberIn(input.quantity, 0, Number.MAX_VALUE, 'Quantity');
       return (_s, w) => { w.procurement[c * G + g] += quantity; };
     }
+    case 'replacement-procurement': {
+      // MIL-00R-ECONOMY: physical replacement purchases on top of the military budget (see types.ts).
+      const c = indexOfId(state.countries, input.countryId, 'country');
+      const requestId = input.requestId;
+      if (typeof requestId !== 'string' || requestId.length === 0 || requestId.length > 200) {
+        throw new Error('A replacement request needs a requestId of 1 to 200 characters.');
+      }
+      if (!Array.isArray(input.lines)) throw new Error('Replacement lines must be a list.');
+      const goods: number[] = [];
+      const quantities: number[] = [];
+      const maxima: number[] = [];
+      for (const line of input.lines) {
+        if (!isRecord(line)) throw new Error('Invalid replacement line.');
+        const g = indexOfId(state.config.goods, line.goodId, 'good');
+        if (goods.includes(g)) throw new Error(`Replacement good ${state.config.goods[g].id} is listed twice.`);
+        const quantity = numberIn(line.quantity, 0, Number.MAX_VALUE, 'Replacement quantity');
+        if (line.maxUnitPrice === undefined) throw new Error('A replacement line needs a maxUnitPrice (a number or null).');
+        // No limit is stored as Infinity: no clearing price exceeds it.
+        const maximum = line.maxUnitPrice === null ? Infinity : numberIn(line.maxUnitPrice, 0, Number.MAX_VALUE, 'Maximum unit price');
+        goods.push(g);
+        quantities.push(quantity);
+        maxima.push(maximum);
+      }
+      return (_s, w) => {
+        for (let k = 0; k < goods.length; k++) {
+          w.replOrdered[c * G + goods[k]] = quantities[k];
+          w.replMaxPrice[c * G + goods[k]] = maxima[k];
+        }
+        w.replacementRequests.push({ country: c, requestId, goods: [...goods] });
+      };
+    }
+    case 'military-personnel-cost': {
+      // MIL-00R-ECONOMY: recurring cost added to the military budget this week; the budget share is not changed.
+      const c = indexOfId(state.countries, input.countryId, 'country');
+      const value = numberIn(input.value, 0, Number.MAX_VALUE, 'Personnel cost');
+      return (_s, w) => { w.personnelRequested[c] = 1; w.personnelCost[c] = value; };
+    }
     case 'stability-modifier': {
       const c = indexOfId(state.countries, input.countryId, 'country');
       const value = numberIn(input.value, -100, 100, 'Stability modifier');
@@ -367,6 +404,15 @@ export function resolveInput(state: EconomyState, input: TurnInput | undefined):
   if (!Array.isArray(commands) || !Array.isArray(effects)) throw new Error('Commands and effects must be arrays.');
   // External facts (war damage, captured zones) apply before government decisions.
   for (const effect of effects) actions.push(resolveEffect(state, effect));
+  // MIL-00R-ECONOMY: at most one replacement request and one personnel cost per country and week.
+  const once = new Set<string>();
+  for (const effect of effects) {
+    const type = (effect as { type?: unknown }).type;
+    if (type !== 'replacement-procurement' && type !== 'military-personnel-cost') continue;
+    const key = `${type}:${String((effect as { countryId?: unknown }).countryId)}`;
+    if (once.has(key)) throw new Error(`Only one ${type} effect per country and week (${String((effect as { countryId?: unknown }).countryId)}).`);
+    once.add(key);
+  }
   for (const command of commands) actions.push(resolveCommand(state, command));
   return actions;
 }

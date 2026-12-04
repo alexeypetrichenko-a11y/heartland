@@ -746,7 +746,78 @@ export type ExternalEffect =
   | { type: 'set-mobilization'; zoneId: ZoneId; personnel: number }
   | { type: 'military-procurement'; countryId: CountryId; goodId: GoodId; quantity: number }
   | { type: 'stability-modifier'; countryId: CountryId; value: number }
-  | { type: 'transfer-funds'; fromCountryId: CountryId; toCountryId: CountryId; amount: number };
+  | { type: 'transfer-funds'; fromCountryId: CountryId; toCountryId: CountryId; amount: number }
+  /**
+   * MIL-00R-ECONOMY (opt-in): this week's replacement purchases of one country, in physical quantities, on top of its
+   * military budget (the budget share is not changed). At most one per country and week; each good at most once.
+   * Subject to the week's funded share, spread over the country's markets like military procurement, served pro rata
+   * with the government's other purchases, and paid at the clearing price. A line with a `maxUnitPrice` is not taken in a
+   * market whose clearing price is above it (E-18): the goods stay with the sellers and nothing is paid. The outcome is
+   * reported in the week's `replacementReceipts`.
+   */
+  | { type: 'replacement-procurement'; countryId: CountryId; requestId: string; lines: readonly ReplacementLine[] }
+  /**
+   * MIL-00R-ECONOMY (opt-in): recurring military cost this week (money), added to the military budget and spent like it
+   * (pay share to households, the rest on the military goods mix), subject to the funded share. At most one per country
+   * and week. The player's budget share is not changed.
+   */
+  | { type: 'military-personnel-cost'; countryId: CountryId; value: number };
+
+/** One good of a `replacement-procurement` effect. */
+export interface ReplacementLine {
+  goodId: GoodId;
+  /** Quantity wanted this week, in goods units (before the funded share). */
+  quantity: number;
+  /** Highest clearing price at which the line is bought (E-18), or null for no limit. */
+  maxUnitPrice: number | null;
+}
+
+/** Outcome of one replacement line in the week that settled it. */
+export interface ReplacementReceiptLine {
+  goodId: GoodId;
+  /** Quantity requested (before funding). */
+  ordered: number;
+  /** ordered x fundedShare: the quantity the treasury could pay for. */
+  funded: number;
+  /** Not bought because the market's clearing price exceeded maxUnitPrice (0 for lines without one). */
+  rejected: number;
+  /** Received by the government; delivered <= funded - rejected. */
+  delivered: number;
+  /** Money paid: the sum over markets of the quantity received x that market's clearing price (0 when nothing arrived). */
+  paid: number;
+  /** Echoed from the effect. */
+  maxUnitPrice: number | null;
+}
+
+/** Recurring personnel cost of the week (`military-personnel-cost`), as planned and as paid. */
+export interface PersonnelCostReceipt {
+  /** Value requested (before funding). */
+  planned: number;
+  /** pay + goods. */
+  paid: number;
+  /** Paid to households as military pay. */
+  pay: number;
+  /** Paid for the military goods mix. */
+  goods: number;
+}
+
+/**
+ * MIL-00R-ECONOMY: the settled outcome of one country's `replacement-procurement` effect, final when the week settles.
+ * Every number is finite and non-negative; `paid` is counted once, in military spending.
+ */
+export interface ReplacementReceipt {
+  countryId: CountryId;
+  /** Week in which the order was placed and settled: the engine turn before the step (the session's week when sent). */
+  week: number;
+  /** Echoed from the effect. */
+  requestId: string;
+  /** Share of planned spending the treasury could pay this week (0-1). */
+  fundedShare: number;
+  /** One entry per line of the effect, sorted by good identifier. */
+  lines: ReplacementReceiptLine[];
+  /** The country's `military-personnel-cost` of the same week, or null if it sent none. */
+  personnelCost: PersonnelCostReceipt | null;
+}
 
 export interface TurnInput {
   commands?: readonly EconomyCommand[];
@@ -1026,6 +1097,8 @@ export interface TurnReport {
   events: EconomyEvent[];
   audit: AuditReport;
   trade?: TradeFlow[];
+  /** MIL-00R-ECONOMY: one receipt per country that sent a `replacement-procurement` effect, sorted by country identifier. Absent otherwise. */
+  replacementReceipts?: ReplacementReceipt[];
 }
 
 export interface TurnResult {

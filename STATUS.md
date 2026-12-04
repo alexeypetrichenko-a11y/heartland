@@ -527,6 +527,36 @@ Historical first implementation/validation follows. The physical-iPhone-feedback
   - **Remedy:** paced replacement orders approved (factor 2, probe 200 basis points of opening backlog); integrated implementation and verification are mandatory before activation.
   - **Other checks:** R-37 holds under the 57% basket with unchanged thresholds, and the 57% basket was cross-checked in six other countries.
   - **Final review:** approved, with conditional squash merge authorization. All eight studies reported reproducible; 243 game and 218 economy tests reported passing. No production code in this design PR. [Final calibration](docs/military/MIL-00R-data/BASKET-CALIBRATION.md)
+- **MIL-00R-ECONOMY implementation: review-only draft on `claude/mil00r-economy`, not merged.**
+  - **What it adds:**
+    - the economy engine accepts the additive `replacement-procurement` and `military-personnel-cost` effects;
+    - it returns one physical delivery receipt per country (ordered, funded, refused at the reservation price, delivered and paid);
+    - it pays at the clearing price;
+    - it provides the read-only `getMilitaryResources`, including the week-1 annual military budget the recovery adapter needs.
+  - **Not activated:**
+    - `strategic-land-v2` and `mil00r-v1` stay inactive;
+    - games that do not send the new effects are byte-identical to `main`.
+  - **Verification** (synchronised with `main` `0355a3c`): 241 economy and 262 game tests pass. The long suite passes, including a new 10,000-week conservation test and the treasury-cash bounds for five more countries.
+  - **Compatibility with Codex's merged recovery adapter (ENGINE-A),** checked with real receipts:
+    - compatible in every scenario without a personnel cost;
+    - one adapter check refuses ordinary weeks that carry the 0.6 personnel cost, because goods are paid at clearing prices (D1);
+    - the harness's `--patch-d1` preview of the adapter fix lets every scenario settle, with every weekly treasury and ledger check holding.
+  - **Accepted resolutions (2026-12-03):**
+    - D1: Codex corrects the adapter in its next assignment; the economy keeps clearing-price accounting;
+    - D2, D3, D5: ENGINE-B maps the settled week, the deflator ratio and bond-market access;
+    - D4: `annualMilitaryBudget` stays in the view;
+    - D6: Codex improves ledger precision before activation;
+    - D7: no receipt in personnel-cost-only weeks;
+    - the contract stays at version 1.0.0; backward compatibility is verified.
+  - **Final verification:**
+    - the treasury and funding invariants hold when the personnel cost is paid above plan;
+    - replacement deliveries are counted once: the ledger credits receipts only, and `armsStock` is a statistic nothing reads.
+  - **Paced orders:**
+    - a diagnostic fixture confirms that they remove the debt spikes (largest weekly gross-debt rise 0.42 points of GDP against 8.97) and the central-bank lending;
+    - known limitation: they leave extra treasury cash in short bursts, up to 0.85 points of GDP across six countries. All six revised diagnostic acceptance bounds were approved on 2026-12-04; the cash rule itself falls under the separate ECO-REVIEW-01 study.
+  - **Final decision (2026-12-04):** PR #52 approved for squash merge; ENGINE-B (Codex) authorized, including D1 and D6, the game bridge and joint saves. UI, activation and physical iPhone acceptance remain separate gates.
+
+  [Implementation report](docs/military/MIL-00R-ECONOMY.md)
 
 ## GEO-01 — Unified geography
 
@@ -546,4 +576,4 @@ Historical first implementation/validation follows. The physical-iPhone-feedback
 
 ## MIL-00R-ENGINE-A — game-side recovery adapter
 
-PRs #49 and #50 are merged. On the review branch, isolated strategic-land-v2 fixtures can recruit, graduate and refit formations using a finite manpower pool, a physical equipment ledger and simulated weekly receipts. The ordinary match picker and economic bridge retain their existing behavior. ENGINE-B awaits review and the final economy API. [Implementation and verification](docs/military/MIL-00R-ENGINE-A.md)
+PRs #49 and #50 are merged. On the review branch, isolated strategic-land-v2 fixtures can recruit, graduate and refit formations using a finite manpower pool, a physical equipment ledger and simulated weekly receipts. The ordinary match picker and economic bridge retain their existing behavior. ENGINE-B is authorized following the PR #52 economy merge. [Implementation and verification](docs/military/MIL-00R-ENGINE-A.md)

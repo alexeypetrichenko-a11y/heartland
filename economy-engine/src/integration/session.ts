@@ -1,6 +1,6 @@
 import type {
-  BudgetReport, CentralBankReport, CountryId, EconomyCommand, EconomyEvent, EconomyState, ExternalEffect, OccupationPolicy, SpendingCategory, TaxKind,
-  TurnReport, ZoneId,
+  BudgetReport, CentralBankReport, CountryId, EconomyCommand, EconomyEvent, EconomyState, ExternalEffect, GoodId, OccupationPolicy,
+  ReplacementReceipt, SpendingCategory, TaxKind, TurnReport, ZoneId,
 } from '../types.ts';
 import { autopilotCommands } from '../ai/autopilot.ts';
 import { resolveInput } from '../core/commands.ts';
@@ -162,6 +162,41 @@ export interface EconomyWeekSummary {
   events: EconomyEvent[];
   /** True when the player's regime was overthrown this week: defeat (GAME_DESIGN.md section 6). */
   playerRegimeFell: boolean;
+  /**
+   * MIL-00R-ECONOMY: settled replacement receipts of the week, one per country that sent a `replacement-procurement`
+   * effect, sorted by country identifier. Absent when there were none (older saves never have it).
+   */
+  replacementReceipts?: ReplacementReceipt[];
+}
+
+/** MIL-00R-ECONOMY: what the recovery adapter reads from the economy for one country (read-only; nothing changes). */
+export interface MilitaryResourcesView {
+  /** Game week of the session (the last settled economy week). */
+  week: number;
+  /** Share of planned spending the treasury could pay in the last settled week (0-1). */
+  fundedShareLastWeek: number;
+  /**
+   * GDP deflator of the last settled week: nominal GDP divided by GDP at the engine's base prices (0 when the country
+   * produced nothing). Store its week-1 value at match creation to express later weeks relative to week 1.
+   */
+  gdpDeflator: number;
+  /**
+   * Country buying prices at the end of the last settled week (freight and tariffs included), weighted by the population
+   * of the regions it controls: the prices the economy uses to plan the next week's purchases.
+   */
+  buyPrices: Record<GoodId, number>;
+  /** The military budget's goods mix (engine configuration): every good with a positive share, in catalogue order. */
+  militaryMix: Array<{ goodId: GoodId; share: number; sector: string }>;
+  /** Population of the regions the country controls (engine units). */
+  population: number;
+  /** Labour force of those regions before mobilisation: population x the engine's participation rate. */
+  labourForce: number;
+  /**
+   * Annual military budget at the current settings: 52 x the military spending share x the budget base the next week
+   * plans with (before funding, personnel costs and replacement orders). The recovery adapter stores its week-1 value
+   * (`OpeningResources.annualMilitaryBudget`).
+   */
+  annualMilitaryBudget: number;
 }
 
 export interface EconomySession {
@@ -357,7 +392,9 @@ function summarize(state: EconomyState, report: TurnReport, playerCountryId: Cou
   });
   const playerRegimeFell = playerCountryId !== null
     && report.events.some(event => event.type === 'regime-change' && event.countryId === playerCountryId);
-  return { week: state.turn, countries, regions, events: report.events, playerRegimeFell };
+  const summary: EconomyWeekSummary = { week: state.turn, countries, regions, events: report.events, playerRegimeFell };
+  if (report.replacementReceipts) summary.replacementReceipts = report.replacementReceipts;
+  return summary;
 }
 
 /** Resolve one week on a copy of `state` (the input is untouched): AI autopilot plus the given input. */
@@ -486,6 +523,40 @@ export function getCountryEconomy(session: EconomySession, countryId: CountryId)
   return view;
 }
 
+/**
+ * MIL-00R-ECONOMY: the economic figures the recovery adapter needs to plan a country's week (read-only). Throws for an
+ * unknown country. It reads the session's state and summary only, so it never changes a save or a result.
+ */
+export function getMilitaryResources(session: EconomySession, countryId: CountryId): MilitaryResourcesView {
+  const state = session.state;
+  const c = countryIndex(state, countryId);
+  const view = getCountryEconomy(session, countryId);
+  const goods = state.config.goods;
+  const G = goods.length;
+  let population = 0;
+  for (let z = 0; z < state.zones.length; z++) if (state.zone.owner[z] === c) population += state.zone.population[z];
+  const prices = new Float64Array(G);
+  if (population > 0) {
+    for (let z = 0; z < state.zones.length; z++) {
+      if (state.zone.owner[z] !== c) continue;
+      const weight = state.zone.population[z] / population;
+      for (let g = 0; g < G; g++) prices[g] += weight * state.zoneGood.buyPrice[z * G + g];
+    }
+  }
+  const buyPrices: Record<GoodId, number> = {};
+  goods.forEach((good, g) => { buyPrices[good.id] = prices[g]; });
+  return {
+    week: session.week,
+    fundedShareLastWeek: view.budget.fundedShare,
+    gdpDeflator: view.gdpReal > 0 ? view.gdpNominal / view.gdpReal : 0,
+    buyPrices,
+    militaryMix: goods.filter(good => good.militaryShare > 0).map(good => ({ goodId: good.id, share: good.militaryShare, sector: good.sectorId })),
+    population,
+    labourForce: population * state.config.params.laborParticipation,
+    annualMilitaryBudget: 52 * state.country.spendMilitary[c] * state.country.spendingBase[c],
+  };
+}
+
 export function getRegionEconomy(session: EconomySession, regionId: string): RegionEconomyView {
   const view = session.summary.regions.find(entry => entry.regionId === regionId);
   if (!view) throw new Error(`Unknown region: ${regionId}.`);
@@ -534,7 +605,7 @@ export function loadEconomySession(text: string): EconomySession {
   const summary = record.summary as EconomyWeekSummary | null;
   if (typeof summary !== 'object' || summary === null || summary.week !== state.turn || !Array.isArray(summary.countries)
     || summary.countries.length !== state.countries.length || !Array.isArray(summary.regions) || summary.regions.length !== state.zones.length
-    || !Array.isArray(summary.events)) {
+    || !Array.isArray(summary.events) || (summary.replacementReceipts !== undefined && !Array.isArray(summary.replacementReceipts))) {
     throw new Error('Invalid economy session save: the weekly summary does not match the economy.');
   }
   return { format: SESSION_FORMAT, worldFingerprint: record.worldFingerprint, playerCountryId, state, summary, week: state.turn };

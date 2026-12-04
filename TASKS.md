@@ -363,7 +363,7 @@ The owner merged the atlas through MAP-01C. MAP-01D administrative region inspec
 - [x] Trace the 7.36-point debt divergence. It is treasury cash borrowed against undeliverable replacement orders, not new spending or an accounting defect. A paced-order remedy was tested. [Calibration](docs/military/MIL-00R-data/BASKET-CALIBRATION.md)
 - [x] Record final approval of PR #49: 57/43 basket, R-37 verification and paced replacement orders (factor 2, probe 200 basis points of opening backlog). All eight studies reported reproducible; 243 game and 218 economy tests reported passing. Production pacing validation remains mandatory. [Final calibration](docs/military/MIL-00R-ECONOMY-DESIGN.md#13-final-basket-calibration-and-the-debt-divergence-2026-12-02)
 - [ ] Later, separate: calibrate the standard establishment's equipment quantities for owner approval (MIL-ECO).
-- [ ] MIL-00R-ECONOMY (Claude, after the design PR merges), as one separate assignment:
+- [x] MIL-00R-ECONOMY (Claude), implementation approved for squash merge in PR #52:
   - the additive replacement-procurement and personnel-cost effects;
   - physical delivery receipts;
   - funding and payment accounting;
@@ -371,11 +371,24 @@ The owner merged the atlas through MAP-01C. MAP-01D administrative region inspec
   - economy-side tests and the integration API.
 
   Codex builds `strategic-land-v2`, the recovery adapter, credit consumption, AI integration, replenishment, saves and the interface against the same contract.
+
+  **Status:** reviewed and approved for squash merge in PR #52. Production effects remain inactive until integrated acceptance. It includes:
+  - the effects, receipts, funding and payment accounting, reservation price and `getMilitaryResources`;
+  - 23 economy acceptance tests, including the paced-order debt-spike fixture, the personnel cost paid above plan and `armsStock`;
+  - a 10,000-week test and treasury-cash bounds for six countries;
+  - a reproducible compatibility harness against Codex's merged adapter. It found one blocking discrepancy (D1, the personnel-cost check); `--patch-d1` previews the fix.
+
+  D1–D7 and contract version 1.0.0 were accepted on 2026-12-03. [Accepted resolutions](docs/military/MIL-00R-ECONOMY.md#11-accepted-resolutions-and-remaining-questions)
+- [ ] Next Codex assignment, before activation (accepted 2026-12-03):
+  - D1: correct the adapter's personnel-cost check. The economy pays the personnel cost's goods at clearing prices. Check with `docs/military/tools/mil00r_adapter_compat.ts`: it must exit with status 0 without `--patch-d1`;
+  - D6: improve the adapter ledger's precision;
+  - in ENGINE-B: D2 (settled week), D3 (deflator relative to its frozen opening value) and D5 (bond-market access).
+- [x] Approved 2026-12-04: six revised treasury-cash diagnostic acceptance bounds in place of design 8.5’s former "within rounding" wording. [Approved bounds](docs/military/MIL-00R-ECONOMY.md#61-approved-revised-treasury-cash-acceptance-bounds). ECO-REVIEW-01 remains separate.
 - [ ] Validate military sustainability at 52, 104 and 156 weeks. The current engine retains personnel and readiness state indefinitely unless a later approved rule changes it. An isolated six-country study is ready for review; acceptance needs the implemented engine. [Scenario results](docs/military/MIL-00R-data/SCENARIOS.md)
 - [x] Record owner approval of suspended-front closure at held positions and defer physical v2 testing to integrated acceptance.
 - [x] MIL-00R-LAND merged through PR #50. [Implementation report](docs/military/MIL-00R-LAND.md)
 - [x] MIL-00R-ENGINE-A implements the isolated game-side adapter, simulated receipt settlement, and paired v2 fixture checkpoints for review. [Adapter handoff](docs/military/MIL-00R-ENGINE-A.md)
-- [ ] MIL-00R-ENGINE-B awaits adapter review and Claude’s final production API. Integrate the recovery adapter, actual economy receipts and versioned recovery save block. Joint new-match activation requires integrated and physical acceptance.
+- [ ] MIL-00R-ENGINE-B authorized 2026-12-04 (Codex), after PR #52 merges: implement D1 and D6, connect the real economy API and recovery adapter, validate the paired versioned save block and integrated diagnostics. Keep UI and ordinary activation separate; joint new-match activation requires integrated and physical acceptance.
 
 ### MIL-02 — Island supply
 
