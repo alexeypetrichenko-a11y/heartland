@@ -13,7 +13,7 @@
  * - the personnel cost's cash pay equals planned x military pay share x funded share;
  * - in weeks when the personnel cost was paid above planned x funded share, debt changed by exactly borrowed - repaid;
  * - the adapter's ledger (stock + issued sets) grew by exactly the receipted land deliveries, rounded down to
- *   micro-units: nothing else (armsStock, government purchases, personnel or support goods) is credited.
+ *   nanounits: nothing else (armsStock, government purchases, personnel or support goods) is credited.
  *
  * On the immutable draft.3 package it checks the adapter's start conditions (week-1 funded share exactly 1 everywhere;
  * openingBasis accepts every country with divisions) and reports the ledger precision of one PE's equipment set.
@@ -64,7 +64,11 @@ const { selectCountry } = await import(`${ROOT}/src/game/selectCountry.ts`);
 const { startStrategicLand, STRATEGIC_LAND_V2 } = await import(`${ROOT}/src/game/strategicLand.ts`);
 const { applyRecovery, planRecovery, recoveryState, settleRecoveryWeek, startRecoveryFixture } = await import(`${ROOT}/src/game/recovery/adapter.ts`);
 const { openingBasis } = await import(`${ROOT}/src/game/recovery/equipment.ts`);
-const { MICRO, scale } = await import(`${ROOT}/src/game/recovery/rules.ts`);
+const rules = await import(`${ROOT}/src/game/recovery/rules.ts`);
+const historicalMicrounits = Boolean(option('--root')) && rules.QUANTITY === undefined;
+const QUANTITY = historicalMicrounits ? 1_000_000 : rules.QUANTITY;
+if (!Number.isSafeInteger(QUANTITY)) throw new Error('Missing recovery equipment scale.');
+const { scale } = rules;
 const api = await import(`${ROOT}/economy-engine/src/integration/index.ts`);
 const { cloneEconomy } = await import(`${ROOT}/economy-engine/src/index.ts`);
 
@@ -107,7 +111,7 @@ function run(scenario: Scenario) {
     const buyPrices = { ...view.buyPrices };
     if (id === 'alden') for (const [goodId, factor] of Object.entries(scenario.reference ?? {})) buyPrices[goodId] *= factor;
     return {
-      countryId: id, annualMilitaryBudget: view.annualMilitaryBudget, militaryMix: view.militaryMix, buyPrices,
+      countryId: id, openingDeflator: view.gdpDeflator, militaryPayShare: session.state.config.params.militaryPayShare, annualMilitaryBudget: view.annualMilitaryBudget, militaryMix: view.militaryMix, buyPrices,
       provinces: land.regions.filter((region: any) => region.ownerId === id).map((region: any) => ({
         regionId: region.id, zoneId: region.id, populationPE: Math.round(api.getRegionEconomy(session, region.id).population * 1e6) })),
     };
@@ -118,7 +122,7 @@ function run(scenario: Scenario) {
     aiHoldWeeks: 0, refusedWeek: '',
     // Weekly checks (see the header): counts of failures, and the extreme values observed.
     countryWeeks: 0, lowestTreasury: Infinity, stockFlowGap: 0, payError: 0, debtMismatch: 0, ledgerMismatch: 0,
-    credited: 0, deliveredMicro: 0 };
+    credited: 0, deliveredTicks: 0 };
   const credited = (current: any, id: string) => {
     const country = recoveryState(current).countries[id];
     return Object.fromEntries(LAND.map(goodId => [goodId, country.stock[goodId] + country.issued * country.basis.setQty[goodId]]));
@@ -183,16 +187,16 @@ function run(scenario: Scenario) {
         fundedShare: Object.fromEntries(ids.map(id => [id, api.getCountryEconomy(next.session, id).budget.fundedShare])),
         replacementReceipts: summary.replacementReceipts,
       });
-      // The ledger: stock + issued sets grows by exactly the receipted land deliveries, rounded down to micro-units.
+      // The ledger: stock + issued sets grows by exactly the receipted land deliveries, rounded down to nanounits.
       for (const id of ids) {
         const now = credited(game, id);
         const lines = new Map<string, any>((receipts.get(id)?.lines ?? []).map((line: any) => [line.goodId, line]));
         for (const goodId of LAND) {
           const delivered = lines.get(goodId)?.delivered ?? 0;
-          const expected = scale(delivered, MICRO);
+          const expected = scale(delivered, QUANTITY);
           if (now[goodId] - before[id][goodId] !== expected) out.ledgerMismatch++;
           out.credited += now[goodId] - before[id][goodId];
-          out.deliveredMicro += delivered * MICRO;
+          out.deliveredTicks += delivered * QUANTITY;
         }
       }
       session = next.session;
@@ -251,7 +255,7 @@ let failures = 0;
 for (const r of results) {
   const bad = r.refusedWeek !== '' || r.lowestTreasury < 0 || r.stockFlowGap > 1e-12 || r.payError > 1e-12 || r.debtMismatch > 0 || r.ledgerMismatch > 0;
   if (bad) failures++;
-  const share = r.deliveredMicro > 0 ? (r.credited / r.deliveredMicro).toFixed(9) : '—';
+  const share = r.deliveredTicks > 0 ? (r.credited / r.deliveredTicks).toFixed(9) : '—';
   console.log(`| ${r.scenario} | ${r.countryWeeks} | ${r.lowestTreasury.toFixed(3)} | ${r.stockFlowGap.toExponential(1)} | ${r.payError.toExponential(1)} | ${r.debtMismatch} | ${r.ledgerMismatch} | ${share} |`);
 }
 console.log(`\nResult: ${results.length - failures} of ${results.length} scenarios settled every week with every check holding.`);
@@ -263,22 +267,24 @@ const pack = JSON.parse(readFileSync(`${dir}/scenario.json`, 'utf8'));
 const draft = api.loadEconomySession(readFileSync(`${dir}/week1.session.json`, 'utf8'));
 const unfunded = draft.summary.countries.filter((country: any) => country.budget.fundedShare !== 1).map((country: any) => country.countryId);
 console.log(`\n# draft.3 week 1\n\nCountries: ${draft.summary.countries.length}; week-1 funded share not exactly 1: ${unfunded.length ? unfunded.join(', ') : 'none'}.\n`);
-console.log('| Country | Divisions | Annual military budget | One PE\'s set (micro-units): small arms / munitions / vehicles | Largest rounding against 6:12:15 |');
+console.log(`| Country | Divisions | Annual military budget | One PE's set (${historicalMicrounits ? 'microunits' : 'nanounits'}): small arms / munitions / vehicles | Relative set-value errors: arms / munitions / vehicles |`);
 console.log('|---|---:|---:|---|---:|');
 for (const [id, entry] of Object.entries<any>(pack.military.countries)) {
   if (!entry.divisions) continue;
   const view = api.getMilitaryResources(draft, id);
   const establishment = entry.divisions * 25_000;
   try {
-    const basis = openingBasis({ countryId: id, annualMilitaryBudget: view.annualMilitaryBudget, militaryMix: view.militaryMix, buyPrices: view.buyPrices,
+    const basis = openingBasis({ countryId: id, openingDeflator: view.gdpDeflator, militaryPayShare: draft.state.config.params.militaryPayShare, annualMilitaryBudget: view.annualMilitaryBudget, militaryMix: view.militaryMix, buyPrices: view.buyPrices,
       provinces: draft.summary.regions.filter((region: any) => region.controllerId === id)
         .map((region: any) => ({ regionId: region.regionId, zoneId: region.regionId, populationPE: Math.round(region.population * 1e6) })) }, establishment);
     const weight: Record<string, number> = { small_arms: 6, munitions: 12, military_vehicles: 15 };
     const equipment = view.militaryMix.filter((entry: any) => entry.sector === 'military_industry').reduce((total: number, entry: any) => total + entry.share, 0);
-    const exact = (goodId: string) => view.annualMilitaryBudget * 1e6 * equipment * weight[goodId] / 33 / establishment / view.buyPrices[goodId];
-    const worst = Math.max(...LAND.map(goodId => Math.abs(basis.setQty[goodId] - exact(goodId)) / exact(goodId)));
-    console.log(`| ${id} | ${entry.divisions} | ${view.annualMilitaryBudget.toFixed(3)} | ${basis.setQty.small_arms} / ${basis.setQty.munitions} / ${basis.setQty.military_vehicles} | ${(100 * worst).toFixed(2)}% |`);
+    const exact = (goodId: string) => view.annualMilitaryBudget * QUANTITY * equipment * weight[goodId] / 33 / establishment / view.buyPrices[goodId];
+    const errors = LAND.map(goodId => Math.abs(basis.setQty[goodId] - exact(goodId)) / exact(goodId));
+    if (!historicalMicrounits && errors.some(error => !(error < 0.001))) throw new Error('category precision target missed');
+    console.log(`| ${id} | ${entry.divisions} | ${view.annualMilitaryBudget.toFixed(3)} | ${basis.setQty.small_arms} / ${basis.setQty.munitions} / ${basis.setQty.military_vehicles} | ${errors.map(e => (100 * e).toFixed(5) + '%').join(' / ')} |`);
   } catch (error) {
+    process.exitCode = 1;
     console.log(`| ${id} | ${entry.divisions} | ${view.annualMilitaryBudget.toFixed(3)} | refused: ${(error as Error).message} | — |`);
   }
 }

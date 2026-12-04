@@ -1,3 +1,4 @@
+import type { RecoveryIntegration, RecoveryWeekInputs } from './recovery/integration.ts';
 import { compareStrategicWeek } from './strategicCommandView.ts';
 import type { CollectiveOrder } from './strategicLand.ts';
 import type * as EconomyApi from '../../economy-engine/src/integration/index.ts';
@@ -26,7 +27,7 @@ export interface EconomyRuntime {
   startingSave: string;
 }
 
-export type LoadedEconomy = Pick<EconomyRuntime, 'api'> & { europe?: EuropeScenario };
+export type LoadedEconomy = Pick<EconomyRuntime, 'api'> & { europe?: EuropeScenario; recovery?: RecoveryIntegration };
 export type PreviousEconomy = Pick<CountryEconomyView, 'countryId' | 'treasury'> & ReportBaseline;
 
 /** Everything the interface needs after a resolved week. */
@@ -72,11 +73,16 @@ export function startEconomy(runtime: EconomyRuntime, game: GameState): EconomyS
  * together; if any step throws, nothing is returned and the caller keeps both old states.
  */
 export function advanceGameWeek(runtime: LoadedEconomy, game: GameState, economy: EconomySnapshot,
-  commands: readonly TurnCommand[], economyCommands: readonly EconomyCommand[] = [], collective: readonly CollectiveOrder[] = []): { game: GameState; economy: EconomySnapshot } {
+  commands: readonly TurnCommand[], economyCommands: readonly EconomyCommand[] = [], collective: readonly CollectiveOrder[] = [],
+  recoveryInputs?: RecoveryWeekInputs): { game: GameState; economy: EconomySnapshot } {
   if (economy.defeated) throw new Error('The game is over: your regime has been overthrown.');
-  const next = runtime.api.advanceWeekTogether({
-    game, session: economy.session, advanceGame: state => advanceTurn(state, commands, Boolean(runtime.europe), collective), economyCommands,
-  });
+  if (Boolean(game.strategicLand?.recovery) !== Boolean(runtime.recovery) || (recoveryInputs && !runtime.recovery)) {
+    throw new Error('Recovery requires its paired review match.');
+  }
+  const advanceGame = (state: GameState) => advanceTurn(state, commands, Boolean(runtime.europe), collective);
+  const next = runtime.recovery
+    ? runtime.recovery.advance(game, economy.session, advanceGame, economyCommands, recoveryInputs)
+    : runtime.api.advanceWeekTogether({ game, session: economy.session, advanceGame, economyCommands });
   const strategic = game.strategicLand ? compareStrategicWeek(game, next.game, strategicTurnOrders(game.week, commands, collective)) : undefined;
   const previous = strategic ? { ...economy.player, strategic } : economy.player;
   return { game: next.game, economy: economySnapshot(runtime, next.session, previous) };

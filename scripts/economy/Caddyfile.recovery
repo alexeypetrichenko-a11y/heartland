@@ -1,0 +1,20 @@
+{
+	admin off
+	auto_https disable_redirects
+	skip_install_trust
+}
+
+https://{$REVIEW_IP}:8443 {
+	bind {$REVIEW_IP}
+	tls internal
+	basic_auth {
+		owner {$REVIEW_PASSWORD_HASH}
+	}
+	header Cache-Control "no-store"
+
+	handle_path /heartland/* {
+		root * ./dist-mil00r.local
+		file_server
+	}
+	respond 404
+}
