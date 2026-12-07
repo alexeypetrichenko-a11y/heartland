@@ -1,215 +1,130 @@
-# Heartland — Game Design Document
+# Heartland — Cahier des charges général 2.0
 
-**Version:** 1.0 — approved concept baseline  
-**Date:** 2026-11-07  
-**Status:** Design reference, **not** a claim that these mechanics are implemented.  
-**Owner approval:** Rules recorded here reflect the decisions made in the design discussions. Unresolved balancing and technical details are explicitly marked.  
-**Development philosophy:** Deliver a small playable vertical slice early; expand in controlled stages. Codex must not interpret this entire document as an instruction to implement everything at once.
+**Vision arrêtée le 7 décembre 2026. Feuille de route soumise à validation.**
 
-## 1. Vision and pillars
+**Principe fondateur — étendre sa puissance à l'extérieur tout en préservant sa légitimité à l'intérieur.**
 
-Heartland is a modern geopolitical grand-strategy game centered on statecraft, economics, diplomacy, national power and warfare. It is broader than a pure military wargame: economic and diplomatic choices matter significantly, **without losing the substantive military component**.
+## 1. Vision et plateforme
 
-- Playable in a browser and eventually as an installable Progressive Web App (PWA). iPhone is the first-priority interface; Android, iPad and desktop browsers are also supported.
-- A single-player simulation against AI should be capable of running locally without an internet connection once installed/offline assets are available. This is a *target*, not a feature already implemented.
-- Later, 2–4 people play simultaneous weekly turns together via invitation links; internet connectivity is required to synchronize online matches. No cloud LLM is necessary for AI decision-making.
-- Sessions should generally be approachable in roughly 1–2 hours, but the selected number of turns and timer can make matches longer. Do not promise a fixed real-time duration.
-- Private autonomous activity and standing orders reduce repetitive micromanagement. Player choices emphasize strategic priorities.
+Heartland est un jeu de grande stratégie géopolitique contemporaine pour **PC Windows en priorité**, avec un objectif de **distribution gratuite sur Steam**. Le joueur arbitre entre le coût de ses ambitions extérieures et le soutien dont il dispose dans ses territoires. Le solo jouable localement hors connexion demeure un objectif de conception. Le prototype web constitue le point de départ technique. La technologie de la version Windows reste à choisir.
 
-### Design versus implementation
+## 2. Modes de jeu, puissances et monde initial
 
-**Approved design:** Rules specified in this document.  
-**Initial playable slice:** Only the narrow features explicitly scheduled in `TASKS.md`.  
-**Future/full experience:** Remaining approved systems added incrementally; there is no permission to implement them proactively.
+Le solo oppose le joueur à une IA capable de gouverner les autres puissances. Le multijoueur réunit des amis, chacun pour soi ou par équipes composées avant le lancement. Le format hérité prévoit deux à quatre joueurs, chacun à la tête d’une puissance distincte. Un pays allié en cours de jeu et un coéquipier inscrit dans le salon ont des rôles différents dans le calcul de la victoire.
 
-The existing repository uses React + TypeScript + Vite and GitHub Pages at `/heartland/`. Respect `AGENTS.md`, existing code and deployment configuration.
+Les quatre grandes puissances **envisagées pour la première version** sont l’Union européenne, les États-Unis, la Chine et la Russie. Leurs économies, leurs forces militaires, leurs populations et leurs géographies ont des caractéristiques de départ asymétriques. Chaque territoire constitutif possède des caractéristiques économiques et politiques propres.
 
-## 2. Players, countries and initial world
+| Puissance envisagée | Territoire constitutif pour la politique intérieure |
+| --- | --- |
+| Union européenne | Pays constitutif de l’Union |
+| États-Unis | État fédéré |
+| Chine | Province |
+| Russie | Territoire constitutif |
 
-- A multiplayer match supports **2–4 human players**. Each human chooses a distinct country. All unselected countries are governed by AI.
-- Country selection is unrestricted by power; show an informational comparison and warning if starting capabilities are substantially different. This warning must not prevent selection.
-- Begin in an **alternative contemporary world** approximating modern geography, borders, population, economic sectors, industrial potential, resources and military capability. The match starts **without active wars**. Initial diplomatic relations are simplified; historical wars do not automatically resume.
-- Territorial disputes and disputed borders in the neutral-start data set are **open design/data questions** and must not be silently settled by Codex.
-- All governments are treated as regimes/dictatorships for game-mechanical purposes; there is no electoral cycle. The player represents the survival of the ruling regime.
-- AI countries act proactively based on national interests and risk/benefit assessment. Their activity includes economic policy, investment priorities, military development, trade and diplomacy, potential wars and peace proposals. They do **not** need a cloud language model.
+L’année de référence, la liste exacte des territoires et les statuts particuliers seront documentés dans le scénario. La convention de départ sans guerres actives et les relations diplomatiques initiales simplifiées restent applicables. Les autres pays sont des acteurs souverains contrôlés par l’IA et poursuivent leurs propres intérêts.
 
-## 3. Turn structure, timing and persistence
+## 3. Temps, ordres et continuité de campagne
 
-- **One turn equals one in-game week.** Human players issue orders simultaneously; the week's outcomes are resolved together.
-- At match creation choose **52, 104 or 156 turns**, equivalent to one, two or three in-game years. The proposed default is 104 turns; default selection is a UI setting, not a separately approved balancing rule.
-- Turn timers are selectable: **30, 60, 90, 120 seconds or unlimited**. Suggested default is 60 seconds (not independently approved). If every active human presses Ready, the week resolves immediately. Otherwise it resolves when the configured timer expires. Unlimited mode waits for readiness.
-- Orders already in effect persist automatically across turns unless completed, cancelled or changed: production, research, construction, logistics, trade policy and movement/operations.
-- A pause requires agreement of all active human players; pauses stop the timer and resolution. Matches can be saved and resumed later; the full state must be preserved. Auto-checkpoints after completed turns are a proposed implementation convention.
-- Temporary connectivity loss is **not** elimination; standing orders continue. A player who deliberately **permanently quits** is eliminated from competition and their country transitions to AI control, retaining its assets and diplomatic relationships. They cannot reclaim that seat during the same match.
-- Online multiplayer: host creates a match and invites others via link; all choose distinct countries, confirm readiness and then play. State synchronization, reconnection and saves need an authoritative common simulation state. Decide client-hosted vs lightweight server synchronization only at the online implementation stage.
+Le monde évolue **en temps réel, avec pause et vitesses de simulation réglables**. Par défaut, la partie a une **durée illimitée**. À sa création, les joueurs peuvent fixer une durée maximale. La référence de cette durée, son décompte pendant les pauses et les vitesses disponibles sont à préciser.
 
-## 4. Map, regions, strategic points and transport
+Les ordres permanents continuent jusqu’à leur exécution, leur annulation ou leur remplacement. Le joueur doit pouvoir sauvegarder puis reprendre une campagne multijoueur avec ses amis. L’invitation privée et l’accord des joueurs actifs pour mettre en pause sont des règles compatibles de la version précédente. Une déconnexion temporaire préserve le siège. En cas d’abandon volontaire définitif, le joueur se retire de la compétition et l’IA reprend sa puissance avec ses actifs et ses relations. Les droits de changement de vitesse, la reconnexion et l’incidence d’un abandon sur le classement par équipe restent à préciser. La semaine peut servir d’unité comptable interne. La progression visible cesse de dépendre d’un bouton « Semaine suivante », d’une déclaration « Prêt » ou d’un chronomètre de tour.
 
-- Main map consists of **regions** with demographic and economic attributes, combined with **strategic points** (cities, ports, airports, major transport junctions and military installations).
-- Cities are generally points; megacities can occupy larger strategic zones when necessary. Strategic points may change hands independently of the surrounding region.
-- Map needs zoom and touch navigation appropriate for iPhone. Avoid assuming desktop hover or mouse-only input.
-- Transport is multi-level: road, rail, maritime/ports and air/airports. Networks have differing capacities and constraints.
-- Logistics is automatic by default, but players can change national priorities. Civilian and military goods compete for finite transport capacity. Routes, infrastructure damage, blockades and enemy control affect delivered supplies and local availability.
-- Do not begin with an unapproved massive global map data import. The initial slice can use a clearly labeled small **illustrative, fictional test map**; this does not replace the future realistic world map.
+## 4. Carte, territoires et transport
 
-## 5. Economy, sectors and regional markets
+La carte relie plusieurs échelles. Une autorité politique gouverne des territoires constitutifs. Chaque territoire peut regrouper plusieurs zones économiques, régions de manœuvre et géométries d’affichage. La carte et la fiche doivent permettre de lire séparément le rattachement politique, la souveraineté, le contrôle militaire et l’influence étrangère. Une occupation peut changer le contrôle d’une zone sans régler son statut politique.
 
-- Model sectoral economic activity (such as energy, agriculture, raw materials, manufacturing, transport and consumer supplies), not manual control of every firm.
-- **Private enterprises operate autonomously**, expanding/investing and adjusting production in response to profitability, demand, inputs, available finance, capacity and infrastructure.
-- Governments manage fiscal and strategic levers: taxation, public spending, infrastructure investment, policies, state procurement, and strategic reserves.
-- Prices form in **interconnected regional commodity markets**, reflecting local supply/demand, transport cost/capacity, customs duties and scarcity. This explicitly replaces the obsolete idea of a single frictionless global market.
-- Private inventories are automatic. Governments set targets/priorities for public strategic reserves such as fuel or food.
-- Player may spend beyond revenue and borrow. Interest rates and debt service constrain future budgets. A sovereign default has serious economic/political consequences but **does not by itself eliminate the player**.
-- Economic distress, scarcity, unemployment, famine and poor policy may produce regional unrest. Public expenditure and reforms can mitigate some risks, at fiscal cost.
-- Game industries must be consistent with physical input/output constraints and logistics, but detailed equations and commodity lists are **deferred balancing work**.
+Les régions gardent leurs attributs démographiques et économiques. Les points stratégiques, les capacités de transport routières, ferroviaires, maritimes et aériennes et les priorités logistiques ont leur propre échelle. Les territoires spéciaux, d’outre-mer ou disputés demandent une convention explicite dans les données du scénario. [Détail du socle cartographique et logistique, version 1.0, § 4](docs/archive/GAME_DESIGN-1.0.md#4-map-regions-strategic-points-and-transport)
 
-## 6. Domestic politics, regime survival and unrest
+## 5. Économie et intérêts locaux
 
-- Regions are political/economic units, not separately micro-managed subnational governments. **No elections.** Internal instability is represented by public discontent, protests, strikes, rebellions and possible regime change.
-- Regime overthrow = **immediate defeat** for the human player. Territorial loss, military capitulation, debt default and a deteriorating economy are **not automatically** defeat as long as independent governing power survives.
-- An earlier conceptual example set crisis-episode regime collapse risks of **15% stable / 50% widespread protests / 100% catastrophic collapse**. These are **tentative balancing illustrations**, not final per-turn probabilities. A regime-collapse roll is assessed by **crisis episode**, not repeated every week of the same episode.
-- Recently conquered or annexed regions can protest, strike or rebel. Conditions depend on living standards, economic activity, government policies, local security and relevant historical tensions. A prior foreign owner does not automatically create endless resistance.
-- An uprising that succeeds can **create an independent state or restore a former country**. Newly emerged states are AI-controlled. Previously eliminated human players do not automatically return.
-- Oppressive security policies, unrest escalation, armed separatist war, integration costs and the specific balance parameters are left for later implementation decisions.
+Les entreprises privées investissent et produisent en fonction des prix, des débouchés et de leurs contraintes. Les marchés régionaux, les échanges, le financement, la fiscalité, les dépenses publiques, la dette et les réserves forment le socle économique. Le joueur utilise aussi le commerce et les investissements pour étendre son influence à l’étranger.
 
-## 7. Military — ground forces and equipment
+Les marchés et les budgets doivent rendre visibles les conséquences territoriales d’une décision. Une variation du prix des biens essentiels peut affecter les ménages alors qu’une variation des bénéfices ou du crédit touche différemment les élites. L’ampleur et la durée de ces effets restent à équilibrer. Un défaut souverain modifie les capacités d’action de la puissance. Sa survie politique obéit à la règle du § 6. [Conception économique détaillée](economy-engine/ECONOMY_DESIGN.md)
 
-- Primary land formation is a **division**, with manpower, equipment, experience, organization/readiness, morale and supply.
-- Players form divisions, reinforce them and issue standing orders such as move, defend and attack. Combat may persist for multiple weekly turns, consuming supplies and inflicting losses over time. Retreat/repositioning can occur.
-- New forces require actually available recruits, equipment, training time, industrial capacity and money.
-- Equipment has **categories and technology generations**. The principal UI actions are **Produce** and **Upgrade**. Upgrade encompasses (1) research of newer generations and (2) physical modernization of already-built equipment, both with time/resource requirements. Existing equipment does not upgrade automatically.
-- Defense equipment is manufactured by private industry in response to government contracts. Military exports require authorization from the supplying country's government.
-- Supply routes matter: an encircled division consumes remaining supplies, deteriorates and may attempt a breakout or evacuation if feasible. It **surrenders automatically when morale falls below a critical threshold** rather than after an arbitrary set number of weeks. Prisoners of war are counted and may later be exchanged or repatriated; returned personnel rejoin available manpower.
-- Strategic sites may be seized separately from regional ownership. Their local battles/sieges persist as required; detailed urban combat remains deferred.
+## 6. Politique intérieure, soulèvements et survie
 
-## 8. Aviation and air defense
+Chaque territoire conserve **quatre indicateurs distincts**. Le contentement exprime la satisfaction envers les conditions économiques, sociales et politiques. Le soutien exprime la fidélité politique au dirigeant.
 
-- Aircraft operate as air formations based at airfields. Missions include air superiority, close air support, strikes against infrastructure/airfields and naval targets, and reconnaissance where available.
-- Aircraft can be shot down by hostile fighters and **ground-based air defense**. Lost planes and trained crews must be replaced.
-- Surface-to-air/ground air-defense units are stationed at strategic points and protect an operating radius that may cross region boundaries. Their effectiveness depends on ammunition, technology and readiness.
-- Aircraft may try to suppress or destroy air defenses at risk to themselves; ground forces may seize/destroy their locations.
-- Carrier aviation and land-based naval aviation can attack ships and protect fleets subject to range, shipboard defenses and opposing aircraft.
+| Groupe | Conditions de vie ou d’activité | Fidélité politique |
+| --- | --- | --- |
+| Population | Contentement de la population | Soutien de la population au dirigeant |
+| Élites | Contentement des élites | Soutien des élites au dirigeant |
 
-## 9. Navy, commerce, blockades and amphibious assault
+Une population mécontente peut continuer à soutenir le dirigeant. Des élites satisfaites peuvent lui retirer leur appui. Les intérêts et revendications des deux groupes **divergent généralement**. Leur convergence doit rester occasionnelle. Un indicateur national de cohésion peut servir de synthèse, à condition que ces quatre valeurs territoriales gardent chacune un sens et un effet propres. Le cadre antérieur sans cycle électoral demeure compatible.
 
-- Warships are organized into task forces operating from ports. Missions: patrol, escort convoys, impose blockade, engage enemy fleets and support amphibious actions.
-- Ship classes have technological generations and different naval roles, including surface combatants, submarines, carriers and amphibious ships. Fuel, maintenance, damage and replacement matter.
-- Submarines are stealth assets that can threaten merchant shipping and warships; anti-submarine warfare by ships, planes or submarines gives probabilistic detection, not guaranteed omniscience.
-- Naval blockades are **partial, not perfect**. Some shipments get through; others are delayed, diverted or destroyed. Escorted convoys and alternative routes help mitigate impact, which then flows through to regional prices and industrial shortages.
-- Amphibious attacks require preparation, troop shipping, logistics and naval/air protection. Landings can incur transit and beachhead losses; combat may continue over multiple turns and establishing resupply/port access is important.
+Lorsque les conditions de contentement et de soutien sont réunies, la population **ou** les élites du territoire peuvent se soulever. Le groupe à l’origine du soulèvement présente **exactement cinq revendications adaptées à sa situation**. Le joueur dispose de **trois réponses**. Chacune doit avoir des conséquences économiques, militaires et politiques. Les exemples ci-dessous donnent le type de conséquence à concevoir. Leurs montants, leurs délais et l’issue d’une intervention restent à valider.
 
-## 10. Diplomacy, treaties, assistance and sanctions
+| Réponse | Économie | Armée | Politique |
+| --- | --- | --- | --- |
+| Intervention militaire | Coût pour le budget, perturbation possible de l’activité locale | Des forces sont engagées et deviennent moins disponibles ailleurs. L’issue reste incertaine. | L’intervention affecte le soutien de chacun des deux groupes et peut influer sur les autres territoires. |
+| Acceptation de la sécession | L’assiette fiscale et les ressources du territoire changent de périmètre. | Le sort des unités, des stocks et des capacités de recrutement doit être réglé. | Le dirigeant perd l’autorité sur ce territoire. Le décompte des territoires restants est actualisé. |
+| Concession intégrale aux cinq revendications | Les cinq engagements modifient les politiques et les ressources disponibles selon leur contenu. | Les engagements pris changent les moyens disponibles pour la défense et sa planification. | Le territoire reste rattaché à la puissance. Le groupe demandeur et l’autre groupe peuvent réagir différemment. |
 
-- There are **two diplomatic channels**: (1) global public statements/chat visible to everyone and (2) private bilateral chats between the negotiating countries.
-- For an AI counterpart, the player communicates via selectable, context-aware proposal options rather than a mandatory internet LLM. The system may generate rule-based replies.
-- Diplomacy supports treaties, alliances, ceasefires, peace settlements, demands/ultimatums, coalitions, assistance and sanctions.
-- **AI countries always honor treaties**, including required notice periods. Human players may break a treaty, but an immediate violation damages **reputation/trust**, distinct from the bilateral relationship score. A treaty may be ended with proper contractual notice **without a trust violation**, although political relations can still change.
-- Countries may supply humanitarian/economic aid (cash or physical goods) and intergovernmental loans with interest, maturity, restructuring or forgiveness. International joint infrastructure projects are postponed.
-- Tariffs and sanctions can be targeted to specific goods/sectors and import/export directions. Physical flows should reflect actual policy.
-- Sanctioned goods may **not be laundered through third-country re-export** to circumvent the sanction. However, the sanctioned state may legally source equivalent goods from a different, non-sanctioning supplier.
-- A state can invite others into a sanctions coalition; each AI country makes its own decision.
+Ces règles s’appliquent aux territoires des quatre puissances du § 2. **Aucun territoire ne bénéficie d’une fidélité garantie.** La création de partie ne comporte aucun choix de provenance géographique du dirigeant. La campagne se poursuit tant qu’il reste **au moins un territoire sous son autorité politique**. Même réduit à son dernier territoire, le joueur doit pouvoir reconstruire progressivement sa puissance. **La perte du dernier territoire entraîne la défaite définitive.** La chute d’un indicateur, la perte d’une capitale ou une capitulation militaire ne constituent pas, à elles seules, cette perte.
 
-## 11. Intelligence, visibility and information
+## 7. Forces terrestres
 
-- General economic indicators and public diplomacy are visible to all. Private bilateral diplomacy is known only to its parties.
-- Neighboring countries automatically see **stationary military infrastructure within 75 km inward from a shared border**; visibility of infrastructure does **not** reveal exact garrison, aircraft numbers, stored equipment, ammunition or orders.
-- Infrastructure beyond that belt is hidden unless detected. Exact unit positions, strength, readiness, logistics and operational plans are normally obscured.
-- Large troop concentrations and substantial troop movements in the border area **may be detected automatically**, but the exact force structure and headcount remain uncertain. Detection scales with activity; warnings are informative, not proof of an imminent attack.
-- No full espionage/agent/satellite minigame is authorized for the first playable slice.
+La division demeure la formation de base. Les ordres permanents, les engagements dans la durée et les contraintes de personnel, d’équipement et de ravitaillement gardent leur rôle. Une intervention intérieure engage des ressources également nécessaires aux engagements extérieurs. Le partage de ces ressources en cas de sécession reste à arbitrer. [Conception terrestre](docs/military/MIL-00-DESIGN.md) · [Conception des renforts](docs/military/MIL-00R-FINAL.md)
 
-## 12. War endings, sovereignty and postwar settlement
+## 8. Aviation et défense aérienne
 
-- Countries can negotiate ceasefires, armistices and peace during hostilities. A country unable to sustain military resistance can be forced to capitulate. **Military capitulation is not identical to the player's regime defeat.**
-- Peace terms are freely proposed. Acceptance should follow military/economic conditions, leverage and the substance of demands; do not impose an arbitrary war-score ceiling without owner approval.
-- A victor can choose **complete annexation, annexation of selected regions, or a dependent (puppet) state**. A partial annexation settlement can leave a remaining independent or dependent country, as agreed in peace terms.
-- Dependent states retain formal country identity and autonomous private-sector operation, but **the suzerain directly controls their foreign policy, economic policy and armed forces**.
-- Full subordination of a human-controlled country means that human player **immediately loses**, regardless of whether the territory is annexed or kept as a dependent country. A human who merely makes limited concessions or capitulates while retaining an independent ruling regime can continue.
-- AI-controlled countries are subject to the same territorial/economic changes but there is no human elimination event.
-- Annexation incorporates territories, facilities, resources and industry into the victor's state; it does not imply immediate public loyalty or risk-free administration.
+Les formations, les bases, la disponibilité, les pertes et les remplacements relèvent des systèmes spécialisés prévus. Leur périmètre de livraison relève de la feuille de route. [Conception détaillée 1.0, § 8](docs/archive/GAME_DESIGN-1.0.md#8-aviation-and-air-defense)
 
-## 13. Victory and final scoring
+## 9. Marine et échanges
 
-### Victory
+Les forces navales, la circulation maritime, les convois et les perturbations partielles du commerce conservent leur place dans le projet. Les distances et l’accès à la mer participent à l’asymétrie entre puissances. [Conception détaillée 1.0, § 9](docs/archive/GAME_DESIGN-1.0.md#9-navy-commerce-blockades-and-amphibious-assault)
 
-- **Immediate victory:** only one eligible human player remains; everyone else has been eliminated through regime loss, complete subordination or permanent withdrawal.
-- **End-of-duration victory:** if multiple humans remain at turn 52, 104 or 156 (as selected), calculate their final national performance scores and rank surviving players.
+## 10. Diplomatie et hégémonie
 
-### Approved top-level weights
+Les grandes puissances cherchent à étendre leur sphère d’influence par **la diplomatie, les alliances, le commerce, les investissements et la puissance militaire**. Les autres pays décident selon leurs intérêts et leurs engagements. Un allié conserve son autonomie diplomatique, économique et militaire. Le joueur peut solliciter sa coopération. Il ne peut ni lui donner directement des ordres ni compter son territoire parmi les siens.
 
-| Scoring dimension | Weight |
-|---|---:|
-| Economic performance | **35%** |
-| Military power | **30%** |
-| Diplomatic influence | **20%** |
-| Domestic political stability | **15%** |
+Les canaux publics et bilatéraux, le respect des traités par l’IA, la réputation des signataires, l’aide, les prêts et les sanctions restent des éléments du projet. Les obligations librement acceptées doivent être représentées comme telles. [Détail des engagements diplomatiques, version 1.0, § 10](docs/archive/GAME_DESIGN-1.0.md#10-diplomacy-treaties-assistance-and-sanctions)
 
-Within **each** dimension, measure **50% absolute national power / outcome** and **50% progress relative to starting conditions**. Thus absolute economic strength and economic progress each account for 17.5% of the total score, for example.
+## 11. Information et visibilité
 
-- Military score needs more than raw unit count: include effectiveness, technology, operational readiness, logistics and meaningful ability to sustain war.
-- Prevent absurd progress ratios caused by tiny initial baseline values. The exact normalized indicator definitions, scales, tie-breaking rules and anti-exploit constraints remain **open balancing questions**; Codex must not invent final formulas.
-- Players eliminated before the final turn cannot win through the end-game ranking.
+Les données publiques, les échanges bilatéraux et le renseignement ont des périmètres distincts. L’interface indique ce qui est connu, estimé ou inconnu. En multijoueur, chaque participant doit recevoir l’information que les règles lui permettent de voir. [Règles de visibilité 1.0, § 11](docs/archive/GAME_DESIGN-1.0.md#11-intelligence-visibility-and-information)
 
-## 14. Rare random events
+## 12. Paix, souveraineté et reconstruction
 
-- Every country, human- or AI-controlled, has an **independent 0.3% chance per in-game week** to trigger a random event.
-- Eligible event categories: natural disasters, crop failures, industrial accidents, epidemics and similar realistic shocks.
-- On a trigger, choose the specific event and affected region appropriately; scale effects to geography, vulnerability, economic structure and infrastructure.
-- The 0.3% is the **country-level weekly trigger rate**, not the rate per region and not a single world-wide roll.
-- Approximate probabilities of at least one trigger for a given country: 14.5% over 52 weeks; 26.8% over 104; 37.4% over 156, assuming independent weekly draws.
-- Effects should not overwhelm strategy. A seeded pseudo-random source should permit deterministic replay and testing where feasible.
+Les cessez-le-feu, la paix négociée et les transferts de territoires restent possibles. Un règlement politique détermine le rattachement d’un territoire. Les relations d’alliance ou d’influence ne confèrent aucun droit de gouvernement direct sur un État souverain. L’ancien statut d’État dépendant donnant le commandement de ses forces et de ses politiques au vainqueur est écarté de ce cadre.
 
-## 15. UX and accessibility
+Un nouvel État issu d’une sécession relève de l’IA selon la règle antérieure. Les conditions de son indépendance effective, ses engagements antérieurs et les voies de rattachement futur restent à définir. Une puissance qui regagne un territoire y retrouve les obligations de politique intérieure du § 6.
 
-- Prioritize touch-friendly iPhone layouts, readable text, safe areas, context menus and map interaction without hover dependency.
-- Make core actions understandable for a non-expert player: state dashboard, region details, orders, economy, diplomacy, current events and next-turn controls.
-- Always distinguish **confirmed intelligence**, **estimated intelligence** and **unknown information**.
-- Use standing orders, summaries and alerts to keep a 30–120-second turn feasible.
-- A player should not need to manually operate individual firms or repeat existing orders every week.
-- Keep presentation separate from pure game rules; don't introduce unnecessary graphical or mapping dependencies without an explicit task.
+## 13. Victoire et score d’hégémonie
 
-## 16. Development stages and scope boundaries
+En multijoueur, **la dernière puissance ou la dernière équipe encore en lice gagne**. Cette victoire peut intervenir avant une échéance. Lorsqu’une durée maximale a été fixée et que plusieurs adversaires subsistent à l’échéance, le **score d’hégémonie** désigne le vainqueur. Il prend en compte l’influence internationale, la puissance économique, la puissance militaire et la cohésion intérieure.
 
-### Stage 0 — Existing scaffold (verified via repository read on 2026-11-07)
+Les coefficients, la normalisation face aux situations de départ asymétriques, l’agrégation en équipe et le départage des égalités restent ouverts. La pondération 35/30/20/15 et la répartition 50/50 entre niveau absolu et progression appartiennent à la version 1.0. Les conditions d’une éventuelle victoire en solo restent à définir.
 
-The repository already contains React, TypeScript, Vite, GitHub Pages workflow, responsive starting screen and `AGENTS.md`. The repository README says **gameplay is not yet implemented**. Do not recreate the scaffold or overwrite existing working code.
+## 14. Événements rares
 
-### Stage 1 — First playable *solo* vertical slice (priority)
+La référence de conception pour les chocs aléatoires demeure le tirage par pays et par semaine **simulée**. Les seuils de soulèvement du § 6 forment une question distincte. Un changement de vitesse doit préserver les probabilités à durée simulée égale. [Taux et catégories d’événements 1.0, § 14](docs/archive/GAME_DESIGN-1.0.md#14-rare-random-events)
 
-A small, explicitly fictional test map with a few regions and countries; country selection; week/turn progression; simple quantified economy and budget; one or two meaningful orders; a basic land-force model; very small diplomatic actions; predictable AI behavior; and a working end-of-match result. Use bounded test data and placeholders where final design details remain unresolved. Implement in small verified increments listed in `TASKS.md`.
+## 15. Interface PC
 
-**Stage-1 acceptance:** From an iPhone browser, a person can choose a country, issue an action, advance several weekly turns, observe economic/military/diplomatic change and AI reactions, and reach a result or ending. The build and GitHub Pages deployment remain functional.
+Le clavier et la souris sont les entrées prioritaires. Depuis la carte, le joueur doit pouvoir repérer une crise, ouvrir le territoire, comparer les quatre indicateurs, lire les cinq revendications et connaître les conséquences prévisibles de chacune des trois réponses. La pause, la vitesse, les ordres en attente et les alertes doivent être accessibles pendant cet examen.
 
-### Stage 2 — Economic/logistics depth and military completeness
+Le salon indique la puissance de chacun, son équipe et la durée choisie. La reprise identifie clairement la campagne, son état et les places des joueurs. Les rapports économiques et militaires restent consultables pendant la campagne. Les tailles, raccourcis et performances de référence sur Windows restent à établir.
 
-Interconnected regional markets, supply chains, transport constraints, reserves, production generations, research/modernization, persistent combat, strategic locations, internal political crises and refined AI behavior.
+## 16. Feuille de route
 
-### Stage 3 — Air, naval and advanced international systems
+La proposition part d’un cas jouable de bout en bout, puis élargit la carte, l’IA et le jeu en réseau. Chaque étape précise son résultat observable. La validation de la feuille de route par le responsable du projet précède toute modification du code, fusion de PR ou suppression de travail existant. [Étapes et critères de validation](TASKS.md)
 
-Air forces/PVO, naval warfare, convoys and partial blockades, amphibious operations, sophisticated diplomacy, sanctions coalitions, dependency/annexation details, POWs and expanded events/intelligence.
+## 17. Décisions restant ouvertes
 
-### Stage 4 — Online multiplayer and robust distribution
+1. Calibrage des marchés, des biens et des effets des politiques sur chaque groupe. Répartition des impôts, engagements financiers et actifs lors d’une sécession.
+2. Date et périmètre du scénario, correspondance entre territoires, zones et géométries, traitement des cas particuliers.
+3. Capacités, mobilité et ressources militaires. Sort des unités et des engagements lors d’une intervention ou d’une sécession.
+4. Conditions et durée d’un soulèvement, composition des cinq revendications, crises simultanées et moyens de reconstruction.
+5. Mesure des quatre dimensions d’hégémonie, équilibrage des départs asymétriques, classement par équipe, égalités et objectifs du solo.
+6. Priorités de l’IA des grandes puissances, des pays tiers et des groupes intérieurs. Conditions d’acceptation ou de refus d’une proposition.
+7. Portée du renseignement et de l’information politique partagée au sein d’une équipe.
+8. Sélection et gravité des événements rares.
+9. Autorité de la session multijoueur, déconnexion, reprise, changement d’hôte et compatibilité des sauvegardes.
+10. Unité de l’échéance, vitesses, cadence de simulation, distribution Windows et périmètre des services Steam.
 
-Invite links, 2–4 player lobby, simultaneous submission/timers, authoritative resolution, persistence, pause voting, reconnect and transfer on permanent withdrawal; eventually installable offline-ready PWA for local single-player. Online multiplayer **requires internet** for synchronization, but not a cloud LLM for AI.
+Les arbitrages à trancher avant un prototype et les cas qui permettront de les éprouver figurent dans [l’analyse des conséquences](docs/VISION-2.0-IMPACTS.md).
 
-The stage divisions are delivery priorities rather than authorization for Codex to implement an entire stage in one task.
+## 18. Portée de la version
 
-## 17. Explicitly unresolved decisions (do not silently fill in)
-
-1. Exact economic goods/sectors, production/input coefficients and market-price formulas.
-2. Precise UI scale, data sourcing and treatment of disputed modern borders.
-3. Exact force sizes, casualty/retreat combat model, morale surrender threshold, air/naval balance, and site-capture mechanics.
-4. Regime-collapse episode definition, unrest thresholds, uprising mechanics, and possible restoration of independence.
-5. Final score normalization, indicator aggregation, tie-breaking and handling of unequal national starting power.
-6. AI national priority weights, war thresholds, and diplomatic offer acceptance formulas.
-7. Border detection probabilities, spotting geography beyond the infrastructure belt and intelligence upgrade mechanics.
-8. Event tables, severities and event-selection distribution after the 0.3% country-level trigger.
-9. Actual multiplayer hosting/synchronization method, security, reconnection and offline behavior.
-10. UX details of default timer/game length; suggested values are not mandatory design approvals.
-
-## 18. Change control
-
-- `GAME_DESIGN.md` records **approved concept**, not completed features.
-- `TASKS.md` is the prioritized, small-step delivery plan; `STATUS.md` reports reality after each development task.
-- Codex must follow `AGENTS.md`, read these documents and implement **only the specifically assigned next task**.
-- Any new mechanic or significant deviation requires the project owner's explicit approval before coding.
-- Preserve working GitHub Pages deployment; run `npm run build`; use a dedicated branch/PR where available; never merge without the owner's instruction.
+Les décisions 2.0 prévalent sur les orientations antérieures en cas de contradiction. Les dispositions compatibles de la version 1.0 et des études spécialisées continuent à documenter la conception détaillée. Le cahier des charges décrit le jeu visé. L’état livré et les travaux en revue sont consignés séparément. [Cahier des charges 1.0 intégral](docs/archive/GAME_DESIGN-1.0.md) · [État du prototype](STATUS.md)

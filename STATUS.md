@@ -1,5 +1,20 @@
 # Heartland — Implementation Status
 
+## État de référence pour la vision 2.0 — 7 décembre 2026
+
+La vision 2.0 et la feuille de route entrent en revue documentaire. Le code de référence est celui de la branche principale au commit `09d9865`. [Cahier des charges](GAME_DESIGN.md) · [Analyse technique](docs/VISION-2.0-IMPACTS.md) · [Feuille de route proposée](TASKS.md)
+
+- **Prototype web.** Le scénario fictif offre le solo par semaines, le règlement commun jeu–économie, les ordres, la diplomatie et une sauvegarde locale. Le globe mondial est explorable. Le scénario Europe 2023 appartient à une distribution locale de revue. [Sauvegarde locale](docs/saves/SAVE-01.md) · [Périmètre Europe](docs/world/WORLD-04-FINAL-REVIEW.md)
+- **Moteurs.** Le moteur terrestre, les règles de renforts isolées et le traitement économique des achats et livraisons figurent dans la branche principale. Le raccordement testé en mode de revue est dans la PR nº 53, en brouillon. Les PR nº 39 et nº 42 sont également en brouillon à la date de cet état des lieux. [Révision de référence](https://github.com/alexeypetrichenko-a11y/heartland/commit/09d9865f4e97cfd7fed9f71d2f928f93e3a00e14) · [PR nº 53](https://github.com/alexeypetrichenko-a11y/heartland/pull/53) · [PR nº 39](https://github.com/alexeypetrichenko-a11y/heartland/pull/39) · [PR nº 42](https://github.com/alexeypetrichenko-a11y/heartland/pull/42)
+- **Écarts à la cible.** La défaite du prototype suit encore la chute du régime. Le jeu en temps réel sur Windows, la campagne des quatre puissances envisagées, la politique territoriale et ses soulèvements, les équipes, la reprise entre amis, le score d’hégémonie et la distribution sur Steam font partie du travail à venir. [Règlement actuel](src/game/economyBridge.ts) · [Modèle de campagne actuel](src/game/models.ts)
+
+## Historique des livraisons et vérifications
+
+Les états ci-dessous décrivent chacun leur révision et leur date. Les règles du prototype y gardent leur formulation d’origine.
+
+<details>
+<summary>Consulter les états antérieurs</summary>
+
 **Snapshot date** 2026-11-21
 **Source** GAME-UX-01 on `task/game-ux-01-weekly-report`, synchronized with `main` at `84f8a53` after the merge of ECON-07 PR #29.
 
@@ -577,3 +592,5 @@ Historical first implementation/validation follows. The physical-iPhone-feedback
 ## MIL-00R-ENGINE-A — game-side recovery adapter
 
 PRs #49 and #50 are merged. On the review branch, isolated strategic-land-v2 fixtures can recruit, graduate and refit formations using a finite manpower pool, a physical equipment ledger and simulated weekly receipts. The ordinary match picker and economic bridge retain their existing behavior. ENGINE-B is authorized following the PR #52 economy merge. [Implementation and verification](docs/military/MIL-00R-ENGINE-A.md)
+
+</details>

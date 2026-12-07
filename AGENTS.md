@@ -10,15 +10,14 @@ Military operations, armed conflicts and territorial control are important compo
 
 The precise balance between these systems and their gameplay mechanics will be defined progressively in `GAME_DESIGN.md`. Codex must not invent or implement these mechanics without explicit approval.
 
-Heartland is a cross-platform browser-based game, designed primarily for iPhone but also accessible on iPad, desktop computers (Windows and Mac) and Android devices. The interface should adapt to different screen sizes and input methods. The application is intended to become a Progressive Web App (PWA).
-
-The long-term goal is to support fully offline gameplay on the device.
+Heartland 2.0 targets Windows PC first, with free distribution on Steam as a goal. The browser prototype supplies the current technical baseline. Local offline single-player remains a design goal.
 
 The project is developed by a non-programmer with assistance from Codex. Development time is limited, so simplicity, reliability and early playability are essential.
 
 ## 2. Authority and Decision-Making
 
 - The project owner makes all game design and feature decisions.
+- Until the owner validates the 2.0 roadmap, limit project changes to documentation. Code changes, PR merges and removal of existing work await that validation.
 - Codex is responsible for technical implementation and may recommend better approaches.
 - Never introduce new game mechanics, features, dependencies or major architectural changes without explicit approval.
 - Do not interpret a general project vision as authorization to implement all of its features.
@@ -43,14 +42,11 @@ The project is developed by a non-programmer with assistance from Codex. Develop
 - Preserve compatibility with the existing codebase.
 - Do not introduce backend services or cloud dependencies without approval.
 
-## 5. Mobile and Offline Requirements
+## 5. Platform and Offline Requirements
 
-- Prioritize iPhone usability while maintaining responsive layouts and compatibility with tablets and desktop browsers. Support both touch and mouse interactions where relevant.
-- Respect iPhone safe areas and responsive layouts.
-- Avoid desktop-only interactions.
-- Offline gameplay is a long-term requirement, not a claim that it is already implemented.
-- Do not introduce mandatory internet connections for gameplay without approval.
-- Do not implement PWA infrastructure until explicitly requested.
+- Prioritize keyboard, mouse, display scaling and readability on Windows PC when designing the 2.0 interface.
+- Keep the existing browser prototype and its device checks available as regression references.
+- Design for local single-player and a shared session for multiplayer among friends. The Windows packaging, networking and Steam integration choices are pending roadmap decisions.
 
 ## 6. Quality and Testing
 
@@ -97,7 +93,7 @@ Explain technical decisions in language understandable to a non-programmer.
 
 ## 10. Core Development Principle
 
-**Build the smallest working version first. Validate it on iPhone. Stabilize it before adding complexity.**
+**Build the smallest approved playable version first. Validate the 2.0 experience on Windows PC before expanding it.**
 
 When uncertain, prefer the simplest solution that satisfies the explicitly approved requirements.
 

@@ -1,20 +1,12 @@
 # Heartland
 
-Mobile-first geopolitical strategy prototype.
+Heartland 2.0 is a contemporary geopolitical grand strategy game designed for Windows PC, with free distribution on Steam as a goal. The design combines external influence with the need to retain political legitimacy in each constituent territory. [Cahier des charges 2.0](GAME_DESIGN.md) · [Technical impact analysis](docs/VISION-2.0-IMPACTS.md) · [Proposed roadmap](TASKS.md)
 
-Heartland opens directly on an interactive, north-up 3D Earth. Geographic assets
-load progressively. Tap a country on the globe or flat map to inspect its name,
-identifier and geographic subregion. Real-country playability is undecided.
-[Country inspection and iPhone checks](docs/geography/COUNTRY_SELECTION.md).
-Choose **Fictional game** to open the existing three-country scenario, explicitly
-select a country and start playing. **Return to globe** and **Resume game** retain
-the game, drafts and map state in the current page. Reloading opens the globe and
-resets the in-memory fictional game; the Terrain display preference is retained
-when browser storage is available.
+## Current browser prototype
 
-Built with React, TypeScript and Vite, with iPhone safe-area support. Offline/PWA
-installation and real-world country selection are future features. See
-[globe entry and iPhone checks](docs/geography/HOME.md) and [implementation status](STATUS.md).
+The React, TypeScript and Vite prototype opens on an interactive globe. Explore countries on the globe or flat map, or start the three-country fictional scenario. The prototype resolves orders by week. **Resume game** can reopen the last committed save in the same browser profile. [Country inspection](docs/geography/COUNTRY_SELECTION.md) · [Local saves](docs/saves/SAVE-01.md)
+
+The local Europe 2023 review build includes a separate six-country scenario. The standard GitHub Pages build ships the fictional scenario and the world atlas. [Europe review scope](docs/world/WORLD-04-FINAL-REVIEW.md) · [Implementation status](STATUS.md)
 
 ## Local development
 

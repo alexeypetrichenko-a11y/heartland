@@ -1,4 +1,27 @@
-# Heartland — Codex Backlog and Execution Plan
+# Heartland — Feuille de route
+
+## Proposition 2.0 du 7 décembre 2026
+
+La vision est arrêtée. L’ordre de réalisation ci-dessous, les choix techniques et les critères d’essai sont proposés à la validation du responsable du projet. D’ici à cette validation, les travaux se limitent à la conception documentaire. La modification du code, la fusion des PR et la suppression de travaux existants sont suspendues. [Cahier des charges](GAME_DESIGN.md) · [Analyse de l’existant et arbitrages](docs/VISION-2.0-IMPACTS.md)
+
+| Étape proposée | Travail et dépendance | Critère pour passer à la suite |
+| --- | --- | --- |
+| 0. Valider le périmètre | Arrêter sur papier l’autorité politique, le périmètre des quatre puissances envisagées, le cas d’une sécession et l’unité de l’échéance. Examiner les PR militaires en cours. | Sur un exemple de territoire occupé, allié ou sécessionniste, on peut désigner qui gouverne, qui reçoit les recettes et si la puissance survit. Le responsable valide la feuille de route et désigne le premier lot. |
+| 1. Horloge et territoires | Après validation, partir d’un petit scénario versionné. Relier une puissance à plusieurs territoires et un territoire à plusieurs zones. Donner des identifiants aux sièges, acteurs et commandes. Raccorder le calendrier à la transaction jeu–économie et au point de sauvegarde. | À commandes identiques et dates simulées identiques, deux vitesses et une pause donnent le même état. Une sauvegarde suivie d’une reprise donne le même résultat qu’une campagne continue. Une occupation et une alliance laissent le décompte politique cohérent. |
+| 2. Une crise jouable en solo sur PC | Relier la simulation économique aux quatre indicateurs, créer les demandes du groupe mobilisé et traiter les trois réponses. Donner à la puissance IA et à un pays tiers les décisions nécessaires à ce cas. | Depuis la carte, le joueur comprend qui se soulève et pourquoi. À partir du même état sauvegardé, chaque réponse aux cinq demandes produit des effets économiques, militaires et politiques observables. Le dernier territoire permet de poursuivre et de reconstruire. Sa perte produit la défaite définitive. |
+| 3. Monde, influence et IA | Étendre le scénario aux puissances retenues et aux pays souverains du périmètre. Calibrer données, marchés, forces et comportements, puis soumettre les méthodes de score à des campagnes comparées. | Pour chacune des quatre puissances envisagées, documenter son profil de départ et jouer une crise d’un de ses territoires. Observer un allié qui accepte ou refuse librement une demande. Comparer les classements à échéance et les campagnes longues, y compris les petites puissances survivantes. |
+| 4. Campagnes entre amis | À partir du format de campagne commun, choisir l’hébergement et le transport. Mettre à l’essai salon, équipes, horloge partagée, déconnexion et reprise. | Deux amis retrouvent la même date, les mêmes équipes, les mêmes ordres et les mêmes crises à la reprise. Une commande retransmise produit un seul effet. Vérifier chacun pour soi, équipes, victoire naturelle et classement à échéance lorsque plusieurs adversaires subsistent. |
+| 5. Distribution Windows | Sur le PC de référence choisi, valider clavier, souris, échelle d’affichage, performances et sauvegardes. Évaluer installation, mise à jour et services Steam nécessaires à la distribution gratuite. | Sur une installation Windows propre, lancer un solo, le reprendre, rejoindre une partie entre amis et retrouver les campagnes après mise à jour. La décision de publier intervient après cette vérification. |
+
+L’essai de l’étape 2 doit couvrir un soulèvement de la population puis un des élites, des revendications généralement divergentes et un cas de convergence. À l’étape 4, simuler également la perte du dernier territoire d’un seul membre d’équipe, une égalité à l’échéance et le départ de l’hôte. Le résultat attendu dépend des arbitrages de règlement et d’hébergement.
+
+## Travaux antérieurs
+
+Les étapes et décisions antérieures sont conservées ci-dessous pour retrouver leurs livraisons, leurs sources et les études encore exploitables. Les anciens critères iPhone, le vote « Prêt » à chaque tour et le barème de victoire appartiennent au plan 1.0. Pour la suite du projet, la proposition ci-dessus fait référence.
+
+<details>
+<summary>Consulter le carnet de développement antérieur</summary>
+
 
 **Version:** 1.0 (2026-11-07)  
 **Purpose:** Turn approved `GAME_DESIGN.md` decisions into small, testable tasks.  
@@ -411,3 +434,5 @@ The owner merged the atlas through MAP-01C. MAP-01D administrative region inspec
 
   The temporary replacement reservation price (E-18) stays separate from any permanent engine change.
 - [ ] Treasury cash planning against undeliverable purchases (found 2026-12-02). The engine borrows to hold five weeks of every planned purchase, including orders a short market cannot fill, and draws on the central bank when the bond market cannot supply. Review it engine-wide. MIL-00R handles its own orders with paced ordering. [Evidence](docs/military/MIL-00R-ECONOMY-DESIGN.md#9-eco-review-01-approved-scope-extension-not-implemented-now)
+
+</details>
