@@ -11,12 +11,13 @@ function sameData(a: unknown, b: unknown): boolean {
   return Object.keys(a).length === Object.keys(b).length && Object.keys(b).every(k => Object.hasOwn(a, k) && sameData(a[k], b[k]));
 }
 
-function validateFixture(game: GameState, opening: GameState) {
+export function validateFixture(game: GameState, opening: GameState, playable?: readonly string[]) {
   check(opening.week === 1 && opening.playerCountryId === game.playerCountryId, 'unexpected opening fixture');
   const initial = recoveryState(opening), saved = recoveryState(game);
   const { recovery: _, ...land } = game.strategicLand!;
-  validateSavedGame({ ...game, strategicLand: land }, opening);
-  sameKeys(saved, ['rules', 'countries']);
+  validateSavedGame({ ...game, strategicLand: land }, opening, playable);
+  sameKeys(saved, Object.keys(initial));
+  if (initial.economyFingerprint) check(typeof saved.economyFingerprint === 'string' && /^[a-f0-9]{16}$/.test(saved.economyFingerprint), 'invalid paired fingerprint');
   sameKeys(saved.countries, Object.keys(initial.countries));
   for (const [id, c] of Object.entries(saved.countries)) {
     const first = initial.countries[id], b = first.basis;
@@ -25,6 +26,7 @@ function validateFixture(game: GameState, opening: GameState) {
     sameKeys(c.priorities, Object.keys(first.priorities));
     check(Object.values(c.priorities).every(v => ['First', 'Normal', 'Hold'].includes(v)), 'invalid refit priority');
     const week = natural(c.lastReceiptWeek);
+    check(c.lastRequestId === null || (week > 0 && c.lastRequestId === id + ':' + week), 'invalid settled request identity');
     check(week === game.week - 1 && natural(c.heldWeeks) <= week && natural(c.fundedWeeks) <= Math.min(R.ai.minimumWeeks, week)
       && ((c.policy === 'Hold') === (c.heldWeeks > 0)) && Number.isFinite(c.lastFundedShare)
       && c.lastFundedShare >= 0 && c.lastFundedShare <= 1
@@ -51,7 +53,7 @@ function validateFixture(game: GameState, opening: GameState) {
   }
 }
 
-/** Standalone game-side checkpoint. Real paired economy snapshots are an ENGINE-B acceptance item. */
+/** Standalone game-side fixture checkpoint. Integrated matches use the paired save envelope. */
 export function saveRecoveryFixture(game: GameState, opening: GameState): string {
   validateFixture(game, opening);
   return JSON.stringify(game);
