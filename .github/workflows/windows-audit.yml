@@ -80,7 +80,7 @@ jobs:
         if: ${{ !cancelled() && steps.deps.outcome == 'success' && hashFiles('docs/military/tools/mil00r_adapter_compat.ts') != '' }}
         run: node --experimental-strip-types docs/military/tools/mil00r_adapter_compat.ts
 
-      - name: Prepare isolated Chromium and serve the ordinary build
+      - name: Prepare isolated Chromium
         id: browser
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         shell: pwsh
@@ -93,25 +93,32 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           "HEARTLAND_PLAYWRIGHT_MODULE=$modulePath" >> $env:GITHUB_ENV
 
-          $stdout = Join-Path $env:RUNNER_TEMP 'heartland-preview.log'
-          $stderr = Join-Path $env:RUNNER_TEMP 'heartland-preview-errors.log'
-          $server = Start-Process -FilePath (Get-Command node.exe).Source -PassThru `
-            -ArgumentList 'node_modules/vite/bin/vite.js','preview','--host','127.0.0.1','--port','4173','--strictPort' `
-            -RedirectStandardOutput $stdout -RedirectStandardError $stderr
-          for ($i = 0; $i -lt 30; $i++) {
-            if ($server.HasExited) { Get-Content $stderr; throw 'Preview exited before the tests.' }
-            try {
-              $response = Invoke-WebRequest 'http://127.0.0.1:4173/heartland/' -TimeoutSec 2
-              if ($response.StatusCode -eq 200) { return }
-            } catch { }
-            Start-Sleep -Seconds 1
+      - name: Run SAVE-01 and GAME-UX-01 against the live preview
+        if: ${{ !cancelled() && steps.browser.outcome == 'success' }}
+        shell: bash
+        run: |
+          node --input-type=module <<'JS'
+          import { spawn } from 'node:child_process';
+          import { once } from 'node:events';
+          import { appendFileSync } from 'node:fs';
+          import { preview } from 'vite';
+
+          const server = await preview({ preview: { host: '127.0.0.1', port: 4173, strictPort: true } });
+          try {
+            for (const [name, script] of [
+              ['SAVE-01', 'scripts/economy/check_save01.cjs'],
+              ['GAME-UX-01', 'scripts/economy/check_game_ux_01.cjs'],
+            ]) {
+              console.log(`::group::${name}`);
+              const child = spawn(process.execPath, ['--experimental-strip-types', script], { stdio: ['ignore', 'inherit', 'inherit'] });
+              const [code, signal] = await once(child, 'close');
+              console.log('::endgroup::');
+              const result = code === 0 ? 'passed' : `failed (${signal ?? code})`;
+              console.log(`${name} on Windows Chromium: ${result}`);
+              appendFileSync(process.env.GITHUB_STEP_SUMMARY, `\n- ${name} on Windows Chromium: ${result}\n`);
+              if (code !== 0) process.exitCode = 1;
+            }
+          } finally {
+            server.httpServer.close();
           }
-          throw 'Preview did not become ready.'
-
-      - name: SAVE-01 in Chromium on Windows
-        if: ${{ !cancelled() && steps.browser.outcome == 'success' }}
-        run: node --experimental-strip-types scripts/economy/check_save01.cjs
-
-      - name: GAME-UX-01 in Chromium on Windows
-        if: ${{ !cancelled() && steps.browser.outcome == 'success' }}
-        run: node --experimental-strip-types scripts/economy/check_game_ux_01.cjs
+          JS
