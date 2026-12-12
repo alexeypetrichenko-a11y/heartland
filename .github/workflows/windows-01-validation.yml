@@ -13,13 +13,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 6c6a642466d491e4eb433e7fea791d97a8c4e5e5
+          ref: 18625ec6fc1dec6788d79753be16e269d9746b88
           persist-credentials: false
 
       - name: Confirm the tested revision
         shell: bash
         run: |
-          test "$(git rev-parse HEAD)" = "6c6a642466d491e4eb433e7fea791d97a8c4e5e5"
+          test "$(git rev-parse HEAD)" = "18625ec6fc1dec6788d79753be16e269d9746b88"
           test "$RUNNER_OS" = Windows
           git rev-parse HEAD
           git ls-files --eol -- scenarios/europe-2023/1.0.0-draft.3/manifest.json public/geography/natural-earth-5.1.1/countries.json public/atlas/physical-v1/hydrology-110m.json
@@ -35,30 +35,30 @@ jobs:
         id: build
         run: npm run build
 
-      - name: Trace focus during the original Chromium test on the ordinary build
+      - name: Verify ordinary distribution and tracked files
         shell: bash
         run: |
-          node --input-type=module <<'JS'
-          import { readFileSync, writeFileSync } from 'node:fs';
-          const path = 'scripts/economy/check_game_ux_01.cjs';
-          const trace = `
-            await page.addInitScript(() => {
-              window.fiscalTrace = [];
-              for (const type of ['focusin','input','keydown','keyup','click']) {
-                document.addEventListener(type, event => {
-                  const input = document.getElementById('fiscal-income');
-                  if (!input || !document.querySelector('.game-meta')) return;
-                  const t = event.target;
-                  if (!t.matches('#fiscal-income,.turn-error,.next-week') && type !== 'keydown') return;
-                  window.fiscalTrace.push([performance.now(), type, t.id || t.className, event.key, input.value, input.ariaInvalid]);
-                }, true);
-              }
-            });`;
-          const code = readFileSync(path, 'utf8');
-          const marker = 'const page = await context.newPage();';
-          if (!code.includes(marker)) throw new Error('Missing context');
-          writeFileSync('scripts/economy/windows-trace.cjs', code.replace(marker, marker + trace).replace('await visibleReport(page, 2);', `try { await visibleReport(page, 2); } catch (error) { console.log(width, 'Week 2 failure', await page.evaluate(() => JSON.stringify({ events: window.fiscalTrace, week: document.querySelector('.game-meta dd')?.textContent, alert: document.querySelector('.turn-error')?.textContent }))); throw error; }`));
-          JS
+          test -f dist/index.html
+          test ! -e dist/review
+          test ! -e dist-world04.local
+          test ! -e dist-mil00r.local
+          git diff --exit-code --stat HEAD
+      - name: Game, UI and geography tests
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
+        run: npm test
+
+      - name: Economy type checks
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
+        run: npm --prefix economy-engine run typecheck
+
+      - name: Economy tests
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
+        run: npm --prefix economy-engine test
+
+      - name: Long economy tests
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
+        run: npm --prefix economy-engine run test:long
+
       - name: Prepare isolated Chromium
         id: browser
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
@@ -72,7 +72,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           "HEARTLAND_PLAYWRIGHT_MODULE=$modulePath" >> $env:GITHUB_ENV
 
-      - name: Observe GAME-UX-01 without retries or changes to its assertions
+      - name: Run SAVE-01 and GAME-UX-01 against the live preview
         if: ${{ !cancelled() && steps.browser.outcome == 'success' }}
         shell: bash
         run: |
@@ -85,7 +85,8 @@ jobs:
           const server = await preview({ preview: { host: '127.0.0.1', port: 4173, strictPort: true } });
           try {
             for (const [name, script] of [
-              ...Array.from({ length: 5 }, (_, i) => ['GAME-UX-01 sample ' + (i + 1), 'scripts/economy/windows-trace.cjs']),
+              ['SAVE-01', 'scripts/economy/check_save01.cjs'],
+              ...Array.from({ length: 5 }, (_, i) => ['GAME-UX-01 sample ' + (i + 1), 'scripts/economy/check_game_ux_01.cjs']),
             ]) {
               console.log(`::group::${name}`);
               const child = spawn(process.execPath, ['--experimental-strip-types', script], { stdio: ['ignore', 'inherit', 'inherit'] });
@@ -101,15 +102,29 @@ jobs:
           }
           JS
 
-  baseline:
-    runs-on: ubuntu-latest
+  adapter:
+    name: Unpatched adapter on ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 6c6a642466d491e4eb433e7fea791d97a8c4e5e5
+          ref: 18625ec6fc1dec6788d79753be16e269d9746b88
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - run: node --experimental-strip-types docs/military/tools/mil00r_adapter_compat.ts
+      - name: Confirm checkout and exercise a path with spaces and a hash
+        shell: bash
+        run: |
+          test "$(git rev-parse HEAD)" = "18625ec6fc1dec6788d79753be16e269d9746b88"
+          special="$RUNNER_TEMP/test path #1"
+          mkdir -p "$special"
+          git archive HEAD | tar -xf - -C "$special"
+          node --experimental-strip-types docs/military/tools/mil00r_adapter_compat.ts --root "$special" --only 'normal supply'
+      - name: Report all adapter checks and propagate any D1 failure
+        run: node --experimental-strip-types docs/military/tools/mil00r_adapter_compat.ts
