@@ -119,9 +119,16 @@ async function check(browser, width, height) {
     assert.equal(await week(page).textContent(), 'Week 2');
     assert.equal(await input(page, 'income').inputValue(), '81');
 
+    // The rejection moves focus on the next animation frame. A visible alert
+    // alone does not mean the field is ready for Playwright's Delete key.
+    await page.locator('.turn-error[role="alert"]:focus').filter({ hasText: 'Week not advanced' }).waitFor();
     await input(page, 'income').fill('');
+    assert.equal(await input(page, 'income').inputValue(), '');
+    assert.equal(await input(page, 'income').getAttribute('aria-invalid'), null);
+    assert.equal(await input(page, 'income').getAttribute('data-pending'), null);
     await press(button(page, 'Next week'));
     await visibleReport(page, 2);
+    assert.equal(await week(page).textContent(), 'Week 3');
     assert.equal(await changed.count(), 0);
     await press(summary(page, 'Fiscal policy after this week'));
     await report(page).getByText('23.175%', { exact: true }).waitFor();
@@ -154,9 +161,19 @@ async function check(browser, width, height) {
       const region = page.locator('#region-more-details');
       await region.getByText('Amber Plain', { exact: true }).waitFor();
       await region.getByText('Alden', { exact: true }).waitFor();
+    } else if (width >= 900) {
+      await page.getByRole('status').filter({ hasText: 'Saved locally · Week 3' }).waitFor();
+      await page.reload();
+      await button(page, 'Resume game').press('Enter');
+      await week(page).filter({ hasText: /^Week 3$/ }).waitFor();
+      await press(button(page, 'Scenario menu'));
+      await button(page, 'Open weekly report').press('Enter');
+      await visibleReport(page, 2);
+      assert.equal(await summary(page, 'Recent reports').count(), 0, 'only the latest report survives reload');
+      await fit(page);
     }
     assert.deepEqual(errors, []);
-    console.log(`PASS ${width}×${height}: report, details, fiscal feedback, rejection and recent weeks${full ? ', battle, diplomacy, occupation and reload' : ''}`);
+    console.log(`PASS ${width}×${height}: report, details, fiscal feedback, rejection and recent weeks${full ? ', battle, diplomacy, occupation and reload' : width >= 900 ? ', keyboard resume and reload' : ''}`);
   } finally {
     await context.close();
   }
@@ -217,7 +234,7 @@ async function defeat(browser) {
 (async () => {
   const browser = await chromium.launch();
   try {
-    for (const [width, height] of [[320, 568], [390, 844], [844, 390], [1440, 900]]) await check(browser, width, height);
+    for (const [width, height] of [[320, 568], [390, 844], [844, 390], [1440, 900], [1366, 768], [1920, 1080]]) await check(browser, width, height);
     await defeat(browser);
   } finally {
     await browser.close();
