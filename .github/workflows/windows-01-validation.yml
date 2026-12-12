@@ -1,0 +1,104 @@
+name: WINDOWS-01 validation
+on:
+  push:
+    branches: ['heartland/windows-01-runs']
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 6c6a642466d491e4eb433e7fea791d97a8c4e5e5
+          persist-credentials: false
+
+      - name: Confirm the tested revision
+        shell: bash
+        run: |
+          test "$(git rev-parse HEAD)" = "6c6a642466d491e4eb433e7fea791d97a8c4e5e5"
+          test "$RUNNER_OS" = Windows
+          git rev-parse HEAD
+          git ls-files --eol -- scenarios/europe-2023/1.0.0-draft.3/manifest.json public/geography/natural-earth-5.1.1/countries.json public/atlas/physical-v1/hydrology-110m.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Install locked game dependencies
+        id: deps
+        run: npm ci
+
+      - name: Build the ordinary game
+        id: build
+        run: npm run build
+
+      - name: Trace focus during the original Chromium test on the ordinary build
+        shell: bash
+        run: |
+          node --input-type=module <<'JS'
+          import { readFileSync, writeFileSync } from 'node:fs';
+          const path = 'scripts/economy/check_game_ux_01.cjs';
+          const trace = `
+            page.on('console', line => {
+              if (line.text().startsWith('fiscal-event')) console.log(width, line.text());
+            });
+            await page.addInitScript(() => {
+              for (const type of ['focusin','input','keydown','keyup','click']) {
+                document.addEventListener(type, event => {
+                  const input = document.getElementById('fiscal-income');
+                  if (!input || !document.querySelector('.game-meta')) return;
+                  const t = event.target;
+                  if (!t.matches('#fiscal-income,.turn-error,.next-week') && type !== 'keydown') return;
+                  console.log('fiscal-event', performance.now(), type, t.id || t.className, event.key || '', 'income', JSON.stringify(input.value), 'invalid', input.ariaInvalid);
+                }, true);
+              }
+            });`;
+          const code = readFileSync(path, 'utf8');
+          const marker = 'const page = await context.newPage();';
+          if (!code.includes(marker)) throw new Error('Missing context');
+          writeFileSync('scripts/economy/windows-trace.cjs', code.replace(marker, marker + trace));
+          JS
+      - name: Prepare isolated Chromium
+        id: browser
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        shell: pwsh
+        run: |
+          $tools = Join-Path $env:RUNNER_TEMP 'heartland-playwright'
+          npm install --prefix $tools --no-save --ignore-scripts --no-audit --no-fund playwright@1.66.0
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $modulePath = Join-Path $tools 'node_modules/playwright'
+          node (Join-Path $modulePath 'cli.js') install chromium
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          "HEARTLAND_PLAYWRIGHT_MODULE=$modulePath" >> $env:GITHUB_ENV
+
+      - name: Observe GAME-UX-01 without retries or changes to its assertions
+        if: ${{ !cancelled() && steps.browser.outcome == 'success' }}
+        shell: bash
+        run: |
+          node --input-type=module <<'JS'
+          import { spawn } from 'node:child_process';
+          import { once } from 'node:events';
+          import { appendFileSync } from 'node:fs';
+          import { preview } from 'vite';
+
+          const server = await preview({ preview: { host: '127.0.0.1', port: 4173, strictPort: true } });
+          try {
+            for (const [name, script] of [
+              ['GAME-UX-01', 'scripts/economy/windows-trace.cjs'],
+            ]) {
+              console.log(`::group::${name}`);
+              const child = spawn(process.execPath, ['--experimental-strip-types', script], { stdio: ['ignore', 'inherit', 'inherit'] });
+              const [code, signal] = await once(child, 'close');
+              console.log('::endgroup::');
+              const result = code === 0 ? 'passed' : `failed (${signal ?? code})`;
+              console.log(`${name} on Windows Chromium: ${result}`);
+              appendFileSync(process.env.GITHUB_STEP_SUMMARY, `\n- ${name} on Windows Chromium: ${result}\n`);
+              if (code !== 0) process.exitCode = 1;
+            }
+          } finally {
+            server.httpServer.close();
+          }
+          JS
