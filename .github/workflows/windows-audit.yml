@@ -1,0 +1,117 @@
+name: Heartland Windows audit
+run-name: Windows audit · ${{ inputs.revision || github.ref_name }}
+
+on:
+  push:
+    branches: ['heartland/windows/**']
+  workflow_dispatch:
+    inputs:
+      revision:
+        description: Full Git commit SHA to test
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - name: Select the requested commit
+        id: target
+        shell: bash
+        env:
+          REQUESTED: ${{ inputs.revision || github.ref_name }}
+        run: |
+          revision="${REQUESTED#heartland/windows/}"
+          if [[ ! "$revision" =~ ^[0-9a-f]{40}$ ]]; then
+            echo 'Expected a full Git commit SHA.' >&2
+            exit 1
+          fi
+          echo "sha=$revision" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.target.outputs.sha }}
+          persist-credentials: false
+
+      - name: Record the Windows runner and verify the checkout
+        shell: bash
+        env:
+          EXPECTED: ${{ steps.target.outputs.sha }}
+        run: |
+          actual=$(git rev-parse HEAD)
+          test "$actual" = "$EXPECTED"
+          test "$RUNNER_OS" = Windows
+          printf 'Tested commit `%s` on %s (%s).\n' "$actual" "$RUNNER_OS" "$RUNNER_ARCH" | tee -a "$GITHUB_STEP_SUMMARY"
+          git ls-files --eol -- scenarios/europe-2023/1.0.0-draft.3/manifest.json
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Install locked game dependencies
+        id: deps
+        run: npm ci
+
+      - name: Build the ordinary game
+        id: build
+        run: npm run build
+
+      - name: Game, UI and geography tests
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
+        run: npm test
+
+      - name: Economy type checks
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
+        run: npm --prefix economy-engine run typecheck
+
+      - name: Economy tests
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
+        run: npm --prefix economy-engine test
+
+      - name: Long economy tests
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
+        run: npm --prefix economy-engine run test:long
+
+      - name: Recovery adapter compatibility
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' && hashFiles('docs/military/tools/mil00r_adapter_compat.ts') != '' }}
+        run: node --experimental-strip-types docs/military/tools/mil00r_adapter_compat.ts
+
+      - name: Prepare isolated Chromium and serve the ordinary build
+        id: browser
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        shell: pwsh
+        run: |
+          $tools = Join-Path $env:RUNNER_TEMP 'heartland-playwright'
+          npm install --prefix $tools --no-save --ignore-scripts --no-audit --no-fund playwright@1.66.0
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $modulePath = Join-Path $tools 'node_modules/playwright'
+          node (Join-Path $modulePath 'cli.js') install chromium
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          "HEARTLAND_PLAYWRIGHT_MODULE=$modulePath" >> $env:GITHUB_ENV
+
+          $stdout = Join-Path $env:RUNNER_TEMP 'heartland-preview.log'
+          $stderr = Join-Path $env:RUNNER_TEMP 'heartland-preview-errors.log'
+          $server = Start-Process -FilePath (Get-Command node.exe).Source -PassThru `
+            -ArgumentList 'node_modules/vite/bin/vite.js','preview','--host','127.0.0.1','--port','4173','--strictPort' `
+            -RedirectStandardOutput $stdout -RedirectStandardError $stderr
+          for ($i = 0; $i -lt 30; $i++) {
+            if ($server.HasExited) { Get-Content $stderr; throw 'Preview exited before the tests.' }
+            try {
+              $response = Invoke-WebRequest 'http://127.0.0.1:4173/heartland/' -TimeoutSec 2
+              if ($response.StatusCode -eq 200) { return }
+            } catch { }
+            Start-Sleep -Seconds 1
+          }
+          throw 'Preview did not become ready.'
+
+      - name: SAVE-01 in Chromium on Windows
+        if: ${{ !cancelled() && steps.browser.outcome == 'success' }}
+        run: node --experimental-strip-types scripts/economy/check_save01.cjs
+
+      - name: GAME-UX-01 in Chromium on Windows
+        if: ${{ !cancelled() && steps.browser.outcome == 'success' }}
+        run: node --experimental-strip-types scripts/economy/check_game_ux_01.cjs
