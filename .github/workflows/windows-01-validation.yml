@@ -42,24 +42,22 @@ jobs:
           import { readFileSync, writeFileSync } from 'node:fs';
           const path = 'scripts/economy/check_game_ux_01.cjs';
           const trace = `
-            page.on('console', line => {
-              if (line.text().startsWith('fiscal-event')) console.log(width, line.text());
-            });
             await page.addInitScript(() => {
+              window.fiscalTrace = [];
               for (const type of ['focusin','input','keydown','keyup','click']) {
                 document.addEventListener(type, event => {
                   const input = document.getElementById('fiscal-income');
                   if (!input || !document.querySelector('.game-meta')) return;
                   const t = event.target;
                   if (!t.matches('#fiscal-income,.turn-error,.next-week') && type !== 'keydown') return;
-                  console.log('fiscal-event', performance.now(), type, t.id || t.className, event.key || '', 'income', JSON.stringify(input.value), 'invalid', input.ariaInvalid);
+                  window.fiscalTrace.push([performance.now(), type, t.id || t.className, event.key, input.value, input.ariaInvalid]);
                 }, true);
               }
             });`;
           const code = readFileSync(path, 'utf8');
           const marker = 'const page = await context.newPage();';
           if (!code.includes(marker)) throw new Error('Missing context');
-          writeFileSync('scripts/economy/windows-trace.cjs', code.replace(marker, marker + trace));
+          writeFileSync('scripts/economy/windows-trace.cjs', code.replace(marker, marker + trace).replace('await visibleReport(page, 2);', `try { await visibleReport(page, 2); } catch (error) { console.log(width, 'Week 2 failure', await page.evaluate(() => JSON.stringify({ events: window.fiscalTrace, week: document.querySelector('.game-meta dd')?.textContent, alert: document.querySelector('.turn-error')?.textContent }))); throw error; }`));
           JS
       - name: Prepare isolated Chromium
         id: browser
@@ -87,7 +85,7 @@ jobs:
           const server = await preview({ preview: { host: '127.0.0.1', port: 4173, strictPort: true } });
           try {
             for (const [name, script] of [
-              ['GAME-UX-01', 'scripts/economy/windows-trace.cjs'],
+              ...Array.from({ length: 5 }, (_, i) => ['GAME-UX-01 sample ' + (i + 1), 'scripts/economy/windows-trace.cjs']),
             ]) {
               console.log(`::group::${name}`);
               const child = spawn(process.execPath, ['--experimental-strip-types', script], { stdio: ['ignore', 'inherit', 'inherit'] });
@@ -102,3 +100,16 @@ jobs:
             server.httpServer.close();
           }
           JS
+
+  baseline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 6c6a642466d491e4eb433e7fea791d97a8c4e5e5
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node --experimental-strip-types docs/military/tools/mil00r_adapter_compat.ts
