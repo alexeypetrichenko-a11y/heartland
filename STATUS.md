@@ -5,9 +5,7 @@
 
 ## Windows validation for pull requests
 
-The proposed [Heartland Windows workflow](.github/workflows/windows-pr.yml) targets the exact head commit of PRs to `main` on opening, reopening and new pushes. It checks the game, economy, adapter and ordinary browser build independently. A failing check remains visible even when the others pass. No changes from other pending PRs are applied to the checkout.
-
-After integration, use **Actions → Heartland Windows → Run workflow** to check an existing revision without editing YAML. Select the workflow on `main` and supply the full 40-character lowercase commit SHA. Leaving it blank tests the selected ref. The four job summaries identify the actual SHA. These checks do not deploy, approve or merge changes.
+A single [Heartland Windows workflow](.github/workflows/windows-pr.yml) checks the exact PR head automatically and supports on-demand checks by full commit SHA. The four independent jobs cover the game, economy, adapter and ordinary browser build. Review the tested SHA in each summary. One-off audits are reported separately from PR checks. No deployment, approval or merge is performed. [Triggers, evidence and limits](docs/windows-validation.md)
 
 ## Verified existing scaffold
 
@@ -474,6 +472,10 @@ Historical first implementation/validation follows. The physical-iPhone-feedback
 - Each versioned save contains the complete game, the engine's serialized session and staged military, diplomatic and fiscal drafts. Restore checks the week, player country, territorial control and game-ending state. A single transaction protects the previous save during interrupted or failed writes.
 - The game suite passed 150 tests, the engine suite passed 190 tests and the 10,000-week stress check, and the production build passed. Chromium production tests verified refresh, browser reopen, game and draft resumption, interrupted writes, storage failures and stale-tab protection at iPhone portrait and landscape sizes.
 - Merged into main in [PR #28](https://github.com/alexeypetrichenko-a11y/heartland/pull/28). [Save format, browser limits and manual iPhone checks](docs/saves/SAVE-01.md)
+
+## WINDOWS-01 — Windows test compatibility
+
+The Windows checks preserve the bytes of verified map and draft.3 assets and use file URLs for dynamic Node imports. The ordinary Chromium report test covers 1366×768 and 1920×1080 with keyboard resume after reload. Both fiscal rejection checks wait for the game's scheduled focus change before editing again. The separate D1 adapter discrepancy remains MIL-00R-ENGINE-B work.
 
 ## GAME-UX-01 — Weekly turn report
 

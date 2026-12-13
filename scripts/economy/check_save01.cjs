@@ -145,7 +145,12 @@ async function portrait(profile) {
     await tap(page, 'Next week');
     await page.getByRole('alert').filter({ hasText: /Tax rate.*Week not advanced/ }).waitFor();
     assert.equal(await slot(page), rejected.record, 'refusal leaves the whole checkpoint unchanged');
+    // Wait for the scheduled rejection focus before editing the preserved draft.
+    await page.locator('.turn-error[role="alert"]:focus').filter({ hasText: 'Week not advanced' }).waitFor();
     await income(page).fill('23,175');
+    assert.equal(await income(page).inputValue(), '23,175');
+    assert.equal(await income(page).getAttribute('aria-invalid'), null);
+    assert.equal(await income(page).getAttribute('data-pending'), 'true');
     for (const n of [2, 3, 4]) {
       await tap(page, 'Next week');
       await weekIs(page, n);

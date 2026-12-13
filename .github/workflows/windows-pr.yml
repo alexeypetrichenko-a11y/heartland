@@ -1,10 +1,12 @@
 name: Heartland Windows
-run-name: Windows · ${{ github.event.pull_request.head.sha || inputs.revision || github.sha }}
+run-name: Windows · ${{ github.event.pull_request.head.sha || inputs.revision || (github.event_name == 'push' && github.ref_name) || github.sha }}
 
 on:
   pull_request:
     branches: [main]
     types: [opened, synchronize, reopened]
+  push:
+    branches: ['heartland/windows/**']
   workflow_dispatch:
     inputs:
       revision:
@@ -22,23 +24,40 @@ concurrency:
 
 jobs:
   validate:
-    name: Windows / ${{ matrix.suite }}
+    if: github.event_name != 'push' || !github.event.deleted
+    name: ${{ github.event_name == 'pull_request' && 'Windows' || 'Windows audit' }} / ${{ matrix.suite }}
     runs-on: windows-latest
     timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
         suite: [game, economy, adapter, browser]
-    env:
-      REVISION: ${{ github.event.pull_request.head.sha || inputs.revision || github.sha }}
     steps:
-      - name: Require an exact revision
+      - name: Select and validate the target SHA
+        id: target
         shell: bash
+        env:
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          REQUESTED: ${{ inputs.revision }}
         run: |
-          if [[ ! "$REVISION" =~ ^[0-9a-f]{40}$ ]]; then
+          case "$GITHUB_EVENT_NAME" in
+            pull_request) revision="$PR_HEAD" ;;
+            workflow_dispatch) revision="${REQUESTED:-$GITHUB_SHA}" ;;
+            push)
+              # A separate label permits a fresh run without moving an existing audit ref.
+              if [[ ! "$GITHUB_REF_NAME" =~ ^heartland/windows/([a-zA-Z0-9_-]{1,48}/)?([0-9a-f]{40})$ ]]; then
+                echo 'Expected heartland/windows/[label/]<full SHA>.' >&2
+                exit 1
+              fi
+              revision="${BASH_REMATCH[2]}"
+              ;;
+            *) exit 1 ;;
+          esac
+          if [[ ! "$revision" =~ ^[0-9a-f]{40}$ ]]; then
             echo 'Expected a full lowercase commit SHA.' >&2
             exit 1
           fi
+          echo "sha=$revision" >> "$GITHUB_OUTPUT"
 
       # Keep the byte lengths and digests of the tracked scenario data intact.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -47,21 +66,39 @@ jobs:
           GIT_CONFIG_KEY_0: core.autocrlf
           GIT_CONFIG_VALUE_0: 'false'
         with:
-          ref: ${{ env.REVISION }}
+          ref: ${{ steps.target.outputs.sha }}
           persist-credentials: false
 
       - name: Verify the unmodified checkout
         shell: bash
+        env:
+          EXPECTED: ${{ steps.target.outputs.sha }}
+          WORKFLOW_SHA: ${{ github.workflow_sha }}
         run: |
+          actual=$(git rev-parse HEAD)
           test "$RUNNER_OS" = Windows
-          test "$(git rev-parse HEAD)" = "$REVISION"
+          test "$actual" = "$EXPECTED"
           git diff --exit-code HEAD --stat
-          echo "Windows ($RUNNER_ARCH) · commit $REVISION" >> "$GITHUB_STEP_SUMMARY"
+          git ls-files --eol -- scenarios/europe-2023/1.0.0-draft.3/manifest.json
+          printf 'Windows (%s) · %s · tested `%s` · workflow `%s` · event `%s`\n' \
+            "$RUNNER_ARCH" "$GITHUB_EVENT_NAME" "$actual" "$WORKFLOW_SHA" "$GITHUB_SHA" | tee -a "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'
           package-manager-cache: false
+
+      - name: Install the standalone engine toolchain when supplied by the target
+        if: matrix.suite == 'economy'
+        shell: bash
+        run: |
+          if [[ -f economy-engine/package-lock.json ]]; then
+            npm --prefix economy-engine ci
+            test -f economy-engine/node_modules/.bin/tsc
+            echo 'Engine dependencies installed from the engine lockfile.' | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            echo 'No engine lockfile on this revision. Standalone install unverified. Using the game toolchain.' | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
 
       - name: Install locked game dependencies
         id: deps
@@ -100,6 +137,14 @@ jobs:
           test ! -e dist/review
           test ! -e dist-world04.local
           test ! -e dist-mil00r.local
+          python - <<'PY'
+          from pathlib import Path
+          from runpy import run_path
+          lib = run_path('scripts/economy/audit_world04_artifact.py')
+          restricted = {lib['digest'](p) for root in ('scenarios', 'docs/world')
+                        for p in Path(root).rglob('*') if p.is_file()}
+          lib['audit'](Path('dist'), False, restricted)
+          PY
 
       - name: Prepare isolated Chromium
         if: matrix.suite == 'browser'
@@ -142,3 +187,7 @@ jobs:
             server.httpServer.close();
           }
           JS
+
+      - name: Check that validation did not change tracked files
+        if: "!cancelled() && steps.deps.outcome == 'success'"
+        run: git diff --exit-code HEAD --stat
