@@ -1,4 +1,4 @@
-import { isMission, replay, roles, select, verifyReview } from './queue.mjs'
+import { activation, isMission, replay, roles, select, verifyReview } from './queue.mjs'
 import { pathToFileURL } from 'node:url'
 
 function github(repo, token) {
@@ -39,10 +39,11 @@ export async function snapshot(get, options) {
     }
     tasks.push(task)
   }
-  return select(tasks)
+  return select(tasks, options)
 }
 
 export function holds(queue, number, run, lease, now) {
+  if (!queue.window || now < queue.window.start || now >= queue.window.until) return false
   const task = queue.tasks.find(t => t.number === number)
   return queue.active.length === 1 && queue.active[0] === number &&
     task?.lease?.run === run && task.lease.id === lease && task.lease.until > now
@@ -50,10 +51,11 @@ export function holds(queue, number, run, lease, now) {
 
 // Only fixed strings, generated hashes and numeric identifiers reach Actions logs.
 export function summary(queue, configured, wake = false) {
-  if (wake && (!configured || queue.next === null)) return ''
+  if (wake && (!configured || !queue.window || queue.next === null)) return ''
   const lines = [
     '# Heartland queue',
-    configured ? 'Separate roles configured' : 'DISABLED — configure distinct approver and worker IDs',
+    configured ? 'Separate roles configured' : 'Configure distinct approver and worker IDs',
+    queue.window ? 'Window ends ' + new Date(queue.window.until).toISOString() : 'DISABLED — read only',
     'Next: ' + (queue.next ?? 'none') + ' | Active: ' + (queue.active.join(', ') || 'none'),
     '',
     'Issue | Status | Revision | Approval ID | Stop ID | Lease ID | PR | Ignored comment IDs',
@@ -68,8 +70,13 @@ export function summary(queue, configured, wake = false) {
 async function main([mode, number, run, lease], env) {
   const repo = env.GITHUB_REPOSITORY
   const config = roles(env.HEARTLAND_APPROVERS, env.HEARTLAND_WORKER)
+  const options = { repo, config, enabled: env.HEARTLAND_QUEUE_ENABLED, activatedAt: env.HEARTLAND_ACTIVATED_AT }
+  if (!activation(options)) {
+    if (mode === '--wake') return
+    if (mode === '--verify') throw Error('Queue disabled. Stop work.')
+  }
   const get = github(repo, env.GITHUB_TOKEN)
-  const queue = await snapshot(get, { repo, config })
+  const queue = await snapshot(get, options)
   if (mode === '--summary' || mode === '--wake') {
     const report = summary(queue, config, mode === '--wake')
     if (report) console.log(report)

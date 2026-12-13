@@ -12,9 +12,18 @@ lancé automatiquement, ni clé externe, ni fusion par l’agent. Une
 exécution distante doit être déclenchée pour faire avancer les travaux. L’agent
 s’arrête à la PR, même si tous les tests réussissent.
 
-## Mise en service par l’équipe
+## Consultation et autorisation
 
-1. Après revue et fusion humaines, choisir des comptes GitHub distincts. Dans les
+**État initial désactivé.** La [proposition d’activation et d’arrêt](mission-queue-activation.md)
+décrit les conditions de mise en service. La fusion seule n’autorise rien. La
+consultation manuelle reste disponible sur `main` via **Run workflow**, ou sur
+la machine distante via `--summary` et `--json`. En mode désactivé, `next` vaut
+`null`, `active` reste vide et `--verify` refuse tout bail.
+
+Les points suivants sont des prérequis à faire valider par l’équipe avant tout
+essai réel.
+
+1. Après accord de l’équipe, choisir des comptes GitHub distincts. Dans les
    variables Actions du dépôt, définir `HEARTLAND_APPROVERS` (identifiants
    numériques des humains autorisés, séparés par des virgules) et
    `HEARTLAND_WORKER` (un identifiant numérique distinct, associé au seul agent
@@ -33,6 +42,13 @@ s’arrête à la PR, même si tous les tests réussissent.
 3. Protéger `main` côté GitHub et exiger une revue indépendante sans contournement
    par l’exécutant. La file ne change aucun paramètre du dépôt. Sa validation
    logique ne retire aucun droit GitHub à un compte partagé ou administrateur.
+4. Après autorisation explicite de l’essai, l’équipe ouvre une session avec
+   `HEARTLAND_ACTIVATED_AT` (début UTC au format `AAAA-MM-JJThh:mm:ssZ`) puis
+   `HEARTLAND_QUEUE_ENABLED` égal à `true`. Le planificateur et son exécuteur
+   distant de confiance doivent relire la configuration contrôlée par l’équipe
+   avant chaque action. La session expire au bout de 24 h au plus. Toute nouvelle
+   session exige un nouveau début et une nouvelle décision humaine sur le travail
+   à entreprendre. Ne jamais réutiliser l’horodatage d’une session interrompue.
 
 ## Proposer et autoriser
 
@@ -51,7 +67,7 @@ Les dépendances sont les numéros d’autres missions du dépôt.
 ```
 
 Ouvrir le résumé **Actions → Heartland mission queue**, puis comparer le contenu
-de l’issue à ce qu’on souhaite autoriser. Un humain de la liste approuve par un
+de l’issue à ce qu’on souhaite autoriser. Pendant la session, un humain de la liste approuve par un
 nouveau commentaire en remplaçant REVISION par l’empreinte affichée.
 
 ```text
@@ -163,13 +179,18 @@ Si la PR précédente a déjà été fusionnée, la mission reste bloquée pour 
 humain. Vérifier ce qui a réellement été intégré avant de reformuler la mission
 ou les dépendances concernées et de les faire approuver à nouveau.
 
-Les événements d’issue, les commandes et le lancement manuel sur `main` donnent
-un résumé complet. Sur un dépôt public où les deux variables d’identité sont
-renseignées, GitHub Actions relit aussi la file après chaque push sur `main` et
-à la minute 23 de chaque heure (UTC). Ces lectures détectent les fusions et les
-expirations de bail sans nouveau commentaire. Le mode `--wake` reste silencieux
-sans mission disponible. Il n’engage ni agent ni écriture. L’horaire est indicatif.
-Pour connaître l’état actuel, relire la file avant toute action.
+Pour reprendre une mission approuvée avant la session, revoir sa mémoire puis
+publier `stop` et `retry` avec les identifiants courants. Si un arrêt est déjà
+enregistré, le citer dans `retry`. Les preuves historiques et les PR en revue
+restent consultables.
+
+Le lancement manuel sur `main` produit un résumé. Sur un dépôt public avec les
+deux identités, le début de session et l’interrupteur actif, les événements
+d’issue et les commandes donnent aussi un résumé. Après un push sur `main` et à
+la minute 23 de chaque heure (UTC), `--wake` vérifie les fusions et expirations.
+Il reste silencieux en l’absence de mission disponible ou hors session. Il ne
+lance aucun agent. L’horaire est indicatif. À la fin de la session, remettre
+l’interrupteur à `false` pour éviter tout démarrage de job automatique.
 Le planificateur n’écrit jamais dans GitHub. Les baux protègent des agents
 coopératifs et ne constituent pas une transaction GitHub. Les commentaires
 peuvent être supprimés ou modifiés. Toute altération suspecte impose une revue.

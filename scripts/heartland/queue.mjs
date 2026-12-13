@@ -13,6 +13,18 @@ export function roles(approvers = '', worker = '') {
   return { ids, executor }
 }
 
+// Approval of a mission and activation of the queue are separate decisions.
+// An administrator must explicitly open a new UTC window. Never renew it here.
+export function activation({ config, enabled, activatedAt, now = Date.now() }) {
+  if (!config || enabled !== 'true' || typeof activatedAt !== 'string' || activatedAt.length !== 20) return null
+  const start = Date.parse(activatedAt)
+  if (!Number.isFinite(start) || new Date(start).toISOString().replace('.000Z', 'Z') !== activatedAt) {
+    return null
+  }
+  const until = start + 24 * 60 * 60 * 1000
+  return now >= start && now < until ? { start, until } : null
+}
+
 export function isMission(issue) {
   return !issue.pull_request && issue.title?.startsWith('[Mission] ')
 }
@@ -57,6 +69,7 @@ function expire(task, now) {
 function approve(task, event) {
   task.status = 'APPROVED'
   task.approval = event.id
+  task.approvedAt = Date.parse(event.created_at)
   task.attempts = task.failures = 0
   delete task.reason
   delete task.stop
@@ -172,8 +185,8 @@ export function verifyReview(task, pr, { repo, config }) {
   return task
 }
 
-export function select(tasks) {
-  const byId = new Map(tasks.map(t => [t.number, t]))
+export function select(tasks, options = {}) {
+  const window = activation(options)
   const satisfied = new Set()
   // Fixed point excludes missing dependencies and cycles, even through merged tasks.
   for (let size = -1; size !== satisfied.size;) {
@@ -188,9 +201,16 @@ export function select(tasks) {
     if (!task.spec || ['BACKLOG', 'BLOCKED'].includes(task.status)) continue
     const missing = task.spec.dependsOn.filter(n => !satisfied.has(n))
     if (missing.length) block(task, 'Unresolved dependencies: ' + missing.join(', '))
+    // Keep past evidence and review results. Never inherit running work across sessions.
+    if (!window && task.lease) block(task, 'Queue disabled. Lease cannot be used')
+    if (window && (task.lease || task.status === 'APPROVED') &&
+        !(task.approvedAt >= window.start && task.approvedAt < window.until)) {
+      block(task, 'Previous session. Request human stop and retry in this session')
+    }
   }
+  if (!window) return { window: null, active: [], next: null, tasks }
   const active = tasks.filter(t => t.lease)
   const ready = tasks.filter(t => t.status === 'APPROVED')
     .sort((a, b) => a.spec.priority - b.spec.priority || a.number - b.number)
-  return { active: active.map(t => t.number), next: active.length ? null : ready[0]?.number ?? null, tasks }
+  return { window, active: active.map(t => t.number), next: active.length ? null : ready[0]?.number ?? null, tasks }
 }

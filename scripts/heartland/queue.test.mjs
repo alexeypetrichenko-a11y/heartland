@@ -1,6 +1,8 @@
 import test from 'node:test'
+import { spawnSync } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
 import assert from 'node:assert/strict'
-import { replay, roles, select, verifyReview } from './queue.mjs'
+import { activation, replay, roles, select, verifyReview } from './queue.mjs'
 import { holds, snapshot, summary } from './snapshot.mjs'
 
 const repo = 'example/heartland'
@@ -9,7 +11,8 @@ const worker = 202
 const run = 'worker-job-0001'
 const config = roles(String(human), String(worker))
 const now = Date.parse('2026-01-01T00:00:00Z')
-const options = { repo, config, now }
+const activatedAt = '2026-01-01T00:00:00Z'
+const options = { repo, config, now, enabled: 'true', activatedAt }
 const commit = 'a'.repeat(40)
 const fixed = 'b'.repeat(40)
 const lease = 2
@@ -71,17 +74,17 @@ test('highest priority, stable tie break, blocked dependencies, cycles and indep
   const tasks = [issue(1, { priority: 0, dependsOn: [99] }), issue(5, { dependsOn: [6] }),
     issue(6, { dependsOn: [5] }), issue(9, { priority: 3 }), issue(8), issue(7)]
     .map(t => replay(t, [approval(t)], options))
-  assert.equal(select(tasks).next, 7)
+  assert.equal(select(tasks, options).next, 7)
   assert.deepEqual(tasks.slice(0, 3).map(t => t.status), ['BLOCKED', 'BLOCKED', 'BLOCKED'])
   const blocked = read([...start, event(4, { op: 'block', lease, reason: 'Missing scope' })])
   assert.equal(blocked.reason, 'Missing scope')
-  assert.equal(select([blocked, tasks[3]]).next, 9)
+  assert.equal(select([blocked, tasks[3]], options).next, 9)
 })
 
 test('only the first concurrent claim is valid. An active lease suspends further work', () => {
   const other = event(3, { op: 'claim', approval: 1, run: 'other-job-002' })
   const task = read([other, claim, approve, claim])
-  const queue = select([task, replay(issue(2), [approval(issue(2))], options)])
+  const queue = select([task, replay(issue(2), [approval(issue(2))], options)], options)
   assert.equal(queue.next, null)
   assert.equal(holds(queue, 1, run, lease, now), true)
   assert.equal(holds(queue, 1, run, lease, now + 2 * hour), false)
@@ -93,7 +96,7 @@ test('after interruption resume the last checkpoint. Fence stale leases and boun
   const expired = read(events, now + 2 * hour)
   assert.equal(expired.memory.next, 'Run tests')
   assert.equal(expired.commit, commit)
-  assert.equal(select([expired]).next, 1)
+  assert.equal(select([expired], options).next, 1)
   const second = event(5, { op: 'claim', approval: 1, run: 'worker-job-0002' }, worker, now + 2 * hour)
   const stale = event(6, { op: 'block', lease, reason: 'Late event' }, worker, now + 2 * hour)
   const resumed = read([...events, second, stale], now + 2 * hour)
@@ -138,7 +141,7 @@ test('review does not reopen. Only a verified human merge of the tested head rel
     [{ ...merged, merged_by: { type: 'User', id: worker } }, 'BLOCKED']]) {
     const task = verifyReview(read([...ready, { ...claim, id: 7 }]), actual, options)
     assert.equal(task.status, status)
-    assert.equal(select([task, replay(dependent, [approval(dependent)], options)]).next,
+    assert.equal(select([task, replay(dependent, [approval(dependent)], options)], options).next,
       status === 'COMPLETED' ? 2 : null)
   }
 })
@@ -208,4 +211,66 @@ test('retries bind the latest stop and approval and never revive a merged PR or 
   assert.deepEqual(active.ignored, [9, 11])
   assert.equal(verifyReview(active, merged, options).status, 'BLOCKED')
   assert.equal(active.lease, undefined)
+})
+
+test('read-only by default even with distinct identities and a valid human approval', async () => {
+  const get = path => path.startsWith('issues?') ? [issue()] : [approve]
+  assert.equal(select([read([approve])]).next, null)
+  for (const patch of [
+    { enabled: undefined }, { enabled: 'false' }, { enabled: 'TRUE' }, { enabled: '1' },
+    { activatedAt: undefined }, { activatedAt: '2026-02-31T00:00:00Z' },
+    { activatedAt: '2026-01-01' }, { now: now - 1 }, { now: now + 24 * hour }, { config: null },
+  ]) {
+    const disabled = await snapshot(get, { ...options, ...patch })
+    assert.equal(disabled.next, null)
+    assert.equal(disabled.window, null)
+    assert.deepEqual(disabled.active, [])
+    assert.equal(disabled.tasks.length, 1)
+    assert.match(summary(disabled, config), /DISABLED/)
+    assert.equal(summary(disabled, config, true), '')
+  }
+  assert.equal((await snapshot(get, options)).next, 1)
+})
+
+test('emergency stop invalidates a current lease. A fresh activation needs a fresh human decision', async () => {
+  const get = events => path => path.startsWith('issues?') ? [issue()] : events
+  const live = await snapshot(get(start), options)
+  assert.ok(holds(live, 1, run, lease, now))
+  const disabled = await snapshot(get(start), { ...options, enabled: 'false' })
+  assert.equal(holds(disabled, 1, run, lease, now), false)
+  assert.equal(disabled.tasks[0].memory.work, 'Implemented')
+  const later = { ...options, activatedAt: '2026-01-01T01:00:00Z', now: now + hour }
+  for (const events of [[approve], start]) {
+    const old = await snapshot(get(events), later)
+    assert.equal(old.next, null)
+    assert.equal(holds(old, 1, run, lease, later.now), false)
+  }
+  const { revision } = live.tasks[0]
+  const stop = event(4, { op: 'stop', revision, reason: 'Prior session' }, human, later.now)
+  const retry = event(5, { op: 'retry', revision, approval: 1, stop: 4, reason: 'New scope confirmed' }, human, later.now)
+  const fresh = await snapshot(get([...start, stop, retry, { ...claim, id: 6,
+    created_at: stop.created_at, updated_at: stop.updated_at }]), later)
+  assert.equal(fresh.next, 1)
+  assert.deepEqual(fresh.tasks[0].ignored, [6])
+})
+
+test('the session deadline overrides even an unexpired lease', () => {
+  const late = now + 23 * hour
+  const live = select([read([approve, event(2, { op: 'claim', approval: 1, run }, worker, late)], late)],
+    { ...options, now: late })
+  assert.equal(activation(options).until, now + 24 * hour)
+  assert.ok(holds(live, 1, run, lease, late))
+  assert.equal(holds(live, 1, run, lease, now + 24 * hour), false)
+})
+
+test('disabled CLI wakes silently and rejects verification before any API call', () => {
+  const cli = fileURLToPath(new URL('./snapshot.mjs', import.meta.url))
+  const invoke = mode => spawnSync(process.execPath, [cli, mode], { encoding: 'utf8',
+    env: { HEARTLAND_APPROVERS: '101', HEARTLAND_WORKER: '202' } })
+  const wake = invoke('--wake')
+  assert.equal(wake.status, 0)
+  assert.equal(wake.stdout + wake.stderr, '')
+  const denied = invoke('--verify')
+  assert.notEqual(denied.status, 0)
+  assert.match(denied.stderr, /Queue disabled/)
 })

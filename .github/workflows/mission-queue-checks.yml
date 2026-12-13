@@ -6,7 +6,7 @@ on:
       - '.github/ISSUE_TEMPLATE/heartland-mission.md'
       - '.github/workflows/mission-queue*.yml'
       - 'scripts/heartland/**'
-      - 'docs/mission-queue.md'
+      - 'docs/mission-queue*.md'
 
 permissions:
   contents: read
