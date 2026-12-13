@@ -65,7 +65,10 @@ The project is developed by a non-programmer with assistance from Codex. Develop
 
 - Use a dedicated branch for each development task.
 - Create a Pull Request targeting `main` when supported.
-- Never merge a Pull Request without explicit authorization.
+- Work in the cloud only. Never access or delete files on the owner's computer. Use GitHub-hosted runners for Windows checks.
+- Stop at the PR. The development agent must never merge, enable auto-merge, push to `main`, change protections or approve its own changes.
+- Before the owner merges, the team's designated ChatGPT development lead must explicitly approve the PR's current head SHA. A new commit needs a new review. Passing tests or permission to write a file do not count as approval.
+- For Windows checks, look for the four `Heartland Windows` results on the PR and confirm the tested SHA in each summary. Use the existing workflow for a new revision. Never edit workflow files just to start an audit.
 - Keep the existing GitHub Pages deployment workflow working.
 - Never commit passwords, API keys, credentials or other secrets.
 - Do not modify repository settings or deployment configuration unless requested.

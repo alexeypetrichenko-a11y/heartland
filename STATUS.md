@@ -3,6 +3,12 @@
 **Snapshot date** 2026-11-21
 **Source** GAME-UX-01 on `task/game-ux-01-weekly-report`, synchronized with `main` at `84f8a53` after the merge of ECON-07 PR #29.
 
+## Windows validation for pull requests
+
+The proposed [Heartland Windows workflow](.github/workflows/windows-pr.yml) targets the exact head commit of PRs to `main` on opening, reopening and new pushes. It checks the game, economy, adapter and ordinary browser build independently. A failing check remains visible even when the others pass. No changes from other pending PRs are applied to the checkout.
+
+After integration, use **Actions → Heartland Windows → Run workflow** to check an existing revision without editing YAML. Select the workflow on `main` and supply the full 40-character lowercase commit SHA. Leaving it blank tests the selected ref. The four job summaries identify the actual SHA. These checks do not deploy, approve or merge changes.
+
 ## Verified existing scaffold
 
 - [x] GitHub repository exists.
