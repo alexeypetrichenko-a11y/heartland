@@ -1,5 +1,5 @@
-name: Heartland desktop and licence controls
-run-name: PR 53 PC viewports and private distribution safeguards
+name: Heartland Windows selector tests
+run-name: Selector and manual input regression cases · c2a7ffe5
 on:
   push:
     branches: ['heartland/windows-01-runs']
@@ -8,110 +8,56 @@ permissions:
   contents: read
 
 jobs:
-  audit:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [windows-latest, ubuntu-latest]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 45
+  selector:
+    runs-on: windows-latest
+    timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: 6a538d72b1296ff2d90f0ddd16f56783b12c394c
+          ref: c2a7ffe55f281ecd8dc8e27c3d6dc92463d24bd8
           persist-credentials: false
-
-      - name: Confirm the tested revision
+      - name: Test the actual selector in Bash with synthetic GitHub event inputs
         shell: bash
         run: |
-          test "$(git rev-parse HEAD)" = "6a538d72b1296ff2d90f0ddd16f56783b12c394c"
-          echo "$RUNNER_OS"
-          git rev-parse HEAD
-          git ls-files --eol -- scenarios/europe-2023/1.0.0-draft.3/manifest.json public/geography/natural-earth-5.1.1/countries.json public/atlas/physical-v1/hydrology-110m.json
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '24'
-
-      - name: Install locked game dependencies
-        id: deps
-        run: npm ci
-
-      - name: Build the ordinary game
-        id: build
-        run: npm run build
-
-      - name: Confirm the two private packaging hooks fail closed in CI before reading any asset
-        shell: bash
-        run: |
-          node --experimental-strip-types --input-type=module <<'JS'
-          import config from './vite.config.ts';
-          import assert from 'node:assert/strict';
-          import { existsSync } from 'node:fs';
-          assert.ok(process.env.CI);
-          for (const mode of ['world04-local', 'mil00r-local']) {
-            const options=config({ mode });
-            const plugin=options.plugins.find(p=>p.name==='world04-local-package');
-            assert.throws(()=>plugin.generateBundle(), /The WORLD-04 review build is for local review only/);
-            assert.ok(!existsSync(options.build.outDir));
-            console.log('PASS private CI gate, no distribution emitted:',mode);
-          }
-          JS
-
-      - name: Prepare isolated Chromium
-        id: browser
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        shell: pwsh
-        run: |
-          $tools = Join-Path $env:RUNNER_TEMP 'heartland-playwright'
-          npm install --prefix $tools --no-save --ignore-scripts --no-audit --no-fund playwright@1.66.0
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          $modulePath = Join-Path $tools 'node_modules/playwright'
-          node (Join-Path $modulePath 'cli.js') install chromium
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          "HEARTLAND_PLAYWRIGHT_MODULE=$modulePath" >> $env:GITHUB_ENV
-
-      - name: SAVE-01 at two PC sizes with a mouse, GAME-UX-01 with installed desktop browser
-        shell: bash
-        if: ${{ !cancelled() && steps.browser.outcome == 'success' }}
-        run: |
+          test "$(git rev-parse HEAD)" = "c2a7ffe55f281ecd8dc8e27c3d6dc92463d24bd8"
           node --input-type=module <<'JS'
-          import { preview } from 'vite';
-          import { readFileSync,writeFileSync,existsSync } from 'node:fs';
-          import { createRequire } from 'node:module';
-          import { spawn } from 'node:child_process';
-          import { once } from 'node:events';
-          import { join } from 'node:path';
           import assert from 'node:assert/strict';
-          const { chromium }=createRequire(import.meta.url)(process.env.HEARTLAND_PLAYWRIGHT_MODULE);
-          const browsers=['Microsoft/Edge/Application/msedge.exe','Google/Chrome/Application/chrome.exe'];
-          const win=process.platform==='win32';
-          const executablePath=win ? browsers.flatMap(rel=>[process.env['ProgramFiles(x86)'],process.env.ProgramFiles].filter(Boolean).map(root=>join(root,rel))).find(path=>existsSync(path)) : chromium.executablePath();
-          assert.ok(executablePath,'Desktop browser required');
-          const browser=await chromium.launch({executablePath});
-          console.log('Desktop verification',executablePath, browser.version());
-          await browser.close();
-          process.env.HEARTLAND_CHROMIUM_EXECUTABLE=executablePath;
-          const root='scripts/economy/';
-          const save=readFileSync(root+'check_save01.cjs','utf8')
-            .replaceAll('mobile(390, 844)','mobile(1366, 768)').replaceAll('mobile(844, 390)','mobile(1920, 1080)')
-            .replace('hasTouch: true, isMobile: true, deviceScaleFactor: 2','hasTouch: false, isMobile: false, deviceScaleFactor: 1')
-            .replaceAll('.tap()', '.click()').replace('390×844 and 844×390','1366×768 and 1920×1080');
-          const ux=readFileSync(root+'check_game_ux_01.cjs','utf8')
-            .replace('await chromium.launch()', 'await chromium.launch({executablePath:process.env.HEARTLAND_CHROMIUM_EXECUTABLE})');
-          const server=await preview({preview:{host:'127.0.0.1',port:4173,strictPort:true}});
-          try {
-            for(const [name,source] of [['SAVE-01',save],['GAME-UX-01',ux]]){
-              const script=root+'desktop-audit-'+name+'.cjs';
-              writeFileSync(script,source,{flag:'wx'});
-              const child=spawn(process.execPath,['--experimental-strip-types',script],{stdio:['ignore','inherit','inherit']});
-              const [code,signal]=await once(child,'close');
-              console.log(name,code===0?'passed':'failed',signal);
-              if(code!==0)process.exitCode=1;
-            }
-          } finally {
-            server.httpServer.close();
+          import { readFileSync, existsSync } from 'node:fs';
+          import { spawnSync } from 'node:child_process';
+          const yaml=readFileSync('.github/workflows/windows-pr.yml','utf8').replaceAll('\r','');
+          const start=yaml.indexOf('      - name: Select and validate the target SHA');
+          assert.ok(start>0);
+          const script=yaml.slice(start).split('        run: |\n')[1].split('\n\n')[0].split('\n').map(l=>l.slice(10)).join('\n');
+          assert.ok(script.includes('GITHUB_OUTPUT'));
+          const main='ce75e2c08db9c3dc29af493954c5e40162af7743', head='6a538d72b1296ff2d90f0ddd16f56783b12c394c', prefix='heartland/windows/';
+          const examples = [
+            ['pull_request','topic',head,'',head],
+            ['pull_request','topic','',main,null],
+            ['workflow_dispatch','main','','',main],
+            ['workflow_dispatch','main','',head,head],
+            ['workflow_dispatch','main','',main.toUpperCase(),null],
+            ['workflow_dispatch','main','',head.slice(0,8),null],
+            ['workflow_dispatch','main','',' '+main,null],
+            ['workflow_dispatch','main','',head+'\nextra',null],
+            ['workflow_dispatch','main','','main',null],
+            ['push',prefix+head,'','',head],
+            ['push',prefix+'rerun_2/'+head,'','',head],
+            ['push',prefix+'x/y/'+head,'','',null],
+            ['push',prefix+head+'/suffix','','',null],
+            ['push',prefix+main.slice(0,39),'','',null],
+            ['push','other/'+main,'','',null],
+            ['other','main',head,head,null]
+          ];
+          for (const [i,[event,ref,pr,requested,expected]] of examples.entries()) {
+            const out='case-'+i+'.txt';
+            const env={PATH:process.env.PATH,SystemRoot:process.env.SystemRoot,TEMP:process.env.TEMP,
+              GITHUB_OUTPUT:out,GITHUB_EVENT_NAME:event,GITHUB_REF_NAME:ref,GITHUB_SHA:main,
+              PR_HEAD:pr,REQUESTED:requested};
+            const test=spawnSync('bash',['--noprofile','--norc','-e','-o','pipefail','-c',script],{env,encoding:'utf8'});
+            assert.equal(test.status,expected?0:1,'case '+i+': '+test.stderr);
+            if(expected)assert.equal(readFileSync(out,'utf8').trim(),'sha='+expected);
+            else assert.equal(existsSync(out),false);
+            console.log('PASS',i+1,event,expected?'selected exact SHA':'rejected before checkout');
           }
           JS
-      - name: Confirm audit left tracked files untouched
-        if: ${{ !cancelled() }}
-        run: git diff --exit-code HEAD --stat
+          git diff --exit-code HEAD --stat
