@@ -10,7 +10,7 @@
 export {
   advanceEconomyWeek, advanceWeekTogether, checkEconomyCommands, createEconomySession, economyFingerprint, fiscalCommands, fiscalLimits,
   getCountryEconomy, getMilitaryResources, getRegionEconomy, INTEGRATION_CONTRACT_VERSION, legacyEconomyView, loadEconomySession, regionControlEffects,
-  saveEconomySession, SESSION_FORMAT, SESSION_VERSION, SPENDING_CATEGORIES, startEconomyFromSave, TAX_KINDS, withPlayerCountry,
+  saveEconomySession, SESSION_FORMAT, SESSION_VERSION, SPENDING_CATEGORIES, startEconomyFromSave, TAX_KINDS, validateNationalReports, withPlayerCountry,
 } from './session.ts';
 export type {
   BudgetView, CountryEconomyView, CreateSessionOptions, EconomySession, EconomyWeekInput, EconomyWeekSummary, FiscalLimits, FiscalPolicyView,

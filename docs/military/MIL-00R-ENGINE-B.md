@@ -35,6 +35,8 @@ One ledger tick now represents 1e-9 of a physical good. Monetary accounting in t
 
 The explicit review runtime uses save envelope version 3. It includes the economic session, strategic combat state, frozen recovery inputs, scaled physical inventory and obligations, cohorts, cumulative recruitment and issuance, refit priorities, AI Hold counters, settled week and last request ID per country. The economic state fingerprint pairs the exact financial history with the game. A canonical record separately pairs the last consumed receipts with the economic report, which is outside the engine state fingerprint. The usual payload SHA-256 covers both. Checkpoint encoding and restoration each compute the authoritative economic fingerprint once and reuse it for both the European identity and recovery pairing. A fresh runtime reconstructed from the same opening can restore the pair. The old ordinary envelope versions remain available to their original readers. Experimental recovery snapshots missing the new unit scale are rejected.
 
+The paired reader also checks every national report against the same week's raw GDP and indicators in economic history, current market access, finances, control, population and policy. It reconciles budget totals with the recorded balance and sector output with controlled regions. These checks run at opening, before and after settlement, at encoding and on restore. They do not change the V3 representation. The old ordinary readers do not call this validator.
+
 Tests inject missing, duplicate, malformed, wrongly funded and out-of-order receipts **after** real economic settlement. Every rejected transaction preserves the opening checkpoint bytes. Other tests refuse mismatched financial histories at the same clock, a modified receipt report, an old quantity scale and a partial pair. Checkpoints round-trip during combat, training, shortage, reservation rejection, funding correction and AI Hold. A depleted mainland division can receive real refits after combat. A separate finite-pool stress case exhausts the pool and switches policies without recreating personnel. The paired replay starts **after week 52 settles**, restores into the week-53 cursor and repeats weeks 53–156.
 
 ## Approved treasury diagnostic
@@ -101,6 +103,8 @@ Linux WebKitGTK also completed the French combat/shortage case in portrait, rest
 ## Reproduce the checks
 
 Use the repository root, Node 24 and the checked-in lockfiles. The last three commands build the ordinary game, the existing draft.3 review configuration and the isolated integration benchmark for the audit.
+
+Run the Node comparison separately from the private review builds. The benchmark writes one JSON result per case on stdout and prints each exceeded timing limit on stderr. It finishes the requested cases and exits with status 1 if any missed a limit. Keep all measurements, including slow runs.
 
 ```sh
 npm ci

@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { bankEquity, lendingCapacity } from '../../economy-engine/src/core/credit.ts';
 import { readFileSync } from 'node:fs';
 import * as api from '../../economy-engine/src/integration/index.ts';
 import { cloneEconomy } from '../../economy-engine/src/index.ts';
@@ -25,7 +27,15 @@ function open(engine = api, extraDivisions = 0, treasuryFraction?: number) {
   const target = treasuryFraction * state.country.spendingBase[i];
   state.country.cbIssued[i] -= state.country.treasury[i] - target;
   state.country.treasury[i] = target;
-  return openRecoveryReview(base, { game, economy: { ...economy, session: { ...economy.session, state } } });
+  // This fixture edits the opening ledger. Keep its published balances in sync.
+  const summary = structuredClone(economy.session.summary);
+  const player = summary.countries[i];
+  player.treasury = target;
+  const bank = player.centralBank;
+  bank.moneyIssued = state.country.cbIssued[i];
+  bank.equity = bankEquity(state, i, bank.loansToFirms);
+  bank.lendingCapacity = lendingCapacity(state, i, bank.loansToFirms);
+  return openRecoveryReview(base, { game, economy: { ...economy, player, session: { ...economy.session, state, summary } } });
 }
 type Match = Pick<ReturnType<typeof open>, 'game' | 'economy'>;
 type Runtime = ReturnType<typeof open>['runtime'];
@@ -180,4 +190,71 @@ test('draft.3 opening counts each national zone once, including Corsica but excl
   const next = advanceGameWeek(runtime, start.game, start.economy, [], [], [], { policy: 'Hold' });
   assert.equal(next.game.divisions.find(d => d.id === french[0].id)!.manpower, 20_000);
   assert.equal(next.game.divisions.find(d => d.id === french[1].id)!.manpower, 22_500);
+});
+
+test('paired v3 rejects a same-week national report from a different settlement even with a valid checksum', async () => {
+  const { runtime, ...start } = open();
+  const advance = (m: Match) => advanceGameWeek(runtime, m.game, m.economy, [], [], [], { policy: 'Increased' });
+  const clean = advance(start);
+  const shocks = start.game.regions.filter(r => r.ownerId === 'alden').flatMap(r =>
+    start.economy.session.state.config.goods.map(g => ({
+      type: 'production-shock' as const, zoneId: r.id, goodId: g.id, factor: 0.1, recoveryWeeks: 6
+    })));
+  const other = advanceGameWeek(runtime, start.game, start.economy, [], [], [], { policy: 'Increased', shocks });
+  const alternate = api.getCountryEconomy(other.economy.session, 'alden');
+  const reports = clean.economy.session.summary.countries;
+  const i = reports.findIndex(r => r.countryId === 'alden');
+  const ai = reports.findIndex(r => r.controller === 'ai');
+  assert.ok(i >= 0 && ai >= 0);
+  assert.notEqual(alternate.gdpReal, reports[i].gdpReal);
+  const saved = await checkpoint(runtime, clean);
+  const envelope = JSON.parse(saved);
+  assert.equal(envelope.version, 3);
+  const restored = await reload(open().runtime, saved);
+  assert.equal(await checkpoint(runtime, restored), saved);
+  assert.equal(await checkpoint(runtime, advance(restored)), await checkpoint(runtime, advance(clean)));
+  const corruptions: ((rows: typeof reports) => void)[] = [
+    rows => { rows[i] = structuredClone(alternate); },
+    rows => { rows[i].gdpNominal += 1; },
+    rows => { rows[ai].gdpReal += 1; },
+    rows => { rows[ai].marketAccess = !rows[ai].marketAccess; },
+    rows => { rows[ai] = rows[i]; },
+    rows => { rows[i].treasury++; },
+    rows => { rows[i].budget.detail.incomeTax++; },
+    rows => { rows[ai].centralBank.moneyIssued++; },
+    rows => { rows[ai].fiscal.spending.social += 0.01; },
+    rows => { rows[i].population++; },
+    rows => { rows[i].sectors[0].output++; },
+  ];
+  for (const corrupt of corruptions) {
+    const mixed = structuredClone(clean);
+    corrupt(mixed.economy.session.summary.countries);
+    assert.equal(api.economyFingerprint(mixed.economy.session), api.economyFingerprint(clean.economy.session));
+    assert.deepEqual(mixed.economy.session.summary.replacementReceipts, clean.economy.session.summary.replacementReceipts);
+    assert.throws(() => advance(mixed), /Inconsistent national report/);
+    await assert.rejects(checkpoint(runtime, mixed), /Inconsistent national report/);
+    // Bypass only the encoder to exercise the actual restore boundary independently.
+    const data = JSON.parse(envelope.payload);
+    data.economy = api.saveEconomySession(mixed.economy.session);
+    const payload = JSON.stringify(data);
+    const checksum = createHash('sha256').update(payload).digest('hex');
+    await assert.rejects(reload(runtime, JSON.stringify({ ...envelope, payload, checksum })), /Inconsistent national report/);
+  }
+  assert.equal(await checkpoint(runtime, clean), saved);
+});
+
+test('a corrupt national report at settlement rolls back the complete week', async () => {
+  const engine = {
+    ...api, advanceWeekTogether: (input => {
+      const next = api.advanceWeekTogether(input);
+      const ai = next.session.summary.countries.find(r => r.controller === 'ai')!;
+      ai.marketAccess = !ai.marketAccess;
+      return next;
+    }) as typeof api.advanceWeekTogether
+  };
+  const { runtime, ...start } = open(engine);
+  const saved = await checkpoint(runtime, start);
+  assert.throws(() => advanceGameWeek(runtime, start.game, start.economy, [], [], [], { policy: 'Increased' }),
+    /Inconsistent national report/);
+  assert.equal(await checkpoint(runtime, start), saved);
 });

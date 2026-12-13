@@ -585,3 +585,5 @@ PRs #49 and #50 are merged. On the review branch, isolated strategic-land-v2 fix
 ## MIL-00R-ENGINE-B — Integrated recovery and economy
 
 Based on the merged PR #52 economy, the local draft.3 review now exercises strategic-land-v2 and mil00r-v1 together through the atomic weekly bridge. Real deliveries fund the physical ledger. Paired checkpoints include military and financial history. The six-country treasury diagnostic passed all approved limits. Physical iPhone measurements and player-facing activation remain pending. [Implementation, measurements and local review](docs/military/MIL-00R-ENGINE-B.md)
+
+The final qualification branch incorporates WINDOWS-01 (#56). Experimental V3 saves now reconcile national reports with the economic ledger and weekly history. The standalone engine has a lockfile for `npm ci`. The Node benchmark retains every case and returns a failing exit code for missed limits. Review the exact commit and remote qualification runs in #53 before acceptance.

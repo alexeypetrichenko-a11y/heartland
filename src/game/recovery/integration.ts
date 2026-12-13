@@ -80,6 +80,7 @@ export function openRecoveryReview(runtime: LoadedEconomy, initial: { game: Game
     const pairedFingerprint = fingerprint(s, refresh);
     check(recoveryState(g).economyFingerprint === pairedFingerprint, 'mismatched paired economy fingerprint');
     check(recoveryState(g).receiptRecord === receiptRecord(s), 'mismatched paired receipt report');
+    api.validateNationalReports(s);
     const receipts = s.summary.replacementReceipts ?? [];
     const byId = new Map(receipts.map(r => [r.countryId, r]));
     check(byId.size === receipts.length && receipts.every(r => ids.includes(r.countryId)), 'unexpected settled country receipts');

@@ -17,14 +17,15 @@ A deterministic, serializable, offline world-economy simulation in plain TypeScr
 
 Nine-country, eleven-zone fictional test world, available with the legacy seven goods (food, energy, materials, industrial, consumer, military, services; the default) or with the provisional ten-sector, 31-good catalogue (`createCatalogueWorldSpec()`). Firms are aggregated per zone × sector × ownership (private, public, mixed) with strong, average and fragile production lines (Milestone 1). The model covers production with intermediate inputs, households, prices, wages, international trade with freight, tariffs, sector sanctions and blockades, strategic reserves with storage costs, private investment with construction delays, firm credit and bankruptcy, national central banks, taxes, deficits, debt and credit markets, sovereign default, political stability and regime change. One turn = one week; **no maximum number of turns**.
 
-## Commands (Node ≥ 22.12; no install needed to run tests)
+## Commands (Node 22.12+ on 22.x, or Node 24+)
 
 ```bash
 cd economy-engine
-npm test                                  # 112 fast tests, ≈40 s (includes all 10 mandatory scenarios)
+npm ci                                    # standalone TypeScript toolchain from this directory's lockfile
+npm test                                  # includes all 10 mandatory scenarios
 npm run bench                             # ms/week for 11-120 zones with the 31-good catalogue → reports/BENCHMARK.md
 npm run test:long                         # 10,000 consecutive weeks + save/restore check
-npm run typecheck                         # strict TypeScript (uses the game's node_modules TypeScript)
+npm run typecheck                         # strict TypeScript
 npm run scenarios                         # the ten mandatory scenarios → reports/SCENARIO_REPORTS.md
 npm run stress                            # 100…100,000 weeks on three worlds → reports/STABILITY_REPORT.md
 npm run stress -- 1000000 --growing-only  # 1,000,000 weeks → reports/STABILITY_REPORT_LONG.md (≈9 min)
