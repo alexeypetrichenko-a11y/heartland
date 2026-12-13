@@ -1,0 +1,5 @@
+# These assets are verified by byte length and SHA-256. Preserve their exact
+# contents even when the checkout uses core.autocrlf=true.
+/public/geography/** -text
+/public/atlas/** -text
+/scenarios/europe-2023/1.0.0-draft.3/** -text

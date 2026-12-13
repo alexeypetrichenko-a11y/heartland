@@ -27,7 +27,7 @@
 import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const args = process.argv.slice(2);
 const option = (name: string) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : undefined; };
@@ -56,7 +56,8 @@ function patchedRoot(source: string): string {
   writeFileSync(file, text.replace(D1_MERGED, D1_PROPOSED));
   return root;
 }
-const ROOT = PATCH_D1 ? patchedRoot(SOURCE) : SOURCE;
+// ESM resolves URLs, including on Windows. Keep filesystem reads on native paths.
+const ROOT = pathToFileURL(PATCH_D1 ? patchedRoot(SOURCE) : SOURCE).href;
 
 const { advanceTurn } = await import(`${ROOT}/src/game/advanceTurn.ts`);
 const { createInitialState } = await import(`${ROOT}/src/game/initialState.ts`);
@@ -69,7 +70,7 @@ const api = await import(`${ROOT}/economy-engine/src/integration/index.ts`);
 const { cloneEconomy } = await import(`${ROOT}/economy-engine/src/index.ts`);
 
 const LAND = ['small_arms', 'munitions', 'military_vehicles'];
-const FICTIONAL = readFileSync(`${ROOT}/economy-engine/scenarios/fictional-week1.economy.json`, 'utf8');
+const FICTIONAL = readFileSync(join(SOURCE, 'economy-engine/scenarios/fictional-week1.economy.json'), 'utf8');
 
 interface Scenario {
   name: string;
@@ -258,7 +259,7 @@ console.log(`\nResult: ${results.length - failures} of ${results.length} scenari
 if (failures) process.exitCode = 1;
 
 // Draft.3: the adapter's start conditions on the immutable package.
-const dir = `${ROOT}/scenarios/europe-2023/1.0.0-draft.3`;
+const dir = join(SOURCE, 'scenarios/europe-2023/1.0.0-draft.3');
 const pack = JSON.parse(readFileSync(`${dir}/scenario.json`, 'utf8'));
 const draft = api.loadEconomySession(readFileSync(`${dir}/week1.session.json`, 'utf8'));
 const unfunded = draft.summary.countries.filter((country: any) => country.budget.fundedShare !== 1).map((country: any) => country.countryId);

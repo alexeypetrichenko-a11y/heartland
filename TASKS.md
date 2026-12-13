@@ -260,6 +260,11 @@ No other economic commands and no mapping from the retired presets.
 - [x] Verify deterministic continuation, interrupted writes, refresh and browser reopen in automated checks.
 - [x] Merged into main in PR #28. [Save format and iPhone test steps](docs/saves/SAVE-01.md)
 
+### WINDOWS-01 — Windows test compatibility
+
+- [x] Preserve verified asset bytes, normalize test paths and use portable ESM imports. Synchronize fiscal corrections with rejection focus in SAVE-01 and GAME-UX-01 and cover both Windows desktop sizes.
+- [ ] Owner review of Windows results. Keep private review builds out of CI.
+
 ### GAME-UX-01 — Weekly turn report and decision feedback
 
 - [x] Open a compact, dismissible report after a successfully committed week. Show authoritative indicators, applied fiscal rates, and relevant game and engine events.

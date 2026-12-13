@@ -469,6 +469,10 @@ Historical first implementation/validation follows. The physical-iPhone-feedback
 - The game suite passed 150 tests, the engine suite passed 190 tests and the 10,000-week stress check, and the production build passed. Chromium production tests verified refresh, browser reopen, game and draft resumption, interrupted writes, storage failures and stale-tab protection at iPhone portrait and landscape sizes.
 - Merged into main in [PR #28](https://github.com/alexeypetrichenko-a11y/heartland/pull/28). [Save format, browser limits and manual iPhone checks](docs/saves/SAVE-01.md)
 
+## WINDOWS-01 — Windows test compatibility
+
+The Windows checks preserve the bytes of verified map and draft.3 assets and use file URLs for dynamic Node imports. The ordinary Chromium report test covers 1366×768 and 1920×1080 with keyboard resume after reload. Both fiscal rejection checks wait for the game's scheduled focus change before editing again. The separate D1 adapter discrepancy remains MIL-00R-ENGINE-B work.
+
 ## GAME-UX-01 — Weekly turn report
 
 - An accepted **Next week** opens a report for the completed week. GDP, treasury and balance lead the report. Expand the economic indicators, applied and continuing fiscal policies, diplomacy, and military results as needed.

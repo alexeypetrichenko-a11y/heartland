@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
-import { dirname, join, relative, resolve } from 'node:path';
+import { dirname, join, relative, resolve, sep } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
@@ -45,7 +45,7 @@ function staticGraph(entry: string): Set<string> {
 }
 
 test('opening the app (globe) statically loads no economic engine code or economy save', () => {
-  const graph = [...staticGraph(join(root, 'src', 'main.tsx'))].map(file => relative(root, file));
+  const graph = [...staticGraph(join(root, 'src', 'main.tsx'))].map(file => relative(root, file).split(sep).join('/'));
   assert.ok(graph.includes('src/app/App.tsx'), 'the walk reaches the app');
   assert.deepEqual(graph.filter(file => file.startsWith('economy-engine/')), [], 'no engine module is in the start-up graph');
   assert.ok(!graph.includes('src/game/economyRuntime.ts'), 'the runtime loader is only imported dynamically');
