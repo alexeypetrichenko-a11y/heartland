@@ -125,7 +125,7 @@ test('repeated failures block and only an explicit human retry can resume', () =
     check(6, 'Chromium', 'fail')]
   const blocked = read(failures)
   assert.equal(blocked.status, 'BLOCKED')
-  const retry = event(7, { op: 'retry', revision: blocked.revision, reason: 'Runner repaired' }, human)
+  const retry = event(7, { op: 'retry', revision: blocked.revision, approval: 1, reason: 'Runner repaired' }, human)
   assert.equal(read([...failures, retry]).status, 'APPROVED')
   assert.equal(read([...failures, retry, { ...claim, id: 8 }]).status, 'APPROVED')
 })
@@ -157,4 +157,55 @@ test('snapshot reads paginated issue and comment history, skips PRs and never lo
   assert.equal(queue.tasks[0].status, 'COMPLETED')
   assert.doesNotMatch(summary(queue, config), /README|Implemented|Keep rules/)
   await assert.rejects(snapshot(() => null, options), /Incomplete/)
+})
+
+test('automatic checks stay quiet when idle and re-evaluate a lease without a new comment', async () => {
+  const get = path => path.startsWith('issues?') ? [issue()] : start
+  assert.equal(summary(select([]), config, true), '')
+  assert.equal(summary(await snapshot(get, options), config, true), '')
+  const resumed = await snapshot(get, { ...options, now: now + 2 * hour })
+  assert.equal(resumed.next, 1)
+  assert.match(summary(resumed, config, true), /Next: 1/)
+  assert.equal(summary(resumed, null, true), '')
+})
+
+test('a later human merge releases a dependency without new issue events, unless stopped', async () => {
+  const dependent = issue(2, { dependsOn: [1] })
+  const { revision } = read(ready)
+  const stop = event(7, { op: 'stop', revision, reason: 'Hold release' }, human)
+  const get = (pull, events) => path => {
+    if (path.startsWith('issues?')) return [issue(), dependent]
+    if (path.startsWith('issues/1/')) return events
+    if (path.startsWith('issues/2/')) return [approval(dependent)]
+    assert.equal(path, 'pulls/88')
+    return pull
+  }
+  assert.equal((await snapshot(get(pr, ready), options)).next, null)
+  const later = { ...options, now: now + 2 * hour }
+  assert.equal((await snapshot(get(merged, ready), later)).next, 2)
+  const stopped = await snapshot(get(merged, [...ready, stop]), later)
+  assert.equal(stopped.tasks[0].reason, 'Hold release')
+  assert.equal(stopped.tasks[0].status, 'BLOCKED')
+  assert.equal(stopped.tasks[1].status, 'BLOCKED')
+  assert.equal(stopped.next, null)
+})
+
+test('retries bind the latest stop and approval and never revive a merged PR or an old lease', () => {
+  const { revision } = read(ready)
+  const stop = event(7, { op: 'stop', revision, reason: 'Hold release' }, human)
+  const retry = event(8, { op: 'retry', revision, approval: 1, stop: 7, reason: 'Resume' }, human)
+  const stopped = [...ready, stop]
+  for (const patch of [{ stop: 6 }, { approval: 2 }, { stop: undefined }]) {
+    const stale = event(8, { op: 'retry', revision, approval: 1, stop: 7, reason: 'Old', ...patch }, human)
+    assert.equal(verifyReview(read([...stopped, stale]), merged, options).reason, 'Hold release')
+  }
+  assert.equal(verifyReview(read([...stopped, retry]), merged, options).status, 'BLOCKED')
+  const resumed = [...stopped, retry, { ...claim, id: 9 }]
+  assert.equal(verifyReview(read(resumed), pr, options).status, 'APPROVED')
+  const reclaim = event(10, { op: 'claim', approval: 8, run: 'worker-job-0002' })
+  const active = read([...resumed, reclaim, { ...review, id: 11 }])
+  assert.equal(active.lease.id, 10)
+  assert.deepEqual(active.ignored, [9, 11])
+  assert.equal(verifyReview(active, merged, options).status, 'BLOCKED')
+  assert.equal(active.lease, undefined)
 })

@@ -59,6 +59,7 @@ function approve(task, event) {
   task.approval = event.id
   task.attempts = task.failures = 0
   delete task.reason
+  delete task.stop
 }
 
 function apply(task, event, cmd, config, at) {
@@ -68,11 +69,13 @@ function apply(task, event, cmd, config, at) {
       approve(task, event)
       return true
     }
-    if (cmd.op === 'stop' && text(cmd.reason)) {
+    if (cmd.op === 'stop' && task.approval && text(cmd.reason)) {
       block(task, cmd.reason)
+      task.stop = event.id
       return true
     }
-    if (cmd.op === 'retry' && task.status === 'BLOCKED' && text(cmd.reason)) {
+    if (cmd.op === 'retry' && task.status === 'BLOCKED' && task.approval &&
+        cmd.approval === task.approval && cmd.stop === task.stop && text(cmd.reason)) {
       approve(task, event)
       task.retryReason = cmd.reason
       return true
@@ -148,6 +151,13 @@ export function replay(issue, comments, { repo, config, now }) {
 }
 
 export function verifyReview(task, pr, { repo, config }) {
+  // A stopped review cannot release dependants. Retrying work on an already
+  // merged PR requires human reconciliation, never automatic completion.
+  if (task.status !== 'AWAITING_REVIEW') {
+    if (task.status === 'BLOCKED') return task
+    if (!pr || pr.merged) return block(task, 'Previous PR missing or already merged. Reconcile manually')
+    return task
+  }
   if (!pr || pr.number !== task.pr || pr.base?.repo?.full_name !== repo ||
       pr.base.ref !== 'main' || pr.head?.repo?.full_name !== repo ||
       pr.head.ref !== task.branch || pr.head.sha !== task.commit) {

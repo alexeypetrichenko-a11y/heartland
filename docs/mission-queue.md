@@ -8,7 +8,7 @@ Aucun autre registre, label ou historique de conversation n’est nécessaire.
 
 **Périmètre.** Le workflow produit un état en lecture seule. Un agent distant déjà
 autorisé peut consulter la file et poursuivre une mission. Il n’y a ni service IA
-lancé automatiquement, ni minuteur, ni clé externe, ni fusion par l’agent. Une
+lancé automatiquement, ni clé externe, ni fusion par l’agent. Une
 exécution distante doit être déclenchée pour faire avancer les travaux. L’agent
 s’arrête à la PR, même si tous les tests réussissent.
 
@@ -147,16 +147,29 @@ figurent dans le résumé. Relire le statut après chaque écriture.
 Un humain peut suspendre, demander une correction ou autoriser une nouvelle
 tentative après blocage. Employer `stop` avant `retry` pour une PR en revue,
 une PR fermée ou une révision divergente. Une dépendance absente, cyclique ou
-inachevée reste bloquante indépendamment de ces commandes.
+inachevée reste bloquante indépendamment de ces commandes. Pour `retry`,
+reprendre le dernier **Approval ID** du résumé. Si une personne a demandé
+`stop`, inclure aussi le dernier **Stop ID**. Pour un blocage automatique ou
+signalé par l’exécutant, omettre le champ `stop`.
 
 ```text
 /heartland {"op":"stop","revision":"REVISION","reason":"Correction demandée"}
-/heartland {"op":"retry","revision":"REVISION","reason":"Cause résolue, reprise validée"}
+/heartland {"op":"retry","revision":"REVISION","approval":1234,"stop":1240,"reason":"Cause résolue, reprise validée"}
 ```
 
-Les résumés Actions sont des instantanés déclenchés par les événements d’issue,
-les commandes ou un lancement manuel sur `main`. Après une fusion, une expiration
-ou une modification de configuration, relire la file ou relancer ce workflow.
+Une suspension humaine reste prioritaire si la PR est fusionnée ensuite. Cette
+fusion ne valide pas les dépendances. Une relance ne réactive aucun ancien bail.
+Si la PR précédente a déjà été fusionnée, la mission reste bloquée pour examen
+humain. Vérifier ce qui a réellement été intégré avant de reformuler la mission
+ou les dépendances concernées et de les faire approuver à nouveau.
+
+Les événements d’issue, les commandes et le lancement manuel sur `main` donnent
+un résumé complet. Sur un dépôt public où les deux variables d’identité sont
+renseignées, GitHub Actions relit aussi la file après chaque push sur `main` et
+à la minute 23 de chaque heure (UTC). Ces lectures détectent les fusions et les
+expirations de bail sans nouveau commentaire. Le mode `--wake` reste silencieux
+sans mission disponible. Il n’engage ni agent ni écriture. L’horaire est indicatif.
+Pour connaître l’état actuel, relire la file avant toute action.
 Le planificateur n’écrit jamais dans GitHub. Les baux protègent des agents
 coopératifs et ne constituent pas une transaction GitHub. Les commentaires
 peuvent être supprimés ou modifiés. Toute altération suspecte impose une revue.
