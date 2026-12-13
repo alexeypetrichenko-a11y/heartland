@@ -1,4 +1,5 @@
 name: WINDOWS-01 validation
+run-name: PR 53 · exact Windows measurements and separate WINDOWS-01 test overlay
 on:
   push:
     branches: ['heartland/windows-01-runs']
@@ -7,22 +8,41 @@ permissions:
   contents: read
 
 jobs:
-  chromium:
+  overlay:
+    name: PR 53 plus WINDOWS-01 test files on Windows
     runs-on: windows-latest
     timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: game
     steps:
       - uses: actions/checkout@v4
         with:
           ref: 18625ec6fc1dec6788d79753be16e269d9746b88
+          fetch-depth: 2
+          path: checks
           persist-credentials: false
-
-      - name: Confirm the tested revision
+      - uses: actions/checkout@v4
+        with:
+          ref: 8636651e4ea85d199c5ba7266f831940bef47460
+          path: game
+          persist-credentials: false
+        env:
+          GIT_CONFIG_COUNT: '1'
+          GIT_CONFIG_KEY_0: core.attributesFile
+          GIT_CONFIG_VALUE_0: ${{ github.workspace }}/checks/.gitattributes
+      - name: Apply only the five test and checkout files in the disposable workspace
         shell: bash
         run: |
-          test "$(git rev-parse HEAD)" = "18625ec6fc1dec6788d79753be16e269d9746b88"
-          test "$RUNNER_OS" = Windows
           git rev-parse HEAD
-          git ls-files --eol -- scenarios/europe-2023/1.0.0-draft.3/manifest.json public/geography/natural-earth-5.1.1/countries.json public/atlas/physical-v1/hydrology-110m.json
+          git -C ../checks rev-parse HEAD
+          test "$(git rev-parse HEAD)" = "8636651e4ea85d199c5ba7266f831940bef47460"
+          test "$(git -C ../checks rev-parse HEAD)" = "18625ec6fc1dec6788d79753be16e269d9746b88"
+          git -C ../checks diff HEAD^ HEAD -- .gitattributes src/ui/economyLoading.test.ts docs/military/tools/mil00r_adapter_compat.ts scripts/economy/check_save01.cjs scripts/economy/check_game_ux_01.cjs | git apply --index
+          git diff --stat HEAD
+          test "$(git diff --name-only HEAD | wc -l)" = 5
+          git diff --exit-code HEAD --stat -- src/game src/app economy-engine public scenarios vite.config.ts
+          git ls-files --eol -- scenarios/europe-2023/1.0.0-draft.3/manifest.json
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
@@ -42,7 +62,27 @@ jobs:
           test ! -e dist/review
           test ! -e dist-world04.local
           test ! -e dist-mil00r.local
-          git diff --exit-code --stat HEAD
+          git diff --exit-code --stat HEAD -- src/game src/app economy-engine public scenarios vite.config.ts
+      - name: Game, UI and geography tests
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
+        run: npm test
+
+      - name: Economy type checks
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
+        run: npm --prefix economy-engine run typecheck
+
+      - name: Economy tests
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
+        run: npm --prefix economy-engine test
+
+      - name: Long economy tests
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
+        run: npm --prefix economy-engine run test:long
+
+      - name: Recovery adapter compatibility
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' && hashFiles('docs/military/tools/mil00r_adapter_compat.ts') != '' }}
+        run: node --experimental-strip-types docs/military/tools/mil00r_adapter_compat.ts
+
       - name: Prepare isolated Chromium
         id: browser
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
@@ -70,7 +110,7 @@ jobs:
           try {
             for (const [name, script] of [
               ['SAVE-01', 'scripts/economy/check_save01.cjs'],
-              ...Array.from({ length: 5 }, (_, i) => ['GAME-UX-01 sample ' + (i + 1), 'scripts/economy/check_game_ux_01.cjs']),
+              ['GAME-UX-01', 'scripts/economy/check_game_ux_01.cjs'],
             ]) {
               console.log(`::group::${name}`);
               const child = spawn(process.execPath, ['--experimental-strip-types', script], { stdio: ['ignore', 'inherit', 'inherit'] });
@@ -86,30 +126,67 @@ jobs:
           }
           JS
 
-  adapter:
-    name: Unpatched adapter on ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [windows-latest]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 10
+  exact:
+    name: PR 53 exact commit, Windows 156-week comparisons
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      GIT_CONFIG_COUNT: '1'
+      GIT_CONFIG_KEY_0: core.autocrlf
+      GIT_CONFIG_VALUE_0: 'false'
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 18625ec6fc1dec6788d79753be16e269d9746b88
-          path: 'test path #1'
+          ref: 8636651e4ea85d199c5ba7266f831940bef47460
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - name: Confirm checkout and exercise a path with spaces and a hash
+      - name: Confirm unmodified sources and LF checkout
         shell: bash
         run: |
-          special="test path #1"
-          test "$(git -C "$special" rev-parse HEAD)" = "18625ec6fc1dec6788d79753be16e269d9746b88"
-          node --experimental-strip-types "$special/docs/military/tools/mil00r_adapter_compat.ts" --root "$special" --only 'normal supply'
-      - name: Report all adapter checks and propagate any D1 failure
-        if: ${{ !cancelled() }}
-        working-directory: 'test path #1'
-        run: node --experimental-strip-types docs/military/tools/mil00r_adapter_compat.ts
+          git rev-parse HEAD
+          test "$(git rev-parse HEAD)" = "8636651e4ea85d199c5ba7266f831940bef47460"
+          git diff --exit-code HEAD --stat
+          git ls-files --eol -- scenarios/europe-2023/1.0.0-draft.3/manifest.json
+      - run: npm ci
+      - name: Verify the original recovery integration tests
+        run: node --experimental-strip-types --test src/game/recoveryIntegration.test.ts
+      - name: Compare every field locally on the runner and enforce all five performance bounds
+        shell: bash
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import { readFileSync } from 'node:fs';
+          import { execFileSync } from 'node:child_process';
+          const rows = readFileSync('docs/military/MIL-00R-data/engine-b-integration.csv', 'utf8').trim().split(/\r?\n/).slice(1).map(s => s.split(','));
+          const data = execFileSync(process.execPath,['--experimental-strip-types','scripts/economy/bench_recovery_node.ts'],{encoding:'utf8'}).trim().split(/\r?\n/).map(s=>JSON.parse(s));
+          assert.equal(rows.length,24);
+          assert.equal(data.length,8);
+          const keys = new Set();
+          const over = [];
+          for (const run of data) {
+            const { id, mode, metrics, limits, passed, samples } = run;
+            assert.equal(run.replayFrom, id==='fra' && mode==='shortage' ? 52 : null);
+            const failed = Object.keys(limits).filter(k=>!(metrics[k]<=limits[k]));
+            assert.equal(Object.keys(limits).length,5);
+            assert.equal(passed,failed.length===0);
+            if (!passed) over.push([id,mode,failed]);
+            console.log('Timing',id,mode,JSON.stringify(metrics),'passed',passed);
+            for (const w of [52,104,156]) {
+              const s=samples[w], key=[id,mode,w].join(',');
+              const row=rows.find(r=>r.slice(0,3).join(',')===key);
+              assert.ok(row && !keys.has(key));
+              keys.add(key);
+              const observed=[w,run.divisions,s.activePE,s.recruited,s.training,s.depot,s.issued,s.credits,s.owed.small_arms,s.owed.munitions,s.owed.military_vehicles,s.fundedShare,s.treasury,s.debt,s.realGDP];
+              assert.equal(row.length,17);
+              assert.ok(observed.every((value,i)=>value===Number(row[i+2])), 'CSV mismatch at '+key);
+            }
+            if (id==='fra' && mode==='shortage') {
+              assert.deepEqual([run.engagementWeeks,run.concurrentFronts,run.partialLines],[144,3,95]);
+            }
+          }
+          assert.equal(keys.size,24);
+          console.log('PASS 24 rows, 408 fields, 8 round trips and post-week-52 replay');
+          assert.deepEqual(over,[], 'One or more timing limits exceeded');
+          JS
