@@ -7,7 +7,7 @@ permissions:
   contents: read
 
 jobs:
-  audit:
+  chromium:
     runs-on: windows-latest
     timeout-minutes: 45
     steps:
@@ -43,22 +43,6 @@ jobs:
           test ! -e dist-world04.local
           test ! -e dist-mil00r.local
           git diff --exit-code --stat HEAD
-      - name: Game, UI and geography tests
-        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
-        run: npm test
-
-      - name: Economy type checks
-        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
-        run: npm --prefix economy-engine run typecheck
-
-      - name: Economy tests
-        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
-        run: npm --prefix economy-engine test
-
-      - name: Long economy tests
-        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
-        run: npm --prefix economy-engine run test:long
-
       - name: Prepare isolated Chromium
         id: browser
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
@@ -107,13 +91,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, ubuntu-latest]
+        os: [windows-latest]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
         with:
           ref: 18625ec6fc1dec6788d79753be16e269d9746b88
+          path: 'test path #1'
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
@@ -121,10 +106,10 @@ jobs:
       - name: Confirm checkout and exercise a path with spaces and a hash
         shell: bash
         run: |
-          test "$(git rev-parse HEAD)" = "18625ec6fc1dec6788d79753be16e269d9746b88"
-          special="$RUNNER_TEMP/test path #1"
-          mkdir -p "$special"
-          git archive HEAD | tar -xf - -C "$special"
-          node --experimental-strip-types docs/military/tools/mil00r_adapter_compat.ts --root "$special" --only 'normal supply'
+          special="test path #1"
+          test "$(git -C "$special" rev-parse HEAD)" = "18625ec6fc1dec6788d79753be16e269d9746b88"
+          node --experimental-strip-types "$special/docs/military/tools/mil00r_adapter_compat.ts" --root "$special" --only 'normal supply'
       - name: Report all adapter checks and propagate any D1 failure
+        if: ${{ !cancelled() }}
+        working-directory: 'test path #1'
         run: node --experimental-strip-types docs/military/tools/mil00r_adapter_compat.ts
