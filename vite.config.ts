@@ -1,5 +1,6 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { EUROPE_ID, EUROPE_VERSION, EUROPE_MANIFEST_SHA, EUROPE_DATA_FILES, EUROPE_LICENCE_FILES } from './src/game/europePackage.ts';
@@ -9,15 +10,22 @@ const digest = (bytes: Buffer) => createHash('sha256').update(bytes).digest('hex
 
 // The regular Pages build has no route that copies a scenario package.
 export default defineConfig(({ mode }) => {
-  const privateReview = mode === 'world04-local' || mode === 'geo01-local' || mode === 'mil00-ux-local';
+  const recoveryReview = mode === 'mil00r-local';
+  const privateReview = recoveryReview || mode === 'world04-local' || mode === 'geo01-local' || mode === 'mil00-ux-local';
   return {
     base: '/heartland/',
-    build: { outDir: privateReview ? 'dist-world04.local' : 'dist' },
-    server: { fs: { deny: ['.env', '.env.*', '*.{crt,pem}', '**/.git/**', '**/scenarios/europe-2023/**', '**/dist-world04.local/**'] } },
+    publicDir: recoveryReview ? false : 'public',
+    build: { outDir: recoveryReview ? 'dist-mil00r.local' : privateReview ? 'dist-world04.local' : 'dist' },
+    server: { fs: { deny: ['.env', '.env.*', '*.{crt,pem}', '**/.git/**', '**/scenarios/europe-2023/**', '**/dist-world04.local/**', '**/dist-mil00r.local/**'] } },
     preview: { host: 'localhost' },
     plugins: [react(), {
       name: 'world04-local-package',
       apply: 'build',
+      transformIndexHtml: { order: 'pre', handler(html) {
+        if (!recoveryReview) return html;
+        const commit = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
+        return readFileSync(new URL('./scripts/economy/recovery-local.html', import.meta.url), 'utf8').replace('__REVIEW_COMMIT__', commit);
+      } },
       generateBundle() {
         if (!privateReview) return;
         if (process.env.CI) throw new Error('The WORLD-04 review build is for local review only.');

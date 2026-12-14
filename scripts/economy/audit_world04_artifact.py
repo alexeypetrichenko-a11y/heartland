@@ -52,6 +52,7 @@ def audit(folder, review, restricted):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--archive", type=Path, help="Write a ZIP of the verified review build contents")
+    parser.add_argument("--recovery", action="store_true", help="Also verify the isolated MIL-00R review build")
     args = parser.parse_args()
     restricted = {
         digest(path)
@@ -62,6 +63,10 @@ def main():
     audit(ROOT / "dist", False, restricted)
     review = ROOT / "dist-world04.local"
     files = audit(review, True, restricted)
+    if args.recovery:
+        files_recovery = audit(ROOT / "dist-mil00r.local", True, restricted)
+        if any(str(p) != "index.html" and p.parts[0] not in {"assets", "review"} for p in files_recovery):
+            raise ValueError("Unexpected file in recovery benchmark")
     if args.archive:
         if args.archive.resolve().is_relative_to(review):
             raise ValueError("The archive must be outside the review build.")

@@ -4,10 +4,11 @@ import type {
 } from '../types.ts';
 import { autopilotCommands } from '../ai/autopilot.ts';
 import { resolveInput } from '../core/commands.ts';
-import { OWNERSHIP_COUNT, TIER_COUNT } from '../core/model.ts';
+import { bankEquity, firmLoansByBank, heldAssets, lendingCapacity } from '../core/credit.ts';
+import { EPSILON, firmLoanRate, OWNERSHIP_COUNT, TIER_COUNT } from '../core/model.ts';
 import { OCCUPATION_POLICIES } from '../core/occupation.ts';
 import { hashEconomy, restoreEconomy } from '../core/state.ts';
-import { getCountryHistory } from '../core/stats.ts';
+import { getCountryHistory, type HistoryCountryMetric } from '../core/stats.ts';
 import { advanceEconomy } from '../core/step.ts';
 import { createEconomy } from '../world/builder.ts';
 import type { GameWorldInput, RegionProfile } from './scenario.ts';
@@ -296,7 +297,7 @@ function annualisedGrowth(values: readonly number[]): number | null {
   return (late / early - 1) * 52 / (n - 4);
 }
 
-function sectorViews(state: EconomyState, report: TurnReport, zones: readonly number[]): SectorEconomyView[] {
+function sectorViews(state: EconomyState, report: Pick<TurnReport, 'zones'>, zones: readonly number[]): SectorEconomyView[] {
   const config = state.config;
   const G = config.goods.length;
   const lines = OWNERSHIP_COUNT * TIER_COUNT;
@@ -336,6 +337,81 @@ function fiscalPolicy(state: EconomyState, c: number): FiscalPolicyView {
       infrastructure: country.spendInfrastructure[c],
     },
   };
+}
+
+/** Validate the last report against its own economic week, including AI countries.
+ * Kept opt-in for paired recovery sessions. Ordinary save readers stay unchanged.
+ */
+export function validateNationalReports({ state, summary, playerCountryId }: EconomySession): void {
+  const { country, countries, zones, zone } = state;
+  function requireMatch(ok: boolean, field: string) {
+    if (!ok) throw new Error('Inconsistent national report: ' + field);
+  }
+  requireMatch(summary.countries.length === countries.length && summary.regions.length === zones.length, 'size');
+  const loans = new Float64Array(countries.length);
+  firmLoansByBank(state, loans);
+  for (let c = 0; c < countries.length; c++) {
+    const { id, name } = countries[c];
+    const view = summary.countries[c];
+    requireMatch(view.countryId === id && view.name === name
+      && view.controller === (id === playerCountryId ? 'player' : 'ai'), 'identity');
+    const owned: number[] = [];
+    for (let z = 0; z < zones.length; z++) if (zone.owner[z] === c) owned.push(z);
+    requireMatch(view.regionIds.length === owned.length && owned.every((z, i) =>
+      view.regionIds[i] === zones[z].id && summary.regions[z].population === zone.population[z])
+      && view.population === owned.reduce((sum, z) => sum + zone.population[z], 0), 'territory');
+
+    // The GDP used to price orders is raw weekly GDP. country.gdp is smoothed.
+    const real = getCountryHistory(state, id, 'gdpReal');
+    const latest = (key: HistoryCountryMetric) => getCountryHistory(state, id, key).values.at(-1);
+    requireMatch(real.turns.at(-1) === state.turn && view.gdpReal === real.values.at(-1)
+      && view.gdpNominal === latest('gdpNominal') && view.gdpGrowth === annualisedGrowth(real.values)
+      && view.inflation === latest('inflation') && view.unemployment === latest('unemployment')
+      && view.debtToGdp === latest('debtToGdp') && view.stability === latest('stability'), 'weekly history');
+    requireMatch(view.marketAccess === (country.marketAccess[c] === 1) && view.marketRate === country.marketRate[c]
+      && view.treasury === country.treasury[c] && view.debt === country.debt[c] + country.cbStateLoans[c]
+      && view.stability === country.stability[c] && view.unrestTier === country.unrestTier[c]
+      && view.regime === country.regime[c], 'country state');
+    const fiscal = fiscalPolicy(state, c);
+    requireMatch(TAX_KINDS.every(k => view.fiscal.taxes[k] === fiscal.taxes[k])
+      && SPENDING_CATEGORIES.every(k => view.fiscal.spending[k] === fiscal.spending[k]), 'fiscal policy');
+    const bank = view.centralBank;
+    requireMatch(bank.policyRate === country.cbRate[c] && bank.firmLoanRate === firmLoanRate(state, c)
+      && bank.reserves === country.cbReserves[c] && bank.loansToState === country.cbStateLoans[c]
+      && bank.loansToFirms === loans[c] && bank.moneyIssued === country.cbIssued[c]
+      && bank.equity === bankEquity(state, c, loans[c]) && bank.lendingCapacity === lendingCapacity(state, c, loans[c])
+      && bank.exceptionalMoney === country.cbExceptional[c] && bank.assetsHeld === heldAssets(state, c), 'central bank');
+
+    // The transient TurnReport is no longer available on restore. Reconcile
+    // budget lines with their totals and the recorded balance, and national
+    // production with regional output. Only regrouped sums can round differently.
+    const b = view.budget, d = b.detail;
+    const taxes = d.incomeTax + d.consumptionTax + d.corporateTax + d.tariffs;
+    const revenue = taxes + d.centralBankProfit + d.moneyCreation + d.reserveSales + d.fundsReceived
+      + d.firmDividends + d.ownershipSales + d.occupationLevy;
+    const spending = d.administration + d.social + d.military + d.infrastructure + d.reservePurchases
+      + d.interest + d.fundsSent + d.firmSupport + d.ownershipPurchases + d.centralBankCapital
+      + d.occupationSecurity + d.transportRequisition + d.surplusReturned;
+    requireMatch(Object.values(d).every(Number.isFinite) && Number.isFinite(d.unpaidInterest)
+      && Number.isFinite(d.borrowedFromCentralBank) && b.taxes === taxes && b.revenue === revenue
+      && b.revenue === d.revenue && b.expenditure === d.spending
+      && Math.abs(spending - d.spending) <= 16 * Number.EPSILON * Math.max(1, Math.abs(d.spending))
+      && b.balance === d.balance && b.balance === b.revenue - b.expenditure
+      && b.interest === d.interest && b.borrowed === d.borrowed && b.repaid === d.repaid
+      && b.fundedShare === d.fundedShare && b.fundedShare >= 0 && b.fundedShare <= 1
+      && (view.gdpNominal > EPSILON ? b.balance / view.gdpNominal : 0) === latest('balanceToGdp'), 'budget');
+    const sectors = sectorViews(state, { zones: [] }, owned);
+    requireMatch(view.sectors.length === sectors.length && sectors.every((expected, k) => {
+      const actual = view.sectors[k];
+      const output = owned.reduce((sum, z) => sum + summary.regions[z].sectors[k].output, 0);
+      return actual.sectorId === expected.sectorId && actual.name === expected.name
+        && actual.capacity === expected.capacity && actual.shortage === expected.shortage
+        && actual.goodsShort.length === expected.goodsShort.length
+        && expected.goodsShort.every((good, i) => actual.goodsShort[i] === good)
+        && actual.output >= 0 && Math.abs(actual.output - output) <= 1e-9 * Math.max(1, output)
+        && actual.utilization === (actual.capacity > 0 ? actual.output / actual.capacity : 0);
+    }), 'sectors');
+  }
 }
 
 function summarize(state: EconomyState, report: TurnReport, playerCountryId: CountryId | null): EconomyWeekSummary {
