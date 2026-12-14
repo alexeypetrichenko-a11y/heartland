@@ -1,0 +1,28 @@
+Made with Natural Earth.
+https://www.naturalearthdata.com/about/terms-of-use/
+
+The Natural Earth maps in this preview are public domain. The publisher
+allows commercial use, modification and redistribution without permission
+or attribution. This notice covers the underlying map data only. It grants
+no rights to Heartland code, scenarios or other game assets.
+
+The preview uses a subset of the existing Heartland atlas. The full upstream
+manifests describe additional files. See geography/preview-inventory.json
+for exactly which map files accompany this preview.
+
+Political geography
+Natural Earth Admin 0 and Admin 1, layer version 5.1.1, release v5.1.2.
+https://github.com/nvkelso/natural-earth-vector/tree/f1890d9f152c896d250a77557a5751a93d494776
+The 1:110m and 1:50m world layers show 177 and 242 map entities. The
+registry lists 258. Admin 0 and Admin 1 detail at 1:10m is included for
+France, Germany, the United Kingdom, Italy, Poland and Türkiye. These 556
+administrative features have mixed levels. The map follows Natural Earth's
+default de facto view at source date. This is a cartographic snapshot.
+It cannot establish present control, legal status or game ownership.
+https://www.naturalearthdata.com/about/disputed-boundaries-policy/
+
+Physical geography
+Natural Earth I, NE1_50M_SR_W, quick-start snapshot of 2012-01-22.
+https://github.com/nvkelso/natural-earth-quick-start/tree/856bd7ab3a3a10dbe604eadad843b81b29f627e2/50m_raster/NE1_50M_SR_W
+These WebP textures contain shaded relief and land-cover colors. They
+provide no numerical height, terrain classes or gameplay effects.

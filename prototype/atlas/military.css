@@ -1,0 +1,250 @@
+.mil-panel {
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.42;
+  font-variant-numeric: tabular-nums;
+  container-type: inline-size;
+}
+.mil-panel * {
+  box-sizing: border-box;
+}
+.mil-panel :is(button, select, summary, label) {
+  cursor: pointer;
+}
+.mil-panel button {
+  border: 0;
+  background: none;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+}
+.mil-panel small,
+.mil-panel details p {
+  display: block;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.mil-panel strong,
+.mil-panel b {
+  font-weight: 600;
+}
+.mil-panel p {
+  margin: 5px 0;
+}
+.mil-panel b,
+.mil-panel .mil-gold {
+  color: var(--gold);
+}
+.mil-panel .mil-alert {
+  color: var(--red);
+}
+.mil-modes,
+.mil-buttons {
+  display: flex;
+  gap: 5px;
+  margin-bottom: 13px;
+}
+.mil-modes {
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+}
+.mil-panel :is(.mil-buttons, .mil-modes) button {
+  flex: 1;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 8px 3px;
+  border-radius: 4px;
+  color: var(--muted);
+}
+.mil-modes button[aria-pressed='true'] {
+  color: var(--gold);
+  background: #e8bf7b1a;
+}
+.mil-panel .mil-buttons {
+  margin: 8px 0 0;
+}
+.mil-panel button.mil-cta {
+  display: block;
+  width: 100%;
+  min-height: 36px;
+  margin: 9px 0;
+  padding: 8px;
+  border-radius: 5px;
+  background: var(--gold);
+  color: #17212a;
+  font-weight: 650;
+}
+.mil-panel .mil-buttons button.mil-cta {
+  margin: 0;
+  color: #17212a;
+  flex: 2;
+}
+.mil-panel button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.mil-panel button:not(:disabled):hover,
+.mil-panel summary:hover {
+  background-color: #ffffff12;
+  color: var(--ink);
+}
+.mil-panel button.mil-cta:not(:disabled):hover {
+  background: #f6d395;
+  color: #17212a;
+}
+.mil-panel select {
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  font: inherit;
+  color: var(--ink);
+  background: var(--panel);
+  padding: 8px;
+  margin-top: 7px;
+}
+.mil-row,
+.mil-row label,
+.mil-tools,
+.mil-line {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.mil-line,
+.mil-tools {
+  justify-content: space-between;
+}
+.mil-tools {
+  margin-top: 10px;
+  min-height: 26px;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.mil-tools strong {
+  margin-right: auto;
+}
+.mil-line {
+  padding: 8px 0;
+  color: var(--muted);
+  border-bottom: 1px solid var(--line);
+}
+.mil-line strong {
+  color: var(--ink);
+  text-align: right;
+}
+.mil-panel .mil-tools button,
+.mil-panel .mil-link {
+  color: var(--gold);
+  font-size: 12.5px;
+  padding: 5px 3px;
+}
+.mil-row {
+  padding: 7px 0;
+}
+.mil-row label,
+.mil-grow {
+  flex: 1;
+  min-width: 0;
+}
+.mil-list .mil-row {
+  border-bottom: 1px solid var(--line);
+  gap: 3px;
+  padding: 0 3px;
+}
+.mil-list label {
+  padding: 5px 0;
+}
+.mil-list input {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  accent-color: var(--gold);
+  cursor: pointer;
+}
+.mil-list .mil-checked {
+  background: #e8bf7b10;
+}
+.mil-flag {
+  display: inline-grid;
+  place-content: center;
+  width: 31px;
+  height: 24px;
+  color: var(--gold);
+  border: 1px solid #e8bf7b60;
+  background: linear-gradient(to top, #be8253 0 3px, #213549 3px);
+  border-radius: 3px;
+  font-size: 13px;
+  padding-bottom: 2px;
+}
+.mil-panel .mil-pin {
+  display: grid;
+  place-items: center;
+  width: 31px;
+  height: 32px;
+  color: var(--muted);
+}
+.mil-note {
+  padding: 10px 12px;
+  margin: 10px 0;
+  background: var(--panel);
+  border-left: 2px solid var(--gold);
+  overflow-wrap: anywhere;
+}
+.mil-note .mil-tools {
+  margin: 0;
+}
+.mil-panel details {
+  border-top: 1px solid var(--line);
+  margin-top: 9px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.mil-panel summary {
+  padding-top: 9px;
+  color: var(--ink);
+}
+.mil-panel table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: right;
+  font-size: 12px;
+  margin-top: 8px;
+}
+.mil-panel :is(th, td) {
+  padding: 4px 0;
+  border-top: 1px solid var(--line);
+}
+.mil-panel th {
+  color: var(--muted);
+  font-weight: 600;
+}
+.mil-panel td {
+  color: var(--ink);
+}
+.mil-supply {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+  margin: 4px 0;
+}
+.mil-panel .mil-supply small {
+  line-height: 29px;
+}
+.mil-panel .mil-supply small:first-child {
+  color: var(--green);
+}
+@container (max-width:330px) {
+  .mil-panel .mil-row label {
+    font-size: 13px;
+    gap: 5px;
+  }
+  .mil-panel .mil-tools {
+    font-size: 12.5px;
+    gap: 2px;
+  }
+  .mil-panel .mil-pin {
+    width: 25px;
+  }
+}
