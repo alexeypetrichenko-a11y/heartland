@@ -1,63 +1,115 @@
-name: Heartland Windows selector tests
-run-name: Selector and manual input regression cases · c2a7ffe5
+name: Heartland preflight
+run-name: Check inactive main rules and J0 dependency without starting a worker
 on:
   push:
     branches: ['heartland/windows-01-runs']
 
 permissions:
   contents: read
+  issues: read
+  checks: read
 
 jobs:
-  selector:
-    runs-on: windows-latest
+  preflight:
+    runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: c2a7ffe55f281ecd8dc8e27c3d6dc92463d24bd8
+          ref: ad12a96851f476389526c6936b27a0268b313fdf
+          path: policy
           persist-credentials: false
-      - name: Test the actual selector in Bash with synthetic GitHub event inputs
-        shell: bash
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 4b1d9afed2f6765b3e0080544bda1e476237c5bc
+          path: planner
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Read public issue specifications and the four PR checks
+        env:
+          READ_TOKEN: ${{ github.token }}
         run: |
-          test "$(git rev-parse HEAD)" = "c2a7ffe55f281ecd8dc8e27c3d6dc92463d24bd8"
+          test "$(git -C policy rev-parse HEAD)" = "ad12a96851f476389526c6936b27a0268b313fdf"
+          test "$(git -C planner rev-parse HEAD)" = "4b1d9afed2f6765b3e0080544bda1e476237c5bc"
           node --input-type=module <<'JS'
           import assert from 'node:assert/strict';
-          import { readFileSync, existsSync } from 'node:fs';
-          import { spawnSync } from 'node:child_process';
-          const yaml=readFileSync('.github/workflows/windows-pr.yml','utf8').replaceAll('\r','');
-          const start=yaml.indexOf('      - name: Select and validate the target SHA');
-          assert.ok(start>0);
-          const script=yaml.slice(start).split('        run: |\n')[1].split('\n\n')[0].split('\n').map(l=>l.slice(10)).join('\n');
-          assert.ok(script.includes('GITHUB_OUTPUT'));
-          const main='ce75e2c08db9c3dc29af493954c5e40162af7743', head='6a538d72b1296ff2d90f0ddd16f56783b12c394c', prefix='heartland/windows/';
-          const examples = [
-            ['pull_request','topic',head,'',head],
-            ['pull_request','topic','',main,null],
-            ['workflow_dispatch','main','','',main],
-            ['workflow_dispatch','main','',head,head],
-            ['workflow_dispatch','main','',main.toUpperCase(),null],
-            ['workflow_dispatch','main','',head.slice(0,8),null],
-            ['workflow_dispatch','main','',' '+main,null],
-            ['workflow_dispatch','main','',head+'\nextra',null],
-            ['workflow_dispatch','main','','main',null],
-            ['push',prefix+head,'','',head],
-            ['push',prefix+'rerun_2/'+head,'','',head],
-            ['push',prefix+'x/y/'+head,'','',null],
-            ['push',prefix+head+'/suffix','','',null],
-            ['push',prefix+main.slice(0,39),'','',null],
-            ['push','other/'+main,'','',null],
-            ['other','main',head,head,null]
-          ];
-          for (const [i,[event,ref,pr,requested,expected]] of examples.entries()) {
-            const out='case-'+i+'.txt';
-            const env={PATH:process.env.PATH,SystemRoot:process.env.SystemRoot,TEMP:process.env.TEMP,
-              GITHUB_OUTPUT:out,GITHUB_EVENT_NAME:event,GITHUB_REF_NAME:ref,GITHUB_SHA:main,
-              PR_HEAD:pr,REQUESTED:requested};
-            const test=spawnSync('bash',['--noprofile','--norc','-e','-o','pipefail','-c',script],{env,encoding:'utf8'});
-            assert.equal(test.status,expected?0:1,'case '+i+': '+test.stderr);
-            if(expected)assert.equal(readFileSync(out,'utf8').trim(),'sha='+expected);
-            else assert.equal(existsSync(out),false);
-            console.log('PASS',i+1,event,expected?'selected exact SHA':'rejected before checkout');
+          import {writeFileSync,readFileSync} from 'node:fs';
+          const get=async path=>{
+            const r=await fetch('https://api.github.com/repos/'+process.env.GITHUB_REPOSITORY+'/'+path,{
+              headers:{Authorization:'Bearer '+process.env.READ_TOKEN, Accept:'application/vnd.github+json'},
+              redirect:'error',signal:AbortSignal.timeout(20000)
+            });
+            assert.equal(r.status,200);
+            return r.json();
+          };
+          const expected=[59,60,61,62,63,64];
+          const tasks=[];
+          for (const id of expected) {
+            const row=await get('issues/'+id);
+            assert.ok(!row.pull_request && row.number===id && row.state==='open');
+            assert.equal(row.assignees.length,0);
+            assert.equal(row.comments,0);
+            tasks.push({title:row.title,body:row.body,number:id,state:row.state});
           }
+          writeFileSync('missions.json',JSON.stringify(tasks));
+          const policy=JSON.parse(readFileSync('policy/docs/operations/main.ruleset.json'));
+          assert.equal(policy.enforcement,'disabled');
+          assert.deepEqual(policy.bypass_actors,[]);
+          assert.equal(policy.target,'branch');
+          assert.deepEqual(policy.conditions.ref_name,{include:['refs/heads/main'],exclude:[]});
+          const byType=Object.fromEntries(policy.rules.map(r=>[r.type,r.parameters||{}]));
+          assert.deepEqual(Object.keys(byType).sort(),['deletion','non_fast_forward','pull_request','required_status_checks']);
+          const pr=byType.pull_request;
+          assert.equal(pr.required_approving_review_count,1);
+          assert.ok(pr.dismiss_stale_reviews_on_push && pr.require_last_push_approval && pr.required_review_thread_resolution);
+          const gates=byType.required_status_checks;
+          assert.ok(gates.strict_required_status_checks_policy && !gates.do_not_enforce_on_create);
+          const result=await get('commits/a8f83da51c18954e043c5188e661250983085dba/check-runs');
+          const mandatory=gates.required_status_checks;
+          assert.deepEqual(mandatory.map(c=>c.context).sort(),['Windows / adapter','Windows / browser','Windows / economy','Windows / game']);
+          for(const gate of mandatory){
+            const hits=result.check_runs.filter(c=>c.name===gate.context && c.app.id===gate.integration_id &&
+              c.app.slug==='github-actions' && c.conclusion==='success' && c.html_url.includes('/runs/49388979495/'));
+            assert.equal(hits.length,1,gate.context);
+          }
+          console.log('PASS inactive ruleset, main only, four actual PR checks pinned to their source, no bypass');
           JS
-          git diff --exit-code HEAD --stat
+      - name: Read-only queue and in-memory dependency tests without any worker
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {readFileSync} from 'node:fs';
+          import {roles,replay,select} from './planner/scripts/heartland/queue.mjs';
+          import {holds} from './planner/scripts/heartland/snapshot.mjs';
+          const issues=JSON.parse(readFileSync('missions.json'));
+          const now=Date.parse('2026-01-03T11:00:00Z');
+          const opts={repo:process.env.GITHUB_REPOSITORY,config:roles('900001','900002'),now};
+          const tasks=issues.map((row,i)=>{
+            assert.ok(row.title.startsWith('[Mission] Heartland 2.0 · J'+i+' '));
+            const task=replay(row,[],opts);
+            assert.equal(task.status,'BACKLOG');
+            assert.deepEqual(task.spec.dependsOn,i?[issues[i-1].number]:[]);
+            assert.ok(task.spec.acceptance.length>=3);
+            return task;
+          });
+          assert.equal(tasks.length,6);
+          const off=select(structuredClone(tasks),opts);
+          assert.equal(off.window,null);
+          assert.equal(off.next,null);
+          assert.deepEqual(off.active,[]);
+          assert.ok(!holds(off,60,'not-a-real-lease',7,now));
+          console.log('PASS six valid specifications, no assignments, no comments, disabled, no active lease');
+          // Negative fixture only. No configuration change, posted command, real identity or execution.
+          const simulated=structuredClone(tasks);
+          simulated[1].status='APPROVED';
+          simulated[1].approvedAt=now-1000;
+          const guarded=select(simulated,{...opts,enabled:'true',activatedAt:'2026-01-03T10:00:00Z'});
+          assert.equal(guarded.tasks[1].status,'BLOCKED');
+          assert.match(guarded.tasks[1].reason,/Unresolved dependencies: 59/);
+          assert.equal(guarded.next,null);
+          assert.deepEqual(guarded.active,[]);
+          console.log('PASS synthetic early J1 approval is blocked until J0 is completed');
+          JS
