@@ -393,7 +393,9 @@ The owner merged the atlas through MAP-01C. MAP-01D administrative region inspec
 - [x] Record owner approval of suspended-front closure at held positions and defer physical v2 testing to integrated acceptance.
 - [x] MIL-00R-LAND merged through PR #50. [Implementation report](docs/military/MIL-00R-LAND.md)
 - [x] MIL-00R-ENGINE-A implements the isolated game-side adapter, simulated receipt settlement, and paired v2 fixture checkpoints for review. [Adapter handoff](docs/military/MIL-00R-ENGINE-A.md)
-- [ ] MIL-00R-ENGINE-B authorized 2026-12-04 (Codex), after PR #52 merges: implement D1 and D6, connect the real economy API and recovery adapter, validate the paired versioned save block and integrated diagnostics. Keep UI and ordinary activation separate; joint new-match activation requires integrated and physical acceptance.
+- [x] Implement the MIL-00R-ENGINE-B review fixture on the merged PR #52 baseline, with real economic settlement, D1 and D6 corrections, paired saves and 52/104/156-week measurements. [Review report](docs/military/MIL-00R-ENGINE-B.md)
+- [ ] Review #53 after WINDOWS-01 using the paired save corruption tests, historical saves, standalone engine install, eight reference runs, CI timing verdicts and Chromium journeys on Windows and Linux. Record physical acceptance separately.
+- [ ] Owner review and physical acceptance of the integrated local benchmark. Player-facing recruitment controls and ordinary new-match activation require subsequent approval.
 
 ### MIL-02 — Island supply
 

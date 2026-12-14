@@ -11,6 +11,7 @@ export const RECOVERY_RULES = {
   ai: { equipmentHoldBp: 10_000, equipmentResumeBp: 5_000, minimumWeeks: 4, committedStrengthBp: 7_000 },
 } as const;
 
+export const QUANTITY = 1_000_000_000; // Nanounits per physical good.
 export const MICRO = 1_000_000;
 export const LAND_GOODS = RECOVERY_RULES.equipmentGoods;
 export type LandGood = typeof LAND_GOODS[number];

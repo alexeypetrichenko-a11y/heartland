@@ -9,6 +9,7 @@ import { isSaveObject, validateSavedDrafts, validateSavedGame } from './saveVali
 const FORMAT = 'heartland-local-game';
 const VERSION = 1;
 const STRATEGIC_VERSION = 2;
+const RECOVERY_VERSION = 3;
 const COMPARISON_VERSION = 1;
 const scenario = createInitialState();
 
@@ -33,7 +34,7 @@ async function checksum(payload: string): Promise<string> {
   return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
 }
 
-function validatePayload(value: unknown, europe?: EuropeScenario): SavedGame {
+function validatePayload(value: unknown, europe?: EuropeScenario, recovery?: LoadedEconomy['recovery']): SavedGame {
   if (!isSaveObject(value) || typeof value.economy !== 'string' || !value.economy
     || typeof value.defeated !== 'boolean') throw new Error('The local save is incomplete.');
   if (europe && value.scenario === undefined) throw new Error('The European save is missing its scenario identity.');
@@ -45,7 +46,8 @@ function validatePayload(value: unknown, europe?: EuropeScenario): SavedGame {
       || !/^[a-f0-9]{16}$/.test(value.scenario.economyFingerprint)) throw new Error('The Europe 2023 save has no valid economic fingerprint.');
     identity = { ...europe.identity, economyFingerprint: value.scenario.economyFingerprint };
   }
-  const game = validateSavedGame(value.game, europe?.fixture, europe?.countries.map(country => country.id));
+  const game = recovery ? value.game as GameState : validateSavedGame(value.game, europe?.fixture, europe?.countries.map(country => country.id));
+  recovery?.validateGame(game);
   const drafts = validateSavedDrafts(value.drafts, game, Boolean(europe));
   const opening = value.previous;
   let previous: PreviousEconomy | null = null;
@@ -105,34 +107,36 @@ export async function encodeGameSave(runtime: LoadedEconomy, session: PlayableSe
     treasury: economy.previous.treasury,
     comparison: { version: COMPARISON_VERSION, values: reportBaseline(economy.previous, game) },
   };
+  const pairedFingerprint = runtime.recovery?.validatePair(game, economy.session);
   const data = { game, drafts, previous, ...(savedAt !== undefined && { savedAt }), defeated: economy.defeated, economy: runtime.api.saveEconomySession(economy.session),
-    ...(runtime.europe && { scenario: { ...runtime.europe.identity, economyFingerprint: runtime.api.economyFingerprint(economy.session) } }) };
-  validatePayload(data, runtime.europe);
+    ...(runtime.europe && { scenario: { ...runtime.europe.identity, economyFingerprint: pairedFingerprint ?? runtime.api.economyFingerprint(economy.session) } }) };
+  validatePayload(data, runtime.europe, runtime.recovery);
   validateSession(runtime, session);
   const payload = JSON.stringify(data);
-  return JSON.stringify({ format: FORMAT, version: game.strategicLand ? STRATEGIC_VERSION : VERSION, checksum: await checksum(payload), payload });
+  return JSON.stringify({ format: FORMAT, version: runtime.recovery ? RECOVERY_VERSION : game.strategicLand ? STRATEGIC_VERSION : VERSION, checksum: await checksum(payload), payload });
 }
 
 /** Check the envelope and the game. Only European saves need the review package here. */
-export async function decodeGameSave(record: string, loadEurope?: () => Promise<EuropeScenario>): Promise<SavedGame> {
+export async function decodeGameSave(record: string, loadEurope?: () => Promise<EuropeScenario>, recovery?: LoadedEconomy['recovery']): Promise<SavedGame> {
   let envelope: unknown;
   try { envelope = JSON.parse(record); }
   catch { throw new Error('The local save could not be read.'); }
   if (!isSaveObject(envelope) || envelope.format !== FORMAT) throw new Error('The local save format is unrecognized.');
-  if (envelope.version !== VERSION && envelope.version !== STRATEGIC_VERSION) throw new Error('This local save version is unsupported.');
+  if ((envelope.version === RECOVERY_VERSION) !== Boolean(recovery)) throw new Error('Recovery saves require their paired review match.');
+  if (envelope.version !== VERSION && envelope.version !== STRATEGIC_VERSION && envelope.version !== RECOVERY_VERSION) throw new Error('This local save version is unsupported.');
   if (typeof envelope.payload !== 'string' || await checksum(envelope.payload) !== envelope.checksum) {
     throw new Error('The local save is damaged.');
   }
   const payload: unknown = JSON.parse(envelope.payload);
   const strategic = isSaveObject(payload) && isSaveObject(payload.game) && payload.game.strategicLand !== undefined;
-  if (strategic !== (envelope.version === STRATEGIC_VERSION)) {
+  if (strategic !== (envelope.version !== VERSION)) {
     throw new Error('The combat rules do not match the local save version.');
   }
   if (isSaveObject(payload) && payload.scenario !== undefined) {
     assertEuropeIdentity(payload.scenario);
-    return validatePayload(payload, await loadEurope?.());
+    return validatePayload(payload, await loadEurope?.(), recovery);
   }
-  return validatePayload(payload);
+  return validatePayload(payload, undefined, recovery);
 }
 
 export function restoreGameSave(runtime: LoadedEconomy, save: SavedGame): PlayableSession {
@@ -140,15 +144,16 @@ export function restoreGameSave(runtime: LoadedEconomy, save: SavedGame): Playab
   if (save.scenario) {
     assertEuropeIdentity(save.scenario);
     if (!runtime.europe) throw new Error('This local save requires the restricted Europe 2023 review build.');
-    validateSavedGame(save.game, runtime.europe.fixture, runtime.europe.countries.map(country => country.id));
+    if (!runtime.recovery) validateSavedGame(save.game, runtime.europe.fixture, runtime.europe.countries.map(country => country.id));
     validateSavedDrafts(save.drafts, save.game, true);
   }
   if (!save.scenario && save.game.strategicLand) {
-    validateSavedGame(save.game);
+    if (!runtime.recovery) validateSavedGame(save.game);
     validateSavedDrafts(save.drafts, save.game);
   }
   const loaded = runtime.api.loadEconomySession(save.economy);
-  if (save.scenario && save.scenario.economyFingerprint !== runtime.api.economyFingerprint(loaded)) {
+  const pairedFingerprint = runtime.recovery?.validatePair(save.game, loaded);
+  if (save.scenario && save.scenario.economyFingerprint !== (pairedFingerprint ?? runtime.api.economyFingerprint(loaded))) {
     throw new Error('The European save’s economic session fingerprint does not match.');
   }
   const economy = economySnapshot(runtime, loaded, save.previous);

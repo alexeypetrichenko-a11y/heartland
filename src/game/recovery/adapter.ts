@@ -2,7 +2,7 @@ import type { Division, GameState } from '../models.ts';
 import { STRATEGIC_LAND_V2 } from '../strategicLand.ts';
 import { compare, equipmentCredits, landAmounts, openingBasis, procurement, receive } from './equipment.ts';
 import { issueRefits } from './refit.ts';
-import { bp, check, LAND_GOODS, MICRO, natural, RECOVERY_RULES as R, sameKeys, sum } from './rules.ts';
+import { bp, check, LAND_GOODS, MICRO, QUANTITY, natural, RECOVERY_RULES as R, sameKeys, sum } from './rules.ts';
 import type { Policy, Priority } from './rules.ts';
 import type { AppliedRecovery, CountryPlan, OpeningResources, RecoveryCountry, RecoveryEffect, RecoveryPlan,
   RecoveryState, RecoverySummary, WeeklyResources } from './types.ts';
@@ -10,6 +10,7 @@ import type { AppliedRecovery, CountryPlan, OpeningResources, RecoveryCountry, R
 export function recoveryState(game: GameState) {
   const state = game.strategicLand?.recovery;
   check(game.strategicLand?.rules === STRATEGIC_LAND_V2 && state?.rules === R.id, 'paired recovery fixture required');
+  check(state.quantityScale === QUANTITY, 'unsupported experimental equipment quantity scale');
   return state;
 }
 
@@ -36,9 +37,9 @@ export function startRecoveryFixture(game: GameState, opening: readonly OpeningR
     countries[id] = { basis, policy: 'Peacetime', priorities: Object.fromEntries(units.map(d => d.id).sort().map(key => [key, 'Normal'])),
       pipeline: Array(R.trainingWeeks).fill(0), depot, recruited: 0, issued: 0,
       stock: landAmounts(g => depot * basis.setQty[g]), owed: landAmounts(() => 0), roundingSurplus: landAmounts(() => 0), lastDelivered: landAmounts(() => 0),
-      supportBacklog: 0, lastReceiptWeek: 0, lastFundedShare: 1, heldWeeks: 0, fundedWeeks: 0 };
+      supportBacklog: 0, lastRequestId: null, lastReceiptWeek: 0, lastFundedShare: 1, heldWeeks: 0, fundedWeeks: 0 };
   }
-  return { ...game, strategicLand: { ...game.strategicLand, recovery: { rules: R.id, countries } } };
+  return { ...game, strategicLand: { ...game.strategicLand, recovery: { rules: R.id, quantityScale: QUANTITY, countries } } };
 }
 
 function depotTarget(establishment: number, policy: Policy) {
@@ -175,6 +176,7 @@ export function settleRecoveryWeek(applied: AppliedRecovery, summary: RecoverySu
       && LAND_GOODS.every(g => c.owed[g] === opening.owed[g] + p.intake * c.basis.setQty[g]),
     'receipt does not match the applied weekly plan');
     receive(c, p, summary.fundedShare[id], receipts.get(id));
+    c.lastRequestId = receipts.get(id)?.requestId ?? null;
     c.lastReceiptWeek = summary.week;
   }
   return game;
