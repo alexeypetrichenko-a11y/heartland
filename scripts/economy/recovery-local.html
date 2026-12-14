@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Heartland · MIL-00R recovery review</title>
+<style>
+:root{color-scheme:light dark;font:100%/1.5 system-ui,sans-serif}
+body{max-width:42rem;margin:auto;padding:1rem max(1rem,env(safe-area-inset-right)) 2rem max(1rem,env(safe-area-inset-left))}
+h1{font-size:1.55rem}button,select{font:inherit;min-height:44px;padding:.3rem .6rem;margin:.25rem}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}th,td{text-align:left;padding:.3rem;border-bottom:1px solid #8886}
+output{display:block;margin:1rem 0}code{overflow-wrap:anywhere}
+</style></head>
+<body><main><h1>Military recovery review</h1>
+<p>Europe 2023 · draft.3 · 156 weekly turns. Runs and checkpoints use memory only. Keep Safari in front until the results appear.</p>
+<label>Country <select id="country"><option value="fra">France</option><option value="deu">Germany</option><option value="gbr">United Kingdom</option><option value="ita">Italy</option><option value="pol">Poland</option><option value="tur">Türkiye</option></select></label>
+<div><button data-mode="normal">Normal supply</button><button data-mode="shortage">Combat and shortages</button></div>
+<output aria-live="polite">Choose a run.</output><div id="results"></div>
+<p><a href="./review/europe-2023/1.0.0-draft.3/NOTICE.md">Sources and licences</a> · <a href="./review/europe-2023/1.0.0-draft.3/ATTRIBUTION.json">Attribution</a></p>
+<p>Build <code>__REVIEW_COMMIT__</code></p>
+</main><script type="module" src="/scripts/economy/bench_recovery_review.ts"></script></body></html>

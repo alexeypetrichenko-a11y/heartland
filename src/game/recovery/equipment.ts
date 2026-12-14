@@ -1,4 +1,4 @@
-import { bp, check, LAND_GOODS, MICRO, natural, ratio, RECOVERY_RULES as R, sameKeys, scale, sum } from './rules.ts';
+import { bp, check, LAND_GOODS, MICRO, QUANTITY, natural, ratio, RECOVERY_RULES as R, sameKeys, scale, sum } from './rules.ts';
 import type { LandGood, Policy } from './rules.ts';
 import type { CountryPlan, OpeningResources, ProcurementLine, RecoveryBasis, RecoveryCountry, ReplacementReceipt, WeeklyResources } from './types.ts';
 
@@ -7,6 +7,8 @@ export function landAmounts(value: (good: LandGood) => number) {
 }
 
 export function openingBasis(input: OpeningResources, establishment: number): RecoveryBasis {
+  check(Number.isFinite(input.openingDeflator) && input.openingDeflator > 0 && Number.isFinite(input.militaryPayShare)
+    && input.militaryPayShare >= 0 && input.militaryPayShare <= 1, 'invalid opening economic inputs');
   const weights = new Map<string, number>();
   const supportWeights: Record<string, number> = Object.create(null);
   let equipmentWeight = 0;
@@ -25,12 +27,12 @@ export function openingBasis(input: OpeningResources, establishment: number): Re
   check(requiredWeights.every(w => w > 0), 'missing required land equipment');
   const annualBudgetMicro = scale(input.annualMilitaryBudget, MICRO, true);
   const referencePrice = landAmounts(g => scale(input.buyPrices[g], MICRO, true));
-  const setQty = landAmounts(g => ratio([annualBudgetMicro, equipmentWeight, weights.get(g)!],
+  const setQty = landAmounts(g => ratio([annualBudgetMicro, equipmentWeight, weights.get(g)!, QUANTITY / MICRO],
     [establishment, sum(requiredWeights), referencePrice[g]], true));
   check(Object.values(setQty).every(q => q > 0), 'equipment set falls below ledger precision');
   const provinces = input.provinces.map(p => ({ regionId: p.regionId, zoneId: p.zoneId, populationPE: natural(p.populationPE) }))
     .sort((a, b) => compare(a.zoneId, b.zoneId));
-  return { establishment, provinces, annualBudgetMicro, equipmentWeight, supportWeights, referencePrice, setQty };
+  return { establishment, provinces, openingDeflator: input.openingDeflator, militaryPayShare: input.militaryPayShare, annualBudgetMicro, equipmentWeight, supportWeights, referencePrice, setQty };
 }
 
 export function compare(a: string, b: string) { return a < b ? -1 : a > b ? 1 : 0; }
@@ -59,23 +61,27 @@ export function equipmentPosition(country: RecoveryCountry) {
 export function procurement(country: RecoveryCountry, policy: Policy, intake: number, excess: number, view: WeeklyResources) {
   const b = country.basis;
   const index = scale(view.priceIndex, MICRO, true);
-  check(index > 0, 'missing price index');
   const costWeight = policy === 'Increased' ? bp(MICRO, R.increasedCostBp) : MICRO;
   const freshSupport = ratio([intake, b.annualBudgetMicro, index, costWeight - b.equipmentWeight],
     [b.establishment, MICRO, MICRO], true);
   const personnelCost = ratio([excess, b.annualBudgetMicro, index, R.recurringCostBp],
     [b.establishment, MICRO, R.basisPoints, R.weeksPerYear], true) / MICRO;
   const lines: ProcurementLine[] = [];
+  if (view.hasDomesticMarket === false) return { freshSupport, personnelCost, lines };
   for (const g of LAND_GOODS) {
     const price = view.buyPrices[g];
     check(Number.isFinite(price) && price > 0, 'invalid equipment buying price');
     const cap = bp(b.referencePrice[g], R.reservationBp) / MICRO;
     const fresh = natural(intake * b.setQty[g]);
     const opening = country.owed[g];
-    const catchUp = Math.max(ratio([opening, R.orderPacing.probeBp], [R.basisPoints], true),
+    const catchUp = Math.max(ratio([opening, R.orderPacing.probeBp], [R.basisPoints]),
       natural(country.lastDelivered[g] * R.orderPacing.factor));
     const quantity = Math.min(sum([fresh, opening]), sum([fresh, catchUp]));
-    if (quantity && price <= cap) lines.push({ goodId: g, quantity: quantity / MICRO, maxUnitPrice: cap });
+    if (quantity && price <= cap) {
+      const encoded = quantity / QUANTITY;
+      check(scale(encoded, QUANTITY, true) === quantity, 'physical order exceeds engine quantity precision');
+      lines.push({ goodId: g, quantity: encoded, maxUnitPrice: cap });
+    }
   }
   const support = sum([freshSupport, country.supportBacklog]);
   for (const [goodId, weight] of Object.entries(b.supportWeights)) {
@@ -89,7 +95,7 @@ export function procurement(country: RecoveryCountry, policy: Policy, intake: nu
 // The engine clears in double precision. Allow a few ULPs in derived products,
 // while requiring exact identity for echoed order quantities and caps.
 function near(a: number, b: number) {
-  return Math.abs(a - b) <= Number.EPSILON * 8 * Math.max(Math.abs(a), Math.abs(b));
+  return Number.isFinite(a) && Number.isFinite(b) && Math.abs(a - b) <= Number.EPSILON * 8 * Math.max(Math.abs(a), Math.abs(b));
 }
 export function receive(country: RecoveryCountry, plan: CountryPlan, share: number, receipt: ReplacementReceipt | undefined) {
   check(Number.isFinite(share) && share >= 0 && share <= 1, 'invalid funded share');
@@ -111,15 +117,16 @@ export function receive(country: RecoveryCountry, plan: CountryPlan, share: numb
         && (maxUnitPrice === null || paid <= delivered * maxUnitPrice || near(paid, delivered * maxUnitPrice)),
       'invalid replacement receipt line for ' + order.goodId);
       if (maxUnitPrice !== null) {
-        const quantity = scale(delivered, MICRO);
-        check(quantity <= scale(ordered, MICRO, true), 'delivery exceeds ordered micro-units');
+        const quantity = scale(delivered, QUANTITY);
+        check(quantity <= scale(ordered, QUANTITY, true), 'delivery exceeds ordered nanounits');
         deliveries[order.goodId as LandGood] = quantity;
       } else supportPaid = sum([supportPaid, scale(paid, MICRO, true)]);
     }
     const cost = receipt.personnelCost;
     if (plan.personnelCost > 0) {
       check(cost && cost.planned === plan.personnelCost && [cost.paid, cost.pay, cost.goods].every(v => Number.isFinite(v) && v >= 0)
-        && near(cost.pay + cost.goods, cost.paid) && (cost.paid <= cost.planned * share || near(cost.paid, cost.planned * share)),
+        && near(cost.pay + cost.goods, cost.paid) && Math.abs(cost.pay - cost.planned * country.basis.militaryPayShare * share) <= 1e-12 * cost.pay
+        && (share > 0 || cost.paid === 0),
       'inconsistent personnel cost');
     } else check(cost === null, 'unexpected personnel cost');
   }

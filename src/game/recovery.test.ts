@@ -10,7 +10,7 @@ import { applyRecovery, planRecovery, recoveryState, settleRecoveryWeek, startRe
 import type { RecoveryOrders } from './recovery/adapter.ts';
 import { restoreRecoveryFixture, saveRecoveryFixture } from './recovery/checkpoint.ts';
 import { equipmentCredits, equipmentPosition, landAmounts, procurement, receive } from './recovery/equipment.ts';
-import { LAND_GOODS, MICRO, scale } from './recovery/rules.ts';
+import { LAND_GOODS, MICRO, QUANTITY, scale } from './recovery/rules.ts';
 import type { OpeningResources, RecoveryPlan, RecoverySummary, ReplacementReceipt, WeeklyResources } from './recovery/types.ts';
 
 const goods = [['small_arms', 6], ['munitions', 12], ['military_vehicles', 15], ['military_aircraft', 14],
@@ -25,7 +25,7 @@ function fixture(strengths = [20_000, 20_000, 20_000], population = 1_000_000) {
   base.divisions.slice(strengths.length).forEach(d => { d.manpower = 25_000; });
   const land = startStrategicLand(base, STRATEGIC_LAND_V2);
   const resources: OpeningResources[] = base.countries.map(({ id }) => ({
-    countryId: id, militaryMix: mix, buyPrices: prices, annualMilitaryBudget: 33 * 25_000 * base.divisions.filter(d => d.ownerId === id).length,
+    openingDeflator: 1, militaryPayShare: 0.35, countryId: id, militaryMix: mix, buyPrices: prices, annualMilitaryBudget: 33 * 25_000 * base.divisions.filter(d => d.ownerId === id).length,
     provinces: base.regions.filter(r => r.ownerId === id).map((r, i) => ({ regionId: r.id, zoneId: r.id, populationPE: population * (i ? 0.75 : 0.25) })),
   }));
   return startRecoveryFixture(land, resources);
@@ -62,7 +62,7 @@ test('opening credits, versioned reference basket, Increased premium and nationa
   const game = fixture(), c = country(game), b = c.basis;
   assert.equal(b.establishment, 75_000);
   assert.equal(b.equipmentWeight, 570_000);
-  assert.deepEqual(b.setQty, { military_vehicles: 8_550_000, munitions: 6_840_000, small_arms: 3_420_000 });
+  assert.deepEqual(b.setQty, { military_vehicles: 8_550_000_000, munitions: 6_840_000_000, small_arms: 3_420_000_000 });
   assert.equal(c.depot, 1500);
   assert.equal(equipmentCredits(c), 1500);
   assert.deepEqual(c.owed, landAmounts(() => 0));
@@ -76,6 +76,9 @@ test('opening credits, versioned reference basket, Increased premium and nationa
   assert.ok(inc.lines.every(l => l.maxUnitPrice === (l.goodId === 'food' || l.goodId === 'fuel' ? null : 4)));
   assert.equal(scale(1.000001, MICRO), 1_000_001);
   assert.equal(scale(1.0000019, MICRO), 1_000_001);
+  assert.equal(scale(0.00000000199, QUANTITY), 1);
+  assert.equal(scale(9_000_000, QUANTITY), 9_000_000_000_000_000);
+  assert.throws(() => scale(9_007_200, QUANTITY), /safe integer/);
   assert.equal(planRecovery(game, resources(game), { policy: 'Hold' }).countries.alden.intake, 0);
   const quiet = planRecovery(game, resources(game), { policy: 'Hold' });
   assert.equal(summary(quiet).replacementReceipts.length, 0);
@@ -130,21 +133,21 @@ test('physical deliveries credit the next week, limit sets by the scarcest good 
   let game = turn(opening, {}, 1, g => g === 'military_vehicles' ? 0 : 1);
   assert.equal(country(game).issued, 1500);
   assert.equal(equipmentCredits(country(game)), 0);
-  assert.equal(country(game).owed.military_vehicles, 187 * 8_550_000);
+  assert.equal(country(game).owed.military_vehicles, 187 * 8_550_000_000);
   // Only W1 delivered quantities drive the W2 pacing. A deferred line remains owed.
   let view = resources(game);
   view.alden.buyPrices.military_vehicles = 4.000001;
   let plan = planRecovery(game, view);
   assert.ok(!plan.countries.alden.lines.some(l => l.goodId === 'military_vehicles'));
   game = settleRecoveryWeek(applyRecovery(advanceTurn(game), plan), summary(plan, 0.5));
-  assert.equal(country(game).owed.military_vehicles, (187 + 93) * 8_550_000);
+  assert.equal(country(game).owed.military_vehicles, (187 + 93) * 8_550_000_000);
   assert.equal(country(game).stock.military_vehicles, 0);
   view = resources(game);
   view.alden.buyPrices.military_vehicles = 4;
   plan = planRecovery(game, view);
   const c = country(game), fresh = plan.countries.alden.intake * c.basis.setQty.military_vehicles;
   assert.equal(plan.countries.alden.lines.find(l => l.goodId === 'military_vehicles')!.quantity,
-    (fresh + Math.floor(c.owed.military_vehicles * 0.02)) / MICRO);
+    (fresh + Math.floor(c.owed.military_vehicles * 0.02)) / QUANTITY);
   const answer = summary(plan);
   const line = answer.replacementReceipts[0].lines.find(l => l.goodId === 'military_vehicles')!;
   line.delivered /= 2;
@@ -153,11 +156,11 @@ test('physical deliveries credit the next week, limit sets by the scarcest good 
   const before = applyRecovery(advanceTurn(game), plan);
   const next = settleRecoveryWeek(before, answer);
   assert.equal(country(next).issued, country(before.afterRefits).issued);
-  assert.equal(country(next).stock.military_vehicles, scale(line.delivered, MICRO));
+  assert.equal(country(next).stock.military_vehicles, scale(line.delivered, QUANTITY));
   const follow = planRecovery(next, resources(next), { policy: 'Hold' });
   assert.equal(follow.countries.alden.lines.find(l => l.goodId === 'military_vehicles')!.quantity,
-    Math.min(country(next).owed.military_vehicles, 2 * scale(line.delivered, MICRO)) / MICRO);
-  assert.equal(equipmentCredits(country(next)), Math.floor(scale(line.delivered, MICRO) / 8_550_000));
+    Math.min(country(next).owed.military_vehicles, 2 * scale(line.delivered, QUANTITY)) / QUANTITY);
+  assert.equal(equipmentCredits(country(next)), Math.floor(scale(line.delivered, QUANTITY) / 8_550_000_000));
   assert.equal(saveRecoveryFixture(next, opening), JSON.stringify(next));
 });
 
@@ -374,7 +377,7 @@ test('checkpoint replays 156 weeks deterministically and rejects corrupt ledgers
 test('section 4.4 reference quantities, market prices, partial vehicle delivery, price gate, funding cut and Hold', () => {
   function workedExample(vehicles: number, vehiclePrice: number, share = 1) {
     const game = fixture([20_000]), c = country(game);
-    c.basis.setQty = { small_arms: 2 * MICRO, munitions: 5 * MICRO, military_vehicles: MICRO };
+    c.basis.setQty = { small_arms: 2 * QUANTITY, munitions: 5 * QUANTITY, military_vehicles: QUANTITY };
     c.basis.referencePrice = { small_arms: 3 * MICRO, munitions: 2 * MICRO, military_vehicles: 10 * MICRO };
     c.depot = 100;
     c.stock = landAmounts(() => 0);
@@ -402,7 +405,7 @@ test('section 4.4 reference quantities, market prices, partial vehicle delivery,
   }
   const { c, v, paid } = workedExample(40, 10);
   assert.equal(paid, 2000);
-  assert.equal(c.owed.military_vehicles, 60 * MICRO);
+  assert.equal(c.owed.military_vehicles, 60 * QUANTITY);
   assert.deepEqual(equipmentPosition(c), { credits: 40, waiting: 60, nextSetBp: 6153, limitingGoods: ['military_vehicles'] });
   v.buyPrices.military_vehicles = 44;
   assert.equal(procurement(c, 'Hold', 0, 0, v).lines.some(l => l.goodId === 'military_vehicles'), false);
@@ -449,11 +452,11 @@ test('exhausted AI pool survives market Hold and recovery without new recruits',
   assert.equal(country(game, 'belora').policy, 'Peacetime');
 });
 
-test('pacing rounds the outgoing probe to the nearest micro-unit and ignores new obligations in its base', () => {
+test('pacing rounds the outgoing probe down to whole nanounits and ignores new obligations in its base', () => {
   const opening = fixture(), c = country(opening);
   c.owed.munitions = 128;
   const p = planRecovery(opening, resources(opening), { policy: 'Increased' }).countries.alden;
-  assert.equal(p.lines.find(l => l.goodId === 'munitions')!.quantity, (p.intake * c.basis.setQty.munitions + 3) / MICRO);
+  assert.equal(p.lines.find(l => l.goodId === 'munitions')!.quantity, (p.intake * c.basis.setQty.munitions + 2) / QUANTITY);
 });
 
 test('fractional funding forgives only unfulfilled new obligations and keeps physically delivered fractions', () => {
@@ -491,4 +494,24 @@ test('a funded refit crosses the v2 offensive floor without modifying the nomina
   assert.equal(next.divisions[0].manpower, 6749);
   assert.deepEqual(next.strategicLand!.readiness.a0, opening.strategicLand!.readiness.a0);
   assert.deepEqual(collectiveReasons(next, { ...order, week: 2 }), []);
+});
+
+test('D1 validates the funded cash component using the configured split and accepts clearing above plan', () => {
+  const opening = fixture([25_000]);
+  country(opening).basis.militaryPayShare = 0.29;
+  const plan = planRecovery(opening, resources(opening), { policy: 'Increased' });
+  const applied = applyRecovery(advanceTurn(opening), plan);
+  for (const share of [1, 0.45, 0]) {
+    const s = summary(plan, share);
+    const cost = s.replacementReceipts.find(r => r.countryId === 'alden')!.personnelCost!;
+    cost.pay = cost.planned * 0.29 * share;
+    cost.goods = cost.planned * share;
+    cost.paid = cost.pay + cost.goods;
+    if (share) assert.ok(cost.paid > cost.planned * share);
+    assert.doesNotThrow(() => settleRecoveryWeek(applied, s));
+    cost.goods += share ? 0 : 1;
+    cost.pay += share ? 1e-4 : 0;
+    cost.paid = cost.pay + cost.goods;
+    assert.throws(() => settleRecoveryWeek(applied, s), /personnel cost/);
+  }
 });
