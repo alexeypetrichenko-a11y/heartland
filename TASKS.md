@@ -1,5 +1,11 @@
 # Heartland — Codex Backlog and Execution Plan
 
+## Active roadmap for 2.0
+
+Use the [J0–J6 delivery and acceptance table](docs/vision/ROADMAP-2.0.md). J0 contracts await final validation. J1 is blocked. The [UI/UX and 3D prototype](docs/vision/UI-UX-2.0-3D.md) proceeds separately. Infrastructure and the disabled mission queue do not control product approval. Earlier priorities below describe the legacy project.
+
+## Historical backlog
+
 **Version:** 1.0 (2026-11-07)  
 **Purpose:** Turn approved `GAME_DESIGN.md` decisions into small, testable tasks.  
 **Status disclaimer:** This is a *plan*, not a record of implemented features. Check the repository before claiming completion.

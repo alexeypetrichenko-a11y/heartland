@@ -1,10 +1,12 @@
 # Heartland
 
-Mobile-first geopolitical strategy prototype.
+PC-first geopolitical strategy game in development. See [GAME VISION 2.0](docs/vision/GAME-VISION-2.0.md), the [J0–J6 roadmap](docs/vision/ROADMAP-2.0.md) and the separate [UI/UX and 3D prototype brief](docs/vision/UI-UX-2.0-3D.md).
+
+## Current browser prototype
 
 Heartland opens directly on an interactive, north-up 3D Earth. Geographic assets
 load progressively. Tap a country on the globe or flat map to inspect its name,
-identifier and geographic subregion. Real-country playability is undecided.
+identifier and geographic subregion. The four-power 2.0 campaign is planned separately.
 [Country inspection and iPhone checks](docs/geography/COUNTRY_SELECTION.md).
 Choose **Fictional game** to open the existing three-country scenario, explicitly
 select a country and start playing. **Return to globe** and **Resume game** retain

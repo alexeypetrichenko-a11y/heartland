@@ -1,0 +1,45 @@
+# Heartland 2.0 — feuille de route J0 à J6
+
+Cette feuille de route remplace la proposition en six étapes du 7 décembre. La [vision 2.0](GAME-VISION-2.0.md) et les cinq arbitrages sont acquis. **J0.1 est rédigé et attend sa validation finale. J1 reste bloqué.** La préparation d’une fiche ne déclenche aucun travail. Le chantier [UI/UX 2.0 & 3D EXPERIENCE](UI-UX-2.0-3D.md) se poursuit séparément. Le développement autorisé du jeu ne dépend pas de l’activation d’un agent.
+
+## Les cinq contrats de J0
+
+| Contrat | Décision acquise | Preuve recherchée |
+| --- | --- | --- |
+| C1 · Autorité | Territoire temporairement contesté jusqu’à résolution politique ou militaire. | Une résolution définitive par crise. Sauvegarder pendant la contestation du dernier territoire sans défaite prématurée. |
+| C2 · Patrimoine | Chaque territoire garde ses actifs et dettes. Le centre garde toute sa dette. Ses actifs sont répartis selon nature et localisation. | Avant et après le transfert puis la sécession, conserver valeurs, engagements et quantités physiques sans double compte. |
+| C3 · Devise | Le nouvel État conserve sa monnaie ou crée monnaie et banque centrale. Les dettes existantes gardent leur devise initiale. | Équilibrer chaque change et rapprocher les bilans dans les deux variantes. |
+| C4 · Échéance | Ordre modifiable et annulable jusqu’au prochain jour militaire ou à la prochaine clôture économique. Revérifier les droits à la date d’effet. | Révoquer un mandat entre réception et exécution. Reprendre une clôture interrompue sans double débit ni double livraison. |
+| C5 · Fin | Durée illimitée par défaut. Plafond facultatif en temps simulé ou réel actif hors pauses et interruptions. | Tester une pause, une déconnexion, une reprise et une victoire à la frontière du plafond. Un seul verdict. |
+
+Le dossier J0.1 d’Astra regroupe contrats, finances, reprise, recette et vérifications. Son compte rendu fait état de 20 cas examinés sur papier et de 8 contrôles transversaux. Les 74 tests ciblés cités portent sur le prototype existant. Cette synthèse ne livre pas ces annexes et ne qualifie pas les futurs moteurs. Rapprocher les annexes de la base après [#53](https://github.com/alexeypetrichenko-a11y/heartland/pull/53) et [#57](https://github.com/alexeypetrichenko-a11y/heartland/pull/57), consigner la revue financière de Claude et la validation finale du propriétaire. Ne transférer aucun contenu privé.
+
+Les modalités détaillées des pouvoirs pendant la contestation (G1) et le classement précis des actifs centraux à l’indépendance (G2) restent des hypothèses dans le compte rendu J0.1. Rattacher toute décision ultérieure à son justificatif avant implémentation. Ne pas remettre en discussion C1 à C5.
+
+## Livrables, dépendances et recette
+
+| Jalon | Entrée et responsabilité | Critère de sortie |
+| --- | --- | --- |
+| [J0 · Contrats](https://github.com/alexeypetrichenko-a11y/heartland/issues/59) | Astra et Claude, audit indépendant Heartland | États avant et après clôture, transfert et sécession cohérents. Réserves documentées et décision finale explicite du propriétaire. |
+| [J1 · Horloge, ordres, sièges et reprise](https://github.com/alexeypetrichenko-a11y/heartland/issues/60) | Après J0 et autorisation distincte du premier lot. Astra pilote, Claude vérifie les frontières comptables. | Même état aux cinq vitesses après pause et reprise. Un règlement tous les sept jours, rapport de fin de mois hors clôture exact. Reconnexion sans effet répété. |
+| [J2 · Territoires, budgets et monnaies](https://github.com/alexeypetrichenko-a11y/heartland/issues/61) | Après le contrat temporel de J1. Claude pilote les comptes, Astra les acteurs et droits. | Deux fiscalités locales, transfert à total constant, ordre groupé et révocation, bilans rapprochés après sécession. Contrat de stocks documenté. |
+| [J3 · Terre et logistique](https://github.com/alexeypetrichenko-a11y/heartland/issues/62) | Après J1 et le contrat de stocks J2. Astra pilote la terre, Claude le financement et les reçus. | Pertes et livraisons traçables. L’île épuise ses réserves puis reçoit uniquement ce qui franchit son port. Comparaison PC à la référence hebdomadaire. |
+| [J4 · Tranche solo complète](https://github.com/alexeypetrichenko-a11y/heartland/issues/63) | Après J2 et J3. Astra pilote politique, IA et interface. Claude vérifie effets et rapports. | Deux groupes mobilisables, cinq demandes, trois réponses, engagements suivis, allié autonome, reconstruction avec un territoire et défaite à zéro après résolution définitive. |
+| [J5 · Quatre puissances et réseau privé](https://github.com/alexeypetrichenko-a11y/heartland/issues/64) | Recette après J4. Astra pilote le réseau et la géographie, Claude les données et le score. | Deux amis reprennent la même campagne. Équipes inégales, déconnexion, ordre répété, refus d’alliance, victoire naturelle et classement à échéance. |
+| [J6 · Qualification Windows et décision Steam](https://github.com/alexeypetrichenko-a11y/heartland/issues/67) | Après J5. Astra pilote la distribution, Claude contrôle les données, le propriétaire décide. | Installation propre, solo hors connexion, multijoueur, reprise après mise à jour, inventaire et licences vérifiés. Aucune publication automatique. |
+
+Les fiches de la [file proposée](https://github.com/alexeypetrichenko-a11y/heartland/pull/58) expriment les dépendances à l’échelle des jalons complets. Pour J3, le prérequis technique est le contrat de stocks, la fiche attend la clôture de J2. Les études de réseau et d’installation peuvent commencer dès J1 autorisé. Le prototype web peut progresser en parallèle de J0 sans toucher aux moteurs. Les étapes de qualification et d’intégration restent distinctes.
+
+## Exemples de vérification
+
+- **Consolidation.** Centre 100, A 20, B 30. Un transfert de 15 du centre vers A donne 85, 35, 30. Total inchangé de 150, aucune recette extérieure.
+- **Calendrier.** En pause au troisième jour, corriger un ordre militaire et saisir un ordre économique. Exécuter le premier au quatrième jour. Enregistrer une contestation puis une indépendance avant la clôture. Vérifier les droits sur le second ordre et rapprocher les comptes après reprise. Une semaine répartie sur deux mois doit redonner le total hebdomadaire.
+- **Reprise.** Conserver identifiants de campagne, sièges, mandats, territoires, ordres, transactions et reçus. Distinguer équipe initiale, alliance et pouvoir délégué. Une autorité de simulation commune aux deux modes. Sauvegarder ensemble économie, politique et état militaire. Séparer journal complet et vues privées. Conserver les anciens lecteurs.
+- **Échelle.** Dès J1, mesurer sur de grands mondes synthétiques le démarrage, la mémoire, la fluidité de la carte, le jour simulé, la clôture et la reprise à vitesse maximale. Le relevé économique Linux communiqué par Astra à 360 zones et 186 acteurs signale 382 secondes de création initiale et 2 493 ms au 95e percentile par semaine. Reproduire sur Windows distant avec carte et simulations avant toute conclusion sur le PC. Conserver seuils et références, notamment les huit cas de 156 semaines et la reprise à la semaine 52 de #53.
+- **Équilibrage.** Suivre sur campagne longue les pénuries irréversibles, les réponses systématiquement gagnantes et les biais du score selon la taille de l’équipe. Distinguer les choix de calibrage des défauts de conservation ou de reprise.
+
+## Première version et suites
+
+La première version jouable vise les quatre puissances asymétriques, le solo, les campagnes privées, la gestion hybride, les premiers effets d’investissement et de recherche, la terre quotidienne, le ravitaillement maritime agrégé, les crises, les deux axes diplomatiques et les deux fins de partie. La formule du score doit être validée avant livraison des parties plafonnées. La diplomatie avancée, les missions aériennes et navales détaillées, la spécialisation des équipements et l’élargissement de la recherche restent dans la trajectoire.
+
+Heartland assure les vérifications indépendantes, la CI et la préparation de la protection. Les essais PC se font dans le cloud. Respecter les [règles de revue](../../AGENTS.md), l’approbation du SHA exact et la décision humaine de fusion. Aucune tâche de cette feuille de route n’autorise un service, un achat, une modification du PC ou la diffusion de données restreintes.
