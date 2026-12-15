@@ -1,0 +1,193 @@
+name: Heartland Windows
+run-name: Windows · ${{ github.event.pull_request.head.sha || inputs.revision || (github.event_name == 'push' && github.ref_name) || github.sha }}
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened]
+  push:
+    branches: ['heartland/windows/**']
+  workflow_dispatch:
+    inputs:
+      revision:
+        description: Optional full commit SHA (defaults to the selected ref)
+        type: string
+        required: false
+
+permissions:
+  contents: read
+
+# A new commit supersedes an earlier run on the same PR only.
+concurrency:
+  group: windows-pr-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  validate:
+    if: github.event_name != 'push' || !github.event.deleted
+    name: ${{ github.event_name == 'pull_request' && 'Windows' || 'Windows audit' }} / ${{ matrix.suite }}
+    runs-on: windows-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [game, economy, adapter, browser]
+    steps:
+      - name: Select and validate the target SHA
+        id: target
+        shell: bash
+        env:
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          REQUESTED: ${{ inputs.revision }}
+        run: |
+          case "$GITHUB_EVENT_NAME" in
+            pull_request) revision="$PR_HEAD" ;;
+            workflow_dispatch) revision="${REQUESTED:-$GITHUB_SHA}" ;;
+            push)
+              # A separate label permits a fresh run without moving an existing audit ref.
+              if [[ ! "$GITHUB_REF_NAME" =~ ^heartland/windows/([a-zA-Z0-9_-]{1,48}/)?([0-9a-f]{40})$ ]]; then
+                echo 'Expected heartland/windows/[label/]<full SHA>.' >&2
+                exit 1
+              fi
+              revision="${BASH_REMATCH[2]}"
+              ;;
+            *) exit 1 ;;
+          esac
+          if [[ ! "$revision" =~ ^[0-9a-f]{40}$ ]]; then
+            echo 'Expected a full lowercase commit SHA.' >&2
+            exit 1
+          fi
+          echo "sha=$revision" >> "$GITHUB_OUTPUT"
+
+      # Keep the byte lengths and digests of the tracked scenario data intact.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        env:
+          GIT_CONFIG_COUNT: '1'
+          GIT_CONFIG_KEY_0: core.autocrlf
+          GIT_CONFIG_VALUE_0: 'false'
+        with:
+          ref: ${{ steps.target.outputs.sha }}
+          persist-credentials: false
+
+      - name: Verify the unmodified checkout
+        shell: bash
+        env:
+          EXPECTED: ${{ steps.target.outputs.sha }}
+          WORKFLOW_SHA: ${{ github.workflow_sha }}
+        run: |
+          actual=$(git rev-parse HEAD)
+          test "$RUNNER_OS" = Windows
+          test "$actual" = "$EXPECTED"
+          git diff --exit-code HEAD --stat
+          git ls-files --eol -- scenarios/europe-2023/1.0.0-draft.3/manifest.json
+          printf 'Windows (%s) · %s · tested `%s` · workflow `%s` · event `%s`\n' \
+            "$RUNNER_ARCH" "$GITHUB_EVENT_NAME" "$actual" "$WORKFLOW_SHA" "$GITHUB_SHA" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+
+      - name: Install the standalone engine toolchain when supplied by the target
+        if: matrix.suite == 'economy'
+        shell: bash
+        run: |
+          if [[ -f economy-engine/package-lock.json ]]; then
+            npm --prefix economy-engine ci
+            test -f economy-engine/node_modules/.bin/tsc
+            echo 'Engine dependencies installed from the engine lockfile.' | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            echo 'No engine lockfile on this revision. Standalone install unverified. Using the game toolchain.' | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Install locked game dependencies
+        id: deps
+        run: npm ci
+
+      - name: Game, UI and geography tests
+        if: matrix.suite == 'game'
+        run: npm test
+
+      # Run the adapter directly. A missing diagnostic is an error.
+      - name: Recovery adapter compatibility
+        if: matrix.suite == 'adapter'
+        run: node --experimental-strip-types docs/military/tools/mil00r_adapter_compat.ts
+
+      - name: Economy type checks
+        if: matrix.suite == 'economy'
+        run: npm --prefix economy-engine run typecheck
+
+      - name: Economy tests
+        if: "!cancelled() && matrix.suite == 'economy' && steps.deps.outcome == 'success'"
+        run: npm --prefix economy-engine test
+
+      - name: Long economy tests
+        if: "!cancelled() && matrix.suite == 'economy' && steps.deps.outcome == 'success'"
+        run: npm --prefix economy-engine run test:long
+
+      - name: Build the ordinary game
+        if: matrix.suite == 'browser'
+        run: npm run build
+
+      - name: Verify ordinary distribution
+        if: matrix.suite == 'browser'
+        shell: bash
+        run: |
+          test -f dist/index.html
+          test ! -e dist/review
+          test ! -e dist-world04.local
+          test ! -e dist-mil00r.local
+          python - <<'PY'
+          from pathlib import Path
+          from runpy import run_path
+          lib = run_path('scripts/economy/audit_world04_artifact.py')
+          restricted = {lib['digest'](p) for root in ('scenarios', 'docs/world')
+                        for p in Path(root).rglob('*') if p.is_file()}
+          lib['audit'](Path('dist'), False, restricted)
+          PY
+
+      - name: Prepare isolated Chromium
+        if: matrix.suite == 'browser'
+        shell: pwsh
+        run: |
+          $tools = Join-Path $env:RUNNER_TEMP 'heartland-playwright'
+          npm install --prefix $tools --no-save --ignore-scripts --no-audit --no-fund playwright@1.66.0
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $modulePath = Join-Path $tools 'node_modules/playwright'
+          node (Join-Path $modulePath 'cli.js') install chromium
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          "HEARTLAND_PLAYWRIGHT_MODULE=$modulePath" >> $env:GITHUB_ENV
+
+      - name: Run SAVE-01 and GAME-UX-01 against the live preview
+        if: matrix.suite == 'browser'
+        shell: bash
+        run: |
+          node --input-type=module <<'JS'
+          import { spawn } from 'node:child_process';
+          import { once } from 'node:events';
+          import { appendFileSync } from 'node:fs';
+          import { preview } from 'vite';
+
+          const server = await preview({ preview: { host: '127.0.0.1', port: 4173, strictPort: true } });
+          try {
+            for (const [name, script] of [
+              ['SAVE-01', 'scripts/economy/check_save01.cjs'],
+              ['GAME-UX-01', 'scripts/economy/check_game_ux_01.cjs'],
+            ]) {
+              console.log(`::group::${name}`);
+              const child = spawn(process.execPath, ['--experimental-strip-types', script], { stdio: ['ignore', 'inherit', 'inherit'] });
+              const [code, signal] = await once(child, 'close');
+              console.log('::endgroup::');
+              const result = code === 0 ? 'passed' : `failed (${signal ?? code})`;
+              console.log(`${name} on Windows Chromium: ${result}`);
+              appendFileSync(process.env.GITHUB_STEP_SUMMARY, `\n- ${name} on Windows Chromium: ${result}\n`);
+              if (code !== 0) process.exitCode = 1;
+            }
+          } finally {
+            server.httpServer.close();
+          }
+          JS
+
+      - name: Check that validation did not change tracked files
+        if: "!cancelled() && steps.deps.outcome == 'success'"
+        run: git diff --exit-code HEAD --stat
