@@ -3,6 +3,10 @@
 **Snapshot date** 2026-11-21
 **Source** GAME-UX-01 on `task/game-ux-01-weekly-report`, synchronized with `main` at `84f8a53` after the merge of ECON-07 PR #29.
 
+## Windows validation for pull requests
+
+A single [Heartland Windows workflow](.github/workflows/windows-pr.yml) checks the exact PR head automatically and supports on-demand checks by full commit SHA. The four independent jobs cover the game, economy, adapter and ordinary browser build. Review the tested SHA in each summary. One-off audits are reported separately from PR checks. No deployment, approval or merge is performed. [Triggers, evidence and limits](docs/windows-validation.md)
+
 ## Verified existing scaffold
 
 - [x] GitHub repository exists.

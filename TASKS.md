@@ -20,7 +20,7 @@
 3. Keep the core game engine independent from React UI and network synchronization.
 4. For every task, define acceptance criteria, run `npm run build`, add focused automated tests when game rules change, and explain what is and is not working.
 5. Preserve the existing GitHub Pages base path and responsive iPhone design.
-6. Use a dedicated branch and PR for changes where supported. Never merge without explicit owner approval.
+6. Work remotely on a dedicated branch and stop at the PR. Follow `AGENTS.md` §7 for the team's review of the latest commit and the owner's merge decision.
 7. Keep `STATUS.md` grounded in facts and mark the current task's checkboxes only after verified completion.
 8. If a decision depends on a rule still marked unresolved in `GAME_DESIGN.md`, ask the owner or propose the *smallest explicitly temporary demo assumption*, clearly labeled and reversible; do not silently adopt it as design.
 
