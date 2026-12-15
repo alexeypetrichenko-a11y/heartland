@@ -24,7 +24,13 @@ Les autres pays restent souverains, gouvernés par l’IA, libres de rejoindre o
 
 ## 4. Horloge et ordres
 
-Temps réel, pause et cinq vitesses réglables par le joueur solo ou par l’hôte. Saisir, modifier et annuler un ordre à tout moment avant exécution, y compris en pause. Distinguer réception, échéance et résultat. Un ordre militaire prend effet au prochain jour simulé, un ordre économique à la prochaine clôture hebdomadaire. Revérifier les droits à la date d’effet. Les rapports mensuels ne déclenchent aucun règlement supplémentaire. Calibrer les multiplicateurs et convertir les anciennes durées hebdomadaires sans multiplier les effets par sept.
+Le joueur solo ou l’hôte choisit un jour simulé en 8, 4, 2, 1 ou 0,5 seconde. Le militaire se calcule chaque jour et l’économie tous les sept jours. Toute journée due est traitée intégralement, même si la simulation prend du retard. À date simulée et entrées égales, la vitesse n’influence aucun résultat.
+
+Une pause automatique configurable est active par défaut pour une déclaration de guerre, un soulèvement ou un ultimatum, une crise économique majeure et l’encerclement d’une division. En multijoueur, toute pause de jeu exige la majorité absolue des joueurs. Le [contrat J0.2](J0-CONTRATS-J1.md) détaille les votes, interruptions et reprises proposés.
+
+Les ordres sont modifiables et annulables avant leur exécution, y compris en pause. L’échéance ordinaire est le prochain jour militaire ou la prochaine clôture économique. Seules les décisions essentielles peuvent être programmées pour une date ou une condition simple. Revérifier les droits et la faisabilité à l’échéance. Un refus est motivé et définitif, sans nouvel essai automatique.
+
+Prévoir des sauvegardes manuelles, une sauvegarde après chaque clôture économique avec conservation des cinq dernières automatiques et une récupération distincte après interruption. Chaque rapport mensuel reste accessible dans Économie et déclenche une notification discrète. Sa consultation n’engendre aucun règlement.
 
 ## 5. Finances hybrides
 
@@ -83,4 +89,4 @@ Conserver la carte mondiale interactive à l’écran et les sections World, Pol
 
 Conserver le moteur économique, `strategic-land-v2`, le recrutement et la reconstitution MIL-00R, les équipements physiques, les règlements atomiques et la reprise déterministe. Maintenir les anciens lecteurs de sauvegardes sans inventer d’historique, le globe, les identifiants géographiques, les scénarios validés, les paquets immuables, les tests, les seuils et les références de simulation. #53 est intégrée au socle public. Cela n’autorise aucune diffusion de données privées ou restreintes, de données européennes ni de nouveaux paquets. Une distribution gratuite reste soumise aux licences.
 
-Les seuils et délais politiques, les paramètres d’élite, les multiplicateurs de vitesse, les pondérations et la normalisation du score relèvent du calibrage de leurs jalons. Les fixer et les tester avant livraison des fonctions correspondantes. Les cinq décisions de principe de J0 restent acquises.
+Les seuils et délais politiques, les paramètres d’élite, les pondérations et la normalisation du score relèvent du calibrage de leurs jalons. Les fixer et les tester avant livraison des fonctions correspondantes. Les cinq décisions de principe de J0 restent acquises.

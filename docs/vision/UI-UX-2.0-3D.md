@@ -17,11 +17,15 @@ La carte reste disponible pendant les décisions. Employer une typographie lisib
 | Rapport économique | Trier et filtrer, comparer territoires, puissances et périodes, lire graphiques et contributions. Sur une baisse du PIB, identifier les secteurs et territoires concernés si la donnée existe. Proposer un export utile des seules données autorisées. |
 | Politique et diplomatie | Lire séparément les quatre indicateurs, remonter de l’alerte aux demandes et aux engagements. Distinguer alliance commerciale, relation militaire et droit de contrôle. |
 | Commandement | Sélectionner une ou plusieurs formations, lire déplacements, ordres, combats, effectifs, équipement, moral, organisation et fatigue. Repérer l’isolement, les lignes de ravitaillement et le relief. Prévoir escadrilles et flottes. |
-| Temps et alertes | Pause, vitesses, notifications hiérarchisées, raccourcis clavier, infobulles, sélection multiple et décision groupée. Distinguer les vitesses de démonstration des cinq vitesses prévues par J1. |
+| Temps et alertes | Pause, vitesses, notifications hiérarchisées, raccourcis clavier, infobulles, sélection multiple et décision groupée. Distinguer les trois cadences hebdomadaires de démonstration des cinq durées par jour de J1. |
 
 Les dix modes cartographiques couvrent politique, militaire, économie, démographie, diplomatie, logistique, contentement et soutien de la population, contentement et soutien des élites, relief et terrain, ressources et production industrielle. Le globe représente progressivement océans, continents, relief, frontières, territoires, provinces, villes, voies, ports, bases, formations et mouvements. Adapter le niveau de détail au zoom. La lecture stratégique des distances et des contraintes logistiques prime sur les effets visuels.
 
 Utiliser les données des moteurs existants lorsqu’elles sont disponibles. Rendre les données fictives et commandes de démonstration immédiatement reconnaissables. Ne jamais inventer une cause, une précision géographique ou une capacité du moteur. Si un chiffre manque, le signaler. Préserver toutes les données pertinentes accessibles au joueur et la confidentialité des autres sièges.
+
+## Raccordement futur à J1
+
+Suivre le [contrat J0.2](J0-CONTRATS-J1.md) et les [points de raccordement de J1-F](J1-PLAN.md). Afficher la progression confirmée, les jours en retard, les ordres programmés et leurs motifs de refus, les quatre réglages de pause, les votes et les points de sauvegarde. Conserver un accès permanent aux rapports mensuels dans Économie. Le rendu et les interactions locales ne font pas avancer le moteur. Utiliser uniquement la vue autorisée du siège. Le prototype #66 demeure indépendant.
 
 ## Validation et architecture
 
