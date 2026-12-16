@@ -2,7 +2,23 @@
 
 ## Active roadmap for 2.0
 
-Use the [J0–J6 delivery and acceptance table](docs/vision/ROADMAP-2.0.md). The [J0.2 contracts](docs/vision/J0-CONTRATS-J1.md) include the approved J1 gameplay decisions. Collect the [financial and technical review records](docs/vision/J0-CLOTURE.md) for the current PR head. Final J0 acceptance and explicit authorization of J1-A are pending. The [seven lots](docs/vision/J1-PLAN.md) and [determinism cases](docs/vision/J1-DETERMINISME.md) are planning documents only. The [UI/UX and 3D prototype](docs/vision/UI-UX-2.0-3D.md) proceeds separately. Infrastructure and the disabled mission queue do not control product approval. Earlier priorities below describe the legacy project.
+Use the [J0–J6 delivery and acceptance table](docs/vision/ROADMAP-2.0.md). The [J0.2 contracts](docs/vision/J0-CONTRATS-J1.md) include the approved J1 gameplay decisions. The owner closed [J0.2 #59](https://github.com/alexeypetrichenko-a11y/heartland/issues/59) after merging #69 on main at `d052095e43e9ad0c401ceefc07500deb990aa027` and explicitly authorized **J1-A only** on 16 December 2026. This decision supersedes the pending status in the [J0 record](docs/vision/J0-CLOTURE.md). Follow [J1 #60](https://github.com/alexeypetrichenko-a11y/heartland/issues/60), the [seven lots](docs/vision/J1-PLAN.md) and [determinism cases](docs/vision/J1-DETERMINISME.md). The [UI/UX and 3D prototype](docs/vision/UI-UX-2.0-3D.md) proceeds separately. Infrastructure and the disabled mission queue do not control product approval. Earlier priorities below describe the legacy project.
+
+### J1-A only · awaiting independent review
+
+- Review the isolated [clock](src/game/campaignClock.ts) and [H1–H5](src/game/campaignClock.test.ts), including H5-a through H5-f, the 91-day leap quarter and AST-01. Pause adoption stops the active counter immediately. Only the outstanding day can still commit or abort before resumption.
+- Check all four Windows results on the exact draft PR head. No J1-B work or activation is authorized.
+
+### Six open financial review items before J1-C
+
+Keep [Claude’s original review of #69](https://github.com/alexeypetrichenko-a11y/heartland/pull/69#issuecomment-7785381137) with the J0.2 evidence. The following items require resolution before J1-C.
+
+1. Quantify the D7 independence case and distinguish opening from closing for provincial flows and tax changes.
+2. Classify the G2 asset transfer outside the budget balance and distinguish consolidation changes in debt and interest.
+3. Check named accounts separately even when totals coincide. Give the opening week a distinct nonzero amount.
+4. Specify currency, units, price and receipt inconsistencies in R2, including identity, counterparty and week.
+5. Check movement at exactly T, succession priority and the currency of the central claim of 12 in F4.
+6. Disambiguate restoring a checkpoint after D4 from a change of control in Nord at the opening of D4 in R3.
 
 ## Historical backlog
 
