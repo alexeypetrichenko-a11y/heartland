@@ -4,27 +4,29 @@
 
 **Préparation uniquement. Aucun lot engagé.** La validation des choix de gameplay n’ouvre pas J1. Avant J1-A, consigner la validation finale de J0 par le propriétaire, puis son autorisation explicite du premier lot. Les lettres indiquent un ordre de travail et les dépendances, sans attribution ni démarrage automatique.
 
+Les [pièces de clôture](J0-CLOTURE.md) identifient les avis et les deux décisions attendues. Les calculs G1 et G2 de la [fiche financière](J0-REVUE-FINANCIERE.md) servent à la revue sur papier. Leurs mécanismes ne font pas partie de J1-A.
+
 ## Premier lot proposé · J1-A
 
 **Objectif.** Produire un calendrier vérifiable sans modifier le jeu. Astra coordonne, Codex réalise après autorisation, Claude contrôle la frontière économique et Heartland vérifie indépendamment.
 
-**Entrées du futur banc.** Origine civile et phase hebdomadaire du scénario, temps monotone fourni par le test, commandes datées de vitesse et de pause, interruptions, éventuel plafond, siège hôte et siège invité fictifs. L’invité ne règle jamais la vitesse. Pour une pause réseau, fournir la décision déjà acquise au banc.
+**Entrées du futur banc.** Origine civile et phase hebdomadaire du scénario, temps monotone fourni par le test, commandes datées de vitesse et de pause, interruptions, éventuel plafond, siège hôte et siège invité fictifs. L’invité ne règle jamais la vitesse. Le banc reçoit des transitions datées fictives de début et de fin de scrutin avec leur résultat. Vérifier uniquement les effets temporels, dont V1, le retour à la vitesse précédente et la priorité du plafond. Le calcul des voix relève de J1-E.
 
 **Sorties.** Suite de journées et marqueurs de clôture et de fin de mois, date confirmée, prochaine échéance, retard, fraction, temps actif et motif de fin. Un témoin en mémoire peut retenir ou refuser une confirmation. Il faut pouvoir restaurer ce témoin sans attendre une horloge réelle.
 
-**Exclusions.** Aucun appel effectif aux moteurs, écriture de sauvegarde de production, interface, vote réel, transport réseau ni branchement d’Atlas. Les premières mesures sur grand monde isolent uniquement le coût de l’horloge.
+**Exclusions.** Aucun appel effectif aux moteurs, écriture de sauvegarde de production, interface, vote réel, transport réseau ni branchement d’Atlas. Les premières mesures sur grand monde isolent uniquement le coût de l’horloge. Les changements de contrôle et de propriété restent des faits fournis aux essais ultérieurs.
 
-**Sortie attendue.** H1 à H5. Du 1er janvier au 31 mars 2028 inclus, les cinq vitesses donnent les mêmes 91 jours, 13 clôtures et trois fins de mois. Le contrôle négatif refuse un changement de vitesse par un invité. Un échec de confirmation de D7 laisse D6 et le temps dû disponibles.
+**Sortie attendue.** H1 à H5. Du 1er janvier au 31 mars 2028 inclus, les cinq vitesses donnent les mêmes 91 jours, 13 clôtures et trois fins de mois. Le contrôle négatif refuse un changement de vitesse par un invité. Un échec de confirmation de D7 laisse D6 et le temps dû disponibles. [H5](J1-DETERMINISME.md#h5-plafonds-et-vitesse-effective) distingue D6½ et D7 à 28 secondes selon l’instant d’ouverture du scrutin.
 
 ## Dépendances et livrables
 
 | Lot | Prérequis | Livrable futur | Critère de passage |
 | --- | --- | --- | --- |
-| A · Horloge et calendrier | J0 validé et autorisation J1-A | Horloge isolée décrite ci-dessus | H1–H5, mêmes dates à toutes les cadences, aucune journée perdue |
+| A · Horloge et calendrier | J0 validé et autorisation J1-A | Horloge isolée décrite ci-dessus | H1–H5, même suite de dates à horizon simulé égal et aucun jour omis |
 | B · Autorité et ordres | A | Journal d’admission, siège, mandat, révision, déclencheur et résultat par opération | O1–O5, une révision gagnante, aucun effet après annulation ou refus |
-| C · Journée et clôture | A, B | Faits quotidiens séparés de l’adaptateur hebdomadaire, vérification financière par Claude | R1–R3, sept journées et une clôture indivisible, aucun effet doublé |
+| C · Journée et clôture | A, B | Faits quotidiens séparés de l’adaptateur hebdomadaire. Cas G1 et G2 synthétiques fournis au banc, vérification financière par Claude | R1–R3, sept journées et une clôture indivisible, aucun effet doublé |
 | D · Stockage et reprise | B, C | Format versionné, journal, écriture exclusive, catalogues manuel et automatique | S1–S5, restaurations vérifiées, cinq automatiques au plus, anciens lecteurs préservés |
-| E · Pauses et session | A, B pour le banc puis C, D pour la reprise | Préférences individuelles, scrutin, interruption, reconnexion et projections privées | P1–P5, majorité absolue sans voix dupliquée ou divulgation |
+| E · Pauses et session | A, B pour le banc puis C, D pour la reprise | Préférences individuelles, scrutin, interruption, reconnexion et projections privées | P1–P5, 20 s à V1, majorité absolue, retour à la vitesse antérieure après refus, aucune voix dupliquée ni divulgation |
 | F · Rapports et vues PC | C, D, E | Rapport civil dans Économie, avis et motifs par siège, interface de lecture testable sans Atlas | M1–M3 et A1–A3, lecture sans effet, aucun état caché révélé |
 | G · Recette intégrée | A à F | Campagne témoin, mesures, comparaison aux références et audit indépendant | X1–X4, aucune divergence à entrées égales et bilan de performance complet |
 

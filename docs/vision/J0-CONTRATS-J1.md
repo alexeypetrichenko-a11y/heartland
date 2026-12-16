@@ -2,7 +2,7 @@
 
 [Feuille de route](ROADMAP-2.0.md) · [Lots J1-A à J1-G](J1-PLAN.md) · [Protocole de recette](J1-DETERMINISME.md)
 
-**Statut au 15 décembre 2026.** Les règles de jeu J1 sont acquises. Ce complément aux contrats C1 à C5 décrit leur application. Les mécanismes de stockage, le protocole de vote et les exemples d’ordres programmables sont des propositions techniques pour la revue de J0. La validation finale de J0 et l’autorisation du premier lot sont deux décisions distinctes, encore attendues.
+**Décisions du 16 décembre 2026.** G1, G2, le ralentissement à V1 pendant les 20 secondes du scrutin de pause et le retour à la vitesse précédente en cas de refus sont définitifs. La majorité absolue demeure obligatoire. Le [dossier de clôture](J0-CLOTURE.md) sépare ces règles des conventions techniques de mise en œuvre. J0 reste à valider dans son ensemble. J1-A attend ensuite une autorisation distincte.
 
 ## C1 à C3 · Autorité, patrimoine et monnaie
 
@@ -10,11 +10,25 @@ Un siège identifie un participant, indépendamment de sa connexion, de son équ
 
 | Contrat | Effet sur J1 | Vérification |
 | --- | --- | --- |
-| C1 · Autorité | Distinguer occupation, contestation temporaire et perte politique définitive. Appliquer les changements d’autorité déjà effectifs avant les ordres du même instant. | Reprendre en pleine contestation sans déclarer de défaite. Une révocation à la date d’effet empêche l’exécution. |
-| C2 · Patrimoine | Chaque territoire garde ses actifs et dettes. Le centre garde toute sa dette. Répartir ses actifs selon leur nature et leur localisation. Dater chaque fait et rattacher ses bénéficiaires. | Une succession en milieu de semaine ne réaffecte pas les flux antérieurs. Rapprocher quantités, paiements et reçus avant et après reprise. |
+| C1 · Autorité | En insurrection, contrôle administratif et économique progressif, province par province (G1). Appliquer les changements déjà effectifs avant les ordres du même instant. | Reprendre en pleine contestation sans déclarer de défaite. Une révocation à la date d’effet empêche l’exécution. |
+| C2 · Patrimoine | Le territoire garde ses actifs et dettes. À l’indépendance, transférer tous les actifs physiques centraux présents sur le territoire sans compensation. La totalité des actifs financiers et de la dette du centre reste au centre (G2). | Une succession en milieu de semaine ne réaffecte pas les flux antérieurs. Rapprocher quantités, paiements et reçus avant et après reprise. |
 | C3 · Devises | Préserver le choix entre maintien de la monnaie et création d’une monnaie et d’une banque centrale. Conserver la devise des dettes existantes. | Rejouer les deux successions. Une conversion n’efface ni la devise contractuelle ni l’identité d’une obligation. |
 
-Les cas de succession sont fournis au banc J1 comme événements de scénario. Le détail des modèles territoriaux et monétaires relève de J2.
+### G1 · Contrôle pendant l’insurrection
+
+Le changement d’autorité administrative et économique s’applique aux seules provinces dont le contrôle a changé. Les autres gardent leur administration et leurs droits. Conserver par province l’autorité effective, la date d’effet et la version du mandat. Distinguer ce contrôle de l’occupation militaire, du statut politique du territoire et des titres de propriété. Une province peut revenir sous l’administration antérieure. Le retour produit un nouvel événement daté, sans faire revivre un mandat révoqué.
+
+Ventiler les flux à partir des faits de chaque province selon le contrôle à leur date. Une clôture hebdomadaire n’attribue pas les sept jours au dernier titulaire. Pour une commande portant sur plusieurs provinces, vérifier chaque cible et la règle d’indivisibilité. Conserver les changements déjà acquis en cas de sauvegarde ou de reprise. La contestation seule ne provoque ni transfert patrimonial définitif, ni défaite anticipée, ni indépendance automatique.
+
+### G2 · Propriété à l’indépendance
+
+À la date d’effet de l’indépendance, figer le périmètre et la localisation des biens à cet instant. **Tout actif physique appartenant au centre présent sur le territoire revient au nouvel État sans compensation financière.** Cette règle vaut pour les biens fixes et mobiles, civils et militaires, y compris les stocks. Les biens centraux physiquement hors du territoire restent au centre. Un actif appartenant déjà au territoire, à un tiers ou à un acteur privé ne fait pas l’objet de ce transfert central.
+
+Le centre conserve l’intégralité de ses actifs financiers, dont sa trésorerie, ses titres et ses créances, et de sa dette, indépendamment de la localisation du débiteur ou du créancier. Le territoire garde ses propres actifs et dettes. Préserver les devises contractuelles. Aucune indemnité, facture, recette fiscale, production, création de dette ou opération de change automatique ne découle du transfert physique.
+
+**Convention de vérification.** Utiliser l’identité, la propriété et la position validée de chaque actif, jamais l’adresse administrative, la destination prévue ou le dernier détenteur provincial comme substitut. Pour les biens en transit, utiliser la position effective à la frontière de succession. Si la localisation est incohérente ou absente, bloquer la validation du lot et signaler la pièce manquante. Comptabiliser sortie et entrée une fois dans la même transaction, conserver les quantités et un reçu de succession stable. Une reprise ne relit pas une position ultérieure pour redistribuer le même bien.
+
+La [fiche financière destinée à Claude](J0-REVUE-FINANCIERE.md) donne les exemples et les contrôles à reproduire. Les événements de succession des essais de J1 sont fournis par scénario. Le détail des modèles territoriaux et monétaires relève de J2.
 
 ## C4 · Horloge et calendrier
 
@@ -26,7 +40,7 @@ Les cas de succession sont fournis au banc J1 comme événements de scénario. L
 | V4 | 1 s | 7 s |
 | V5 | 0,5 s | 3,5 s |
 
-Le joueur solo règle la vitesse. Seul l’hôte peut la modifier en multijoueur. La pause est une décision distincte. Un jour militaire entier doit être traité pour chaque date et l’économie réglée une fois tous les sept jours. La fin de mois suit le calendrier civil du scénario, y compris les années bissextiles.
+Le joueur solo règle la vitesse. En multijoueur seul l’hôte choisit la vitesse de référence. Le scrutin de pause impose temporairement V1 à tous. La pause est une décision distincte. Un jour militaire entier doit être traité pour chaque date et l’économie réglée une fois tous les sept jours. La fin de mois suit le calendrier civil du scénario, y compris les années bissextiles.
 
 **Invariant.** À état initial, règles, graine, entrées ordonnées et date simulée identiques, retrouver les mêmes résultats à toutes les vitesses. La cadence, le rendu et le réseau ne doivent modifier ni les calculs, ni les tirages, ni l’ordre des événements. Aucun jour, contrôle, reçu ou rapport ne peut être sauté pour rattraper un retard.
 
@@ -52,7 +66,7 @@ Une condition fausse attend sans immobiliser de ressources. La première observa
 
 ### Une journée, une validation
 
-1. Figer les entrées admises avant la frontière. Travailler sur une copie du dernier état cohérent. Appliquer les changements d’autorité déjà effectifs.
+1. Figer les entrées admises avant la frontière. Travailler sur une copie du dernier état cohérent. Appliquer les changements d’autorité provinciale déjà effectifs et les successions déjà décidées à cet instant, avant les ordres concernés.
 2. Revérifier mandat, cible, ressources et faisabilité. Traiter les ordres militaires échus et une journée de simulation. Dater ses faits. Une résolution produite par ces faits n’annule pas rétroactivement une action valide.
 3. Chaque septième jour, solder les faits des sept jours avec leurs règles et bénéficiaires d’origine. Rapprocher comptes, stocks et reçus. Revérifier les ordres économiques puis appliquer les décisions admises à la période qui s’ouvre. Une modification de taux à D7 ne recalcule pas D1 à D7.
 4. Préparer rapports et révisions, conditions pour les prochaines échéances, événements et éventuel verdict. Contrôler les invariants. Une action groupée indépendante donne un résultat par cible. Une opération indivisible telle qu’un transfert réussit ou échoue en entier.
@@ -76,20 +90,26 @@ Durée illimitée par défaut. Le plafond facultatif est exprimé en temps simul
 
 Les quatre préférences sont configurables et actives par défaut. Une déclaration de guerre, l’entrée en ultimatum ou en soulèvement, une crise économique classée majeure et l’entrée d’une division dans l’état encerclé déclenchent une alerte pour le siège concerné. Utiliser un événement identifié du moteur. Une situation inchangée ne déclenche pas une nouvelle pause chaque jour. Une préférence désactivée conserve l’information. Une démonstration Atlas ne crée aucun événement de campagne.
 
-Hors finalisation à plafond atteint, en solo, s’arrêter à la première frontière sûre avant le jour suivant, afficher les motifs et attendre une reprise explicite. En réseau, respecter la majorité absolue même en situation critique. Les règles ci-dessous définissent le protocole proposé.
+Hors finalisation à plafond atteint, en solo, s’arrêter à la première frontière sûre avant le jour suivant, afficher les motifs et attendre une reprise explicite. En réseau, respecter la majorité absolue même en situation critique. Une alerte configurée pour demander une pause ouvre le même scrutin qu’une demande manuelle.
 
-### Protocole multijoueur proposé
+### Scrutin de pause et reprise
+
+**Règle acquise.** Dès l’ouverture d’un scrutin de pause, mémoriser la vitesse précédente et imposer V1, soit huit secondes actives par jour, pendant la fenêtre de 20 secondes. En l’absence de majorité absolue à la clôture, restaurer immédiatement la vitesse précédente. La fraction acquise et les jours déjà dus restent intacts. Aucun calcul rétroactif au rythme antérieur. Si la séance tournait déjà à V1, le rythme reste inchangé.
+
+**Conventions techniques proposées.** Utiliser le temps monotone de l’autorité. Découper chaque intervalle exactement à l’ouverture et à la fermeture du scrutin. Le temps passé à V1 est du temps actif tant que la partie avance. Le ralentissement commence à l’ouverture effective du vote, sans réécrire les jours dus. Un doublon, une nouvelle demande ou une alerte concomitante ne prolonge pas les 20 secondes et n’écrase pas la vitesse mémorisée. Refuser toute commande de vitesse pendant le scrutin, y compris de l’hôte. Afficher vitesse effective, vitesse de retour, décompte et état du vote sans révéler de motif privé.
+
+La priorité de fin de campagne s’applique avant la clôture d’un scrutin au même instant. Une fois la partie terminée, aucun retour à la vitesse précédente, nouveau vote ou jour supplémentaire. Voir [H5](J1-DETERMINISME.md#h5-plafonds-et-vitesse-effective).
 
 | Situation | Comportement |
 | --- | --- |
 | Électorat | N sièges humains encore en lice, y compris les absents temporaires. Exclure IA, spectateurs et éliminés. Un siège, une voix. Majorité absolue de ⌊N/2⌋ + 1, soit 2 sur 2, 2 sur 3 et 3 sur 4. L’hôte joueur compte une fois. |
 | Demande | Un scrutin commun par transition, identifié par campagne, génération, numéro, sens et électorat. La demande vaut oui du demandeur. Annoncer le seuil, les suffrages acquis et le temps restant sans exposer de motif confidentiel. Les demandes concurrentes rejoignent le scrutin. Une seule voix confirmée par siège. Un doublon renvoie le même accusé. |
-| Décision | Fenêtre proposée de 20 secondes de connexion commune, également pendant une pause. Accepter uniquement les suffrages reçus par l’autorité strictement avant l’échéance. À l’instant exact de fin, clore le vote en premier. Appliquer dès la majorité au premier point sûr. Avant adoption, maintenir le régime courant. Égalité, abstention ou délai expiré sans majorité laissent l’état inchangé. Aucun veto ou vote supplémentaire de l’hôte. |
+| Décision | Accepter un bulletin reçu strictement avant 20 000 ms. À l’échéance exacte, clore le vote en premier. Si la majorité est acquise plus tôt, terminer le scrutin et appliquer la pause au premier point sûr. Sinon, au terme des 20 s, égalité, abstentions ou majorité insuffisante entraînent le refus et le retour au rythme antérieur. Aucun veto ni voix supplémentaire pour l’hôte. |
 | Alerte critique | Une préférence active explicitée au joueur permet le seul oui automatique du siège connecté, concerné et averti. Plusieurs alertes du même siège donnent une voix. Les autres reçoivent une demande générique, sans motif privé. Une alerte en pause ne demande jamais la reprise. |
-| Reprise | Nouveau vote à la même majorité, y compris après une pause critique. Aucune reprise sur délai. Reprendre à la vitesse sélectionnée avec la fraction et les jours dus conservés. En solo, une action du joueur suffit. |
-| Invité absent | Conserver siège, ordres durables et voix déjà confirmée. Aucun nouveau vote de l’absent. Si la majorité demeure joignable, continuer dans l’état courant. À reconnexion dans la même génération, restaurer sa vue et le scrutin ouvert sans second suffrage. |
-| Perte de l’hôte ou majorité injoignable | Interruption technique au dernier état sûr. Fermer le scrutin sans effet et arrêter le temps actif. Aucune reprise automatique par IA. Au retour de l’autorité et d’une majorité, resynchroniser puis soumettre la reprise à un nouveau vote. |
-| Départ définitif, élimination ou restauration | Fermer tout scrutin obsolète. Recalculer aussitôt l’électorat et la majorité joignable. Interrompre techniquement si elle est perdue et la partie toujours ouverte. Une restauration ouvre une nouvelle génération à l’arrêt, sous réserve de la finalisation à plafond atteint. Refuser les votes et commandes périmés. Un effet déjà acquis conserve son identité. |
+| Reprise | Après adoption, conserver la vitesse antérieure au scrutin. Pendant le vote de reprise de 20 s, le jeu reste arrêté, sans passage à V1 ni temps actif. À la majorité absolue, reprendre à la vitesse mémorisée avec la fraction et le retard conservés. Un refus laisse le jeu en pause. En solo, une action du joueur suffit. |
+| Invité absent | Conserver siège, ordres durables et voix déjà confirmée. Aucun nouveau vote de l’absent. Si la majorité demeure joignable, poursuivre le même scrutin à V1 jusqu’à sa décision, ou conserver la pause s’il s’agit d’une reprise. À reconnexion dans la même génération, restaurer sa vue et le scrutin ouvert sans second suffrage. |
+| Perte de l’hôte ou majorité injoignable | Interruption technique au dernier état sûr. Invalider le scrutin, conserver la vitesse de retour et arrêter le temps actif. Aucune reprise automatique par IA. Au retour de l’autorité et d’une majorité, resynchroniser puis soumettre la reprise à un nouveau vote. |
+| Départ définitif, élimination ou restauration | Fermer tout scrutin obsolète. Recalculer aussitôt l’électorat et la majorité joignable. Si le jeu reste en marche après invalidation d’un vote de pause, rétablir la vitesse mémorisée. Interrompre techniquement si la majorité devient injoignable et la partie reste ouverte. Une restauration ouvre une nouvelle génération à l’arrêt, sous réserve de la finalisation à plafond atteint. Refuser les votes et commandes périmés. Un effet déjà acquis conserve son identité. |
 
 ## Sauvegardes et récupération · C1 à C5
 
@@ -99,6 +119,6 @@ Hors finalisation à plafond atteint, en solo, s’arrêter à la première fron
 | Automatique | Une entrée par clôture économique confirmée. Garder les cinq plus récentes de la campagne. Valider le nouveau contenu et basculer le catalogue avant de retirer l’entrée la plus ancienne. Une erreur laisse l’ancien ensemble intact. |
 | Récupération | Journal durable et point vérifié distincts des cinq automatiques. Après coupure, proposer le dernier état valide daté, à l’arrêt. Signaler tout repli. Aucun rattrapage du temps hors connexion. |
 
-Une sauvegarde versionnée conserve scénario, versions et empreinte des données, règles, état des générateurs, calendrier et plafonds, sièges et droits, ordres avec révisions et déclencheurs, résultats terminaux, engagements, états militaires, politiques et économiques, faits non réglés, reçus, rapports, alertes et lectures. Distinguer le dernier bilan réglé et les changements en attente. Une clé d’effet stable associe campagne, branche de sauvegarde, opération d’origine et cible autonome ou ensemble indivisible. Le déclencheur et l’échéance appartiennent à la révision. Reprogrammer ne crée pas une nouvelle identité. Conserver la révision gagnante et son échéance effective dans le résultat. Une retransmission utilise la clé d’origine, même après un changement de session. Le journal complet reste réservé à l’autorité. Chaque joueur retrouve uniquement sa projection autorisée.
+Une sauvegarde versionnée conserve scénario, versions et empreinte des données, règles, état des générateurs, calendrier et plafonds, sièges et droits, ordres avec révisions et déclencheurs, résultats terminaux, engagements, états militaires, politiques et économiques, faits non réglés, reçus, rapports, alertes et lectures. Distinguer le dernier bilan réglé et les changements en attente. Conserver les transitions provinciales, la photographie d’inventaire et les reçus de succession, la vitesse choisie, la vitesse effective, la vitesse de retour et les décisions de séance. Une reprise dans une nouvelle génération invalide le scrutin, conserve la vitesse de retour et n’ajoute aucun temps d’absence. Une clé d’effet stable associe campagne, branche de sauvegarde, opération d’origine et cible autonome ou ensemble indivisible. Le déclencheur et l’échéance appartiennent à la révision. Reprogrammer ne crée pas une nouvelle identité. Conserver la révision gagnante et son échéance effective dans le résultat. Une retransmission utilise la clé d’origine, même après un changement de session. Le journal complet reste réservé à l’autorité. Chaque joueur retrouve uniquement sa projection autorisée.
 
 Un seul écrivain peut confirmer la génération et le point suivant. Écrire à part, relire et valider avant publication. Une interruption avant confirmation conserve le point précédent. Après confirmation, un accusé perdu retrouve le même résultat. En cas de saturation ou d’incohérence, arrêter la progression et diagnostiquer sans supprimer de sauvegarde valide. Conserver séparément la suite originale lorsqu’on repart d’une sauvegarde ancienne. Préserver les lecteurs V1, V2, V3 et leurs contrôles sans réécriture implicite.

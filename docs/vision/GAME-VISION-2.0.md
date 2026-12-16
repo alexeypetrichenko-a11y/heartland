@@ -18,7 +18,7 @@ L’Union européenne, les États-Unis, la Chine et la Russie sont les quatre pu
 | --- | --- |
 | Puissance centrale | Autorité politique, défense, diplomatie, monnaie |
 | Territoire constitutif | Administration et économie locales, par exemple un pays de l’UE, un État fédéré américain, une province chinoise ou une subdivision russe |
-| Province militaire | Déplacements, combats et circulation des ressources |
+| Province militaire | Déplacements, combats, circulation des ressources et suivi du contrôle administratif et économique local en cas d’insurrection |
 
 Les autres pays restent souverains, gouvernés par l’IA, libres de rejoindre ou quitter une alliance. L’influence, l’occupation et l’autorité politique sont distinctes. Un allié extérieur garde ses commandes. Préserver les scénarios existants séparément du monde à quatre puissances.
 
@@ -26,7 +26,7 @@ Les autres pays restent souverains, gouvernés par l’IA, libres de rejoindre o
 
 Le joueur solo ou l’hôte choisit un jour simulé en 8, 4, 2, 1 ou 0,5 seconde. Le militaire se calcule chaque jour et l’économie tous les sept jours. Toute journée due est traitée intégralement, même si la simulation prend du retard. À date simulée et entrées égales, la vitesse n’influence aucun résultat.
 
-Une pause automatique configurable est active par défaut pour une déclaration de guerre, un soulèvement ou un ultimatum, une crise économique majeure et l’encerclement d’une division. En multijoueur, toute pause de jeu exige la majorité absolue des joueurs. Le [contrat J0.2](J0-CONTRATS-J1.md) détaille les votes, interruptions et reprises proposés.
+Une pause automatique configurable est active par défaut pour une déclaration de guerre, un soulèvement ou un ultimatum, une crise économique majeure et l’encerclement d’une division. En multijoueur, toute pause de jeu exige la majorité absolue des joueurs. La partie ralentit automatiquement à V1 pendant les 20 secondes du scrutin de pause. Un refus rétablit la vitesse précédente. Le [contrat J0.2](J0-CONTRATS-J1.md) décrit le vote, les interruptions et la reprise.
 
 Les ordres sont modifiables et annulables avant leur exécution, y compris en pause. L’échéance ordinaire est le prochain jour militaire ou la prochaine clôture économique. Seules les décisions essentielles peuvent être programmées pour une date ou une condition simple. Revérifier les droits et la faisabilité à l’échéance. Un refus est motivé et définitif, sans nouvel essai automatique.
 
@@ -39,7 +39,7 @@ Chaque territoire conserve PIB, budget, impôts, dépenses, dette, capacités in
 - Les impôts sur les revenus des ménages, les bénéfices des entreprises et la consommation peuvent varier par territoire. Les modifications portent sur l’avenir.
 - Répartir le budget global entre défense, santé, éducation, protection sociale, infrastructures, recherche, administration et sécurité intérieure.
 - Chaque grande puissance a sa monnaie et sa banque centrale. Le moteur organise les emprunts selon les conditions économiques et financières. Le joueur autorise ou suspend les nouveaux emprunts et le financement monétaire de l’État, fixe le taux directeur et peut rembourser volontairement. Intégrer inflation, risque de défaut et conséquences de l’endettement.
-- À l’indépendance, le territoire conserve ses actifs et ses dettes. Le centre conserve **toute sa dette**. Répartir les actifs centraux selon leur nature et leur localisation. Le nouvel État conserve la monnaie antérieure ou crée sa monnaie et sa banque centrale. Les dettes existantes restent libellées dans leur devise d’origine.
+- À l’indépendance, le territoire conserve ses actifs et ses dettes. **G2.** Tous les actifs physiques centraux présents sur le territoire à l’instant de son indépendance passent au nouvel État sans compensation financière. Le centre conserve intégralement ses actifs financiers et sa dette, ainsi que ses actifs physiques hors du territoire. Le nouvel État conserve la monnaie antérieure ou crée sa monnaie et sa banque centrale. Les dettes existantes restent libellées dans leur devise d’origine.
 
 ## 6. Production, commerce et recherche
 
@@ -53,7 +53,7 @@ Pour chaque territoire, suivre séparément le contentement de la population, so
 
 La crise progresse de la stabilité au mécontentement, à la contestation, à l’ultimatum puis au soulèvement, avec avertissements. Le groupe présente cinq revendications adaptées. Le dirigeant peut intervenir militairement, accepter la sécession ou concéder les cinq demandes. Suivre réellement chaque engagement et ses effets politiques, économiques et militaires.
 
-Une sécession passe par un statut temporaire contesté jusqu’à résolution politique ou militaire. L’ancien centre perd le contrôle direct du territoire devenu indépendant. Aucun territoire n’est fidèle par principe. Le dirigeant n’a plus d’origine géographique à choisir. Un seul territoire fidèle sous son autorité lui permet de se reconstruire. Seule la perte définitive du dernier entraîne sa défaite.
+**G1.** Pendant une insurrection, le contrôle administratif et économique évolue progressivement, province par province. Chaque changement prend effet à sa date. Un basculement local ne transfère pas la propriété des actifs centraux. Une sécession passe par un statut temporaire contesté jusqu’à résolution politique ou militaire. L’ancien centre perd le contrôle direct du territoire devenu indépendant. Aucun territoire n’est fidèle par principe. Le dirigeant n’a plus d’origine géographique à choisir. Un seul territoire fidèle sous son autorité lui permet de se reconstruire. Seule la perte définitive du dernier entraîne sa défaite.
 
 ## 8. Diplomatie et influence
 

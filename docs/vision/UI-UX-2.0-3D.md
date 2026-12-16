@@ -25,7 +25,7 @@ Utiliser les données des moteurs existants lorsqu’elles sont disponibles. Ren
 
 ## Raccordement futur à J1
 
-Suivre le [contrat J0.2](J0-CONTRATS-J1.md) et les [points de raccordement de J1-F](J1-PLAN.md). Afficher la progression confirmée, les jours en retard, les ordres programmés et leurs motifs de refus, les quatre réglages de pause, les votes et les points de sauvegarde. Conserver un accès permanent aux rapports mensuels dans Économie. Le rendu et les interactions locales ne font pas avancer le moteur. Utiliser uniquement la vue autorisée du siège. Le prototype #66 demeure indépendant.
+Suivre le [contrat J0.2](J0-CONTRATS-J1.md) et les [points de raccordement de J1-F](J1-PLAN.md). Afficher la progression confirmée, les jours en retard, les ordres programmés et leurs motifs de refus, les quatre réglages de pause, les votes et les points de sauvegarde. Conserver un accès permanent aux rapports mensuels dans Économie. Afficher séparément la vitesse choisie et la vitesse effective V1 pendant le scrutin de pause, le décompte des 20 s et le seuil de majorité. En cas de refus, rétablir l’affichage de la vitesse antérieure sans saut de date. Distinguer le contrôle provincial pendant l’insurrection et le transfert de propriété à l’indépendance. Le rendu et les interactions locales ne font pas avancer le moteur. Utiliser uniquement la vue autorisée du siège. Le prototype #66 demeure indépendant.
 
 ## Validation et architecture
 
