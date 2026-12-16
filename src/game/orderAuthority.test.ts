@@ -468,6 +468,40 @@ test('J1-B O4 | late first attempt and lost refusal keep the original result acr
   assert.equal(book.journal().length, 2);
 });
 
+for (const ending of ['abort', 'interrupt'] as const) {
+  test('J1-B O3/O4 | discard provisional balances, mandates and checks on ' + ending, () => {
+    const { book, clock, p, province, unit } = fixture();
+    book.observe('P', 49);
+    accepted(p.submit(create('original', 0, unit, move('east'))));
+    clock.advanceTo(ms(500));
+    const day = clock.beginDay();
+    assert.ok(day);
+    book.observe('P', 50);
+    book.setChecks('move', unit.id, false, false);
+    book.grant('move', unit.id, 'Q');
+    if (ending === 'abort') {
+      assert.ok(book.settle(day, 'abort'));
+    } else {
+      clock.interrupt(ms(500));
+      assert.ok(clock.resume(ms(1000)));
+    }
+    assert.equal(book.settle(day, 'confirm'), false);
+    const fresh = create('conditional', 1, province, tax(1400), threshold);
+    assert.equal(accepted(p.preview(fresh)).due, null);
+    assert.equal(accepted(p.submit(fresh)).due, null);
+    commit(book);
+    const [original, waiting] = p.orders();
+    assert.equal(original.outcomes[0].result, 'applied');
+    assert.equal(waiting.due, null);
+    clock.advanceTo(ms(1500));
+    const nextDay = clock.beginDay();
+    assert.ok(nextDay);
+    book.observe('P', 50);
+    assert.ok(book.settle(nextDay, 'confirm'));
+    assert.equal(p.orders()[1].due, 7);
+  });
+}
+
 test('J1-B | same ordered journal and daily receipts at all five J1-A speeds', () => {
   function run(speed: Speed, duration: number) {
     const { book, p, province, unit } = fixture(speed);

@@ -53,6 +53,11 @@ interface Scope {
   feasible: boolean;
 }
 
+interface Facts {
+  scopes: Map<string, Scope>;
+  treasury: Map<string, number>;
+}
+
 interface Options {
   campaign: string;
   branch: string;
@@ -77,8 +82,9 @@ export class OrderAuthority {
   readonly #namespace: readonly string[];
   readonly #seats: Set<string>;
   readonly #connections = new Map<string, symbol>();
-  readonly #scopes = new Map<string, Scope>();
-  readonly #treasury = new Map<string, number>();
+  readonly clock: Omit<CampaignClock, 'settle' | 'checkpoint'>;
+  #facts: Facts = { scopes: new Map(), treasury: new Map() };
+  #trial: Facts | null = null;
   readonly #journal = new Map<string, Entry>();
   #orders = new Map<string, Order>();
 
@@ -90,11 +96,27 @@ export class OrderAuthority {
     this.#namespace = [options.campaign, options.branch];
     this.#clock = new CampaignClock(options.clock);
     this.#weekPhase = options.clock.weekPhase ?? 0;
+    // Expose only the timing controls. Confirmation must pass through this authority.
+    const clock = this.#clock;
+    this.clock = Object.freeze({
+      get status() { return clock.status; },
+      advanceTo: clock.advanceTo.bind(clock),
+      setSpeed: clock.setSpeed.bind(clock),
+      startSlowdown: clock.startSlowdown.bind(clock),
+      pause: clock.pause.bind(clock),
+      resume: clock.resume.bind(clock),
+      beginDay: clock.beginDay.bind(clock),
+      interrupt: (nowNs: bigint) => {
+        clock.interrupt(nowNs);
+        this.#trial = null;
+      },
+    });
   }
 
-  // Trusted scenario driver. Day confirmation goes through settle(), never through a seat.
-  get clock(): Omit<CampaignClock, 'settle' | 'checkpoint'> {
-    return this.#clock;
+  // Scenario inputs supplied during an attempt are visible to that attempt only.
+  #inputsForWrite(): Facts {
+    if (!this.#clock.status.computing) return this.#facts;
+    return this.#trial ??= structuredClone(this.#facts);
   }
 
   journal(): Entry[] {
@@ -123,9 +145,10 @@ export class OrderAuthority {
       throw new RangeError('Invalid mandate');
     }
     const key = scopeKey(kind, id);
-    const previous = this.#scopes.get(key);
+    const { scopes } = this.#inputsForWrite();
+    const previous = scopes.get(key);
     const version = (previous?.version ?? 0) + 1;
-    this.#scopes.set(key, {
+    scopes.set(key, {
       funded: previous?.funded ?? true, feasible: previous?.feasible ?? true,
       exists: true, owner, version,
     });
@@ -139,7 +162,7 @@ export class OrderAuthority {
   }
 
   #scope(kind: Domain, id: string): Scope {
-    const target = this.#scopes.get(scopeKey(kind, id));
+    const target = this.#inputsForWrite().scopes.get(scopeKey(kind, id));
     if (!target) throw new RangeError('Unknown scenario target');
     return target;
   }
@@ -155,8 +178,9 @@ export class OrderAuthority {
     if (!this.#seats.has(seat) || (millions !== null && !Number.isSafeInteger(millions))) {
       throw new RangeError('Invalid observation');
     }
-    if (millions === null) this.#treasury.delete(seat);
-    else this.#treasury.set(seat, millions);
+    const { treasury } = this.#inputsForWrite();
+    if (millions === null) treasury.delete(seat);
+    else treasury.set(seat, millions);
   }
 
   #receive(author: string, input: unknown, preview: boolean): Reply {
@@ -227,13 +251,13 @@ export class OrderAuthority {
       }
     }
     for (const target of order.targets) {
-      const scope = this.#scopes.get(scopeKey(order.action.kind, target.id));
+      const scope = this.#facts.scopes.get(scopeKey(order.action.kind, target.id));
       if (!scope?.exists || scope.owner !== author || scope.version !== target.version) {
         return deny('unavailable');
       }
     }
     const plan = order.schedule;
-    const balance = this.#treasury.get(author);
+    const balance = this.#facts.treasury.get(author);
     if (plan.mode === 'when' && balance === undefined) return deny('indicator-unavailable');
     if (cmd.kind === 'create' || cmd.schedule) {
       if (plan.mode === 'date' && plan.day <= after) return deny('date-closed');
@@ -245,21 +269,28 @@ export class OrderAuthority {
   // Opening changes and feasibility are supplied by the scenario before confirmation.
   // Prepare on copies. Only a genuine, unconsumed J1-A day token may publish them.
   settle(day: CalendarDay, result: 'confirm' | 'abort'): boolean {
-    if (result === 'abort') return this.#clock.settle(day, 'abort');
+    if (result === 'abort') {
+      if (!this.#clock.settle(day, 'abort')) return false;
+      this.#trial = null;
+      return true;
+    }
+    const facts = this.#trial ?? this.#facts;
     const next = new Map(this.#orders);
     for (const kind of ['move', 'tax'] as const) {
       for (const order of this.#orders.values()) {
         if (order.state !== 'open' || order.action.kind !== kind || day.number <= order.after) continue;
-        next.set(order.id, this.#resolve(order, day));
+        next.set(order.id, this.#resolve(order, day, facts));
       }
     }
     if (!this.#clock.settle(day, 'confirm')) return false;
+    this.#facts = facts;
+    this.#trial = null;
     this.#orders = next;
     return true;
   }
 
-  #resolve(order: Order, day: CalendarDay): Order {
-    const balance = this.#treasury.get(order.author);
+  #resolve(order: Order, day: CalendarDay, facts: Facts): Order {
+    const balance = facts.treasury.get(order.author);
     const dueNow = order.due === day.number;
     if (dueNow && order.action.kind === 'tax' && !day.weekEnd) {
       throw new Error('Tax date disagrees with campaign clock');
@@ -271,7 +302,7 @@ export class OrderAuthority {
       const targets = group.map(t => t.id);
       const key = JSON.stringify([order.id, targets]);
       if (resolved.has(key)) continue;
-      const failure = this.#check(order, group, dueNow);
+      const failure = this.#check(order, group, dueNow, facts);
       if (!failure && !dueNow) continue;
       outcomes.push({
         key, targets, revision: order.revision, day: day.number,
@@ -284,12 +315,12 @@ export class OrderAuthority {
     return { ...order, due, outcomes };
   }
 
-  #check(order: Order, group: Target[], due: boolean): Failure | null {
-    if (order.schedule.mode === 'when' && !this.#treasury.has(order.author)) {
+  #check(order: Order, group: Target[], due: boolean, facts: Facts): Failure | null {
+    if (order.schedule.mode === 'when' && !facts.treasury.has(order.author)) {
       return 'indicator-unavailable';
     }
     for (const target of group) {
-      const scope = this.#scopes.get(scopeKey(order.action.kind, target.id));
+      const scope = facts.scopes.get(scopeKey(order.action.kind, target.id));
       if (!scope?.exists) return 'target-gone';
       if (!due) continue;
       if (scope.owner !== order.author || scope.version !== target.version) return 'mandate-lost';
