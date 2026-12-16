@@ -8,11 +8,9 @@ The game is inspired by grand strategy games such as Hearts of Iron, but aims to
 
 Military operations, armed conflicts and territorial control are important components of the game, alongside economic development, trade, political influence and diplomacy.
 
-The precise balance between these systems and their gameplay mechanics will be defined progressively in `GAME_DESIGN.md`. Codex must not invent or implement these mechanics without explicit approval.
+For 2.0, follow the approved [Game Vision](docs/vision/GAME-VISION-2.0.md) and [J0–J6 roadmap](docs/vision/ROADMAP-2.0.md). Preserve earlier baselines for compatibility. Codex must not invent or implement these mechanics without explicit approval.
 
-Heartland is a cross-platform browser-based game, designed primarily for iPhone but also accessible on iPad, desktop computers (Windows and Mac) and Android devices. The interface should adapt to different screen sizes and input methods. The application is intended to become a Progressive Web App (PWA).
-
-The long-term goal is to support fully offline gameplay on the device.
+Prioritize Windows PC. The web prototype and future standalone application share a common base. Preserve existing responsive behavior. Offline solo and private multiplayer are targets. Distribution requires a separate license review and owner decision.
 
 The project is developed by a non-programmer with assistance from Codex. Development time is limited, so simplicity, reliability and early playability are essential.
 
@@ -43,11 +41,11 @@ The project is developed by a non-programmer with assistance from Codex. Develop
 - Preserve compatibility with the existing codebase.
 - Do not introduce backend services or cloud dependencies without approval.
 
-## 5. Mobile and Offline Requirements
+## 5. PC, Existing Clients and Offline Requirements
 
-- Prioritize iPhone usability while maintaining responsive layouts and compatibility with tablets and desktop browsers. Support both touch and mouse interactions where relevant.
-- Respect iPhone safe areas and responsive layouts.
-- Avoid desktop-only interactions.
+- Validate pointer and keyboard interaction on Windows in the cloud. Preserve existing mobile paths, safe areas, responsive layouts and touch tests.
+- Work on the [independent 3D prototype](docs/vision/UI-UX-2.0-3D.md) can proceed alongside J0 within its approved scope. Keep it separate from engine changes.
+- Wait for final owner validation of J0 and explicit authorization of the first J1 task before starting J1. Preserve all five settled decisions, legacy save readers, immutable data packages and licensing restrictions.
 - Offline gameplay is a long-term requirement, not a claim that it is already implemented.
 - Do not introduce mandatory internet connections for gameplay without approval.
 - Do not implement PWA infrastructure until explicitly requested.
@@ -78,7 +76,7 @@ The project is developed by a non-programmer with assistance from Codex. Develop
 The project uses the following documents:
 
 - `AGENTS.md`: development instructions and constraints.
-- `GAME_DESIGN.md`: approved game concepts, rules and open design questions.
+- `GAME_DESIGN.md`: entry point for the approved 2.0 vision and historical design baseline.
 - `STATUS.md`: current implementation status and known issues.
 - `TASKS.md`: development backlog and next steps.
 
@@ -100,7 +98,7 @@ Explain technical decisions in language understandable to a non-programmer.
 
 ## 10. Core Development Principle
 
-**Build the smallest working version first. Validate it on iPhone. Stabilize it before adding complexity.**
+**Build the smallest working version first. Validate it on Windows and check existing clients. Stabilize it before adding complexity.**
 
 When uncertain, prefer the simplest solution that satisfies the explicitly approved requirements.
 

@@ -1,5 +1,11 @@
 # Heartland — Game Design Document
 
+## Current design for 2.0
+
+Follow [GAME VISION 2.0](docs/vision/GAME-VISION-2.0.md), the [five settled decisions and J0–J6 roadmap](docs/vision/ROADMAP-2.0.md), and the [PC interface brief](docs/vision/UI-UX-2.0-3D.md). They supersede conflicting earlier design proposals. The [J0.2 timing and recovery contract](docs/vision/J0-CONTRATS-J1.md) supersedes the earlier unanimity rule and weekly-only timing for 2.0. Final J0 acceptance is still pending.
+
+## Historical 1.0 baseline
+
 **Version:** 1.0 — approved concept baseline  
 **Date:** 2026-11-07  
 **Status:** Design reference, **not** a claim that these mechanics are implemented.  
