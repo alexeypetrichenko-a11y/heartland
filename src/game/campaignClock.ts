@@ -18,6 +18,7 @@ export interface CalendarDay {
   readonly monthEnd: boolean;
 }
 
+type PauseSource = 'direct' | 'adopted';
 type Phase = 'running' | 'paused' | 'interrupted' | 'interrupted-finalization' | 'finalizing' | 'finished';
 type Verdict = Readonly<{ reason: Limit['kind']; day: number }>;
 
@@ -29,6 +30,7 @@ interface Timing {
   speed: Speed;
   slowUntilNs: bigint | null;
   phase: Phase;
+  pauseSource: PauseSource | null;
   verdict: Verdict | null;
 }
 
@@ -95,7 +97,7 @@ export class CampaignClock {
     this.#options = { ...options, limit: limit && { ...limit } };
     this.#time = {
       nowNs, activeNs: 0n, earned: 0n, confirmed: 0, speed: options.speed,
-      slowUntilNs: null, phase: 'running', verdict: null,
+      slowUntilNs: null, phase: 'running', pauseSource: null, verdict: null,
     };
   }
 
@@ -170,7 +172,7 @@ export class CampaignClock {
     rate(speed);
     this.advanceTo(nowNs);
     const t = this.#time;
-    if (seat !== 'host' || t.slowUntilNs !== null ||
+    if (seat !== 'host' || t.slowUntilNs !== null || t.pauseSource === 'adopted' ||
         (t.phase !== 'running' && t.phase !== 'paused')) return false;
     t.speed = speed;
     return true;
@@ -185,12 +187,14 @@ export class CampaignClock {
     return true;
   }
 
-  pause(nowNs: bigint, source: 'direct' | 'adopted'): boolean {
+  pause(nowNs: bigint, source: PauseSource): boolean {
     this.advanceTo(nowNs);
     const t = this.#time;
     if (t.phase !== 'running' || (source === 'adopted') !== (t.slowUntilNs !== null)) return false;
     // AST-01. Freeze immediately, even while the outstanding day is being computed.
     t.phase = 'paused';
+    // C5. Keep the return speed protected across interruptions and checkpoints.
+    t.pauseSource = source;
     t.slowUntilNs = null;
     return true;
   }
@@ -200,6 +204,7 @@ export class CampaignClock {
     const t = this.#time;
     if (this.#pending || (t.phase !== 'paused' && t.phase !== 'interrupted')) return false;
     t.phase = 'running';
+    t.pauseSource = null;
     return true;
   }
 

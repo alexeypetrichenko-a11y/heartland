@@ -190,6 +190,64 @@ test('J1-A H4 | first delayed day triggers a stop, no second day before resume',
   assert.deepEqual(drain(c), quarter.slice(1, 7));
 });
 
+test('J1-A-R01 | adopted pause protects V5 until resume, live and restored', () => {
+  const c = clock(5);
+  assert.ok(c.startSlowdown(0n));
+  assert.equal(c.status.effectiveSpeed, 1);
+  assert.ok(c.pause(ms(4000), 'adopted'));
+  const paused = c.status;
+  assert.equal(paused.selectedSpeed, 5);
+  assert.equal(paused.activeNs, ms(4000));
+  assert.equal(paused.fraction, DAY / 2n);
+  const restore = c.checkpoint();
+
+  for (const [session, at] of [[c, ms(4000)], [restore(0n), 0n]] as const) {
+    assert.equal(session.setSpeed(at + ms(1000), 'host', 2), false);
+    assert.deepEqual(session.status, paused);
+    const restart = at + ms(21000);
+    assert.ok(session.resume(restart));
+    assert.equal(session.status.effectiveSpeed, 5);
+    assert.equal(session.status.nextDueInNs, ms(250));
+    session.advanceTo(restart + ms(250) - 1n);
+    assert.equal(session.beginDay(), null);
+    session.advanceTo(restart + ms(250));
+    assert.deepEqual(drain(session), quarter.slice(0, 1));
+    assert.equal(session.status.activeNs, ms(4250));
+    assert.equal(session.status.fraction, 0n);
+    assert.ok(session.setSpeed(restart + ms(250), 'host', 2));
+  }
+});
+
+test('J1-A-R01 | interruption preserves adopted pause, backlog and fraction', () => {
+  const c = clock(5);
+  assert.ok(c.startSlowdown(ms(1000)));
+  const pending = begin(c, 1);
+  assert.ok(c.pause(ms(5000), 'adopted'));
+  assert.equal(c.resume(ms(6000)), false);
+  assert.equal(c.setSpeed(ms(6000), 'host', 3), false);
+  assert.ok(c.settle(pending, 'confirm'));
+  c.interrupt(ms(7000));
+  const r = c.checkpoint()(0n);
+  assert.equal(r.setSpeed(ms(100), 'host', 1), false);
+  assert.equal(r.status.backlog, 1);
+  assert.equal(r.status.fraction, DAY / 2n);
+  assert.equal(r.beginDay(), null);
+  assert.ok(r.resume(ms(200)));
+  assert.equal(r.status.effectiveSpeed, 5);
+  assert.deepEqual(drain(r), quarter.slice(1, 2));
+  assert.equal(r.status.nextDueInNs, ms(250));
+});
+
+test('J1-A-R01 | direct pause still lets the host choose a speed before resume', () => {
+  const c = clock(5);
+  assert.ok(c.pause(ms(250), 'direct'));
+  assert.equal(c.setSpeed(ms(500), 'guest', 2), false);
+  assert.ok(c.setSpeed(ms(500), 'host', 2));
+  assert.ok(c.resume(ms(1000)));
+  assert.equal(c.status.effectiveSpeed, 2);
+  assert.equal(c.status.nextDueInNs, ms(2000));
+});
+
 function checkEnd(c: CampaignClock, day: number, fraction: bigint, reason: Limit['kind'] = 'active') {
   const end = c.status;
   assert.equal(end.phase, 'finished');
