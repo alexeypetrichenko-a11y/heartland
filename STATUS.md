@@ -1,6 +1,16 @@
 # Heartland — Implementation Status
 
-## Heartland 2.0 · J0.2 and J1-A closed, J1-B under review
+## Heartland 2.0 · J1-A and J1-B validated, J1-C R1 under review
+
+The owner confirmed approval of J1-A and J1-B. [#71](https://github.com/alexeypetrichenko-a11y/heartland/pull/71) and [#72](https://github.com/alexeypetrichenko-a11y/heartland/pull/72) have merged. The owner reported a favorable independent opinion on the six financial items for the [documentary revision](https://github.com/alexeypetrichenko-a11y/heartland/commit/38b2232caece3377040f0cfef78a63b448579c2e). Only the isolated R1 qualification and a draft PR are authorized.
+
+### J1-C R1 · Daily movement and weekly settlement
+
+The [fixture](src/game/r1Settlement.ts) starts from [main at `d7be3ee`](https://github.com/alexeypetrichenko-a11y/heartland/commit/d7be3ee111d76a437ef6d5a244f79488dfff548f). The [unaltered first commit](https://github.com/alexeypetrichenko-a11y/heartland/commit/8ec605d8db99109377a05accd4e8fa252d05eac9) preserves both source files from the original patch (SHA-256 `b2d19d08353475c8966e4c93e3bddaf38c98a5afdf784d7d07e777f3208808e7`). All 64 initial targeted tests passed under native Node 24.22.1. Injecting an exception in the public order read at confirmation then reproduced a split state at D7 and D14.
+
+The authority now supplies a detached projection of the proposed outcomes to the fixture before committing the day. The fixture computes movement, facts, weekly revenue and the next rate on a private copy. On failure it aborts the attempt and retains the day credit. After confirmation only synchronous private field assignments remain. This guarantee covers one in-memory authority. Durable recovery remains outside R1.
+
+The nominal run has 14 military days and 14 synthetic moves. It excludes the 37 U opening history. At 100 U per day the 10% rate yields 70 U at D7, then 20% yields 140 U at D14. The civil total reaches 210 U and both week counters go from 1 to 2 to 3. The [R1 tests](src/game/r1Settlement.test.ts) compare daily states and SHA-256 across five speeds, interruptions, retries and catch-up. No production engine, network, UI or storage integration.
 
 The public PC baseline includes [#53](https://github.com/alexeypetrichenko-a11y/heartland/pull/53) and the unified Windows workflow [#57](https://github.com/alexeypetrichenko-a11y/heartland/pull/57). The [Windows audit](https://github.com/alexeypetrichenko-a11y/heartland/actions/runs/49641946303) covers `d544050c5ce48d17c6f0795fb9407f7d9cf67bee`. Private data and a future standalone distribution require separate qualification.
 
@@ -17,7 +27,7 @@ The [authority](src/game/orderAuthority.ts) accepts two synthetic actions, a mov
 - During catch-up, each closed day checks the revision in force when its inputs closed. Even a condition that already fixed D7 can lose visibility on D1. A paused edit or cancellation can still be admitted for future days. Its acknowledgement records admission only. A refusal on an earlier day takes precedence for the affected targets, and the authority retires closed revisions only after confirmation.
 - J1-A day tokens gate publication. Only a confirmed attempt can publish synthetic receipts. Aborting or interrupting an attempt discards its provisional balances, mandates and checks while retaining the previous orders and the clock credit. A terminal refusal stays final. The [O1–O5 tests](src/game/orderAuthority.test.ts) exercise both daily and weekly boundaries, including nonzero weekly phase, pauses, backlog and recovery.
 
-Run `node --experimental-strip-types --test src/game/orderAuthority.test.ts src/game/campaignClock.test.ts` or `npm test`. See the J1-B draft PR for the exact SHA and Windows results. State and replay protection are in memory for one authority. No production storage, real network, authentication, UI, actual movement, money transfer or tax calculation is connected. J1-C and subsequent lots remain closed to development.
+Run `node --experimental-strip-types --test src/game/campaignClock.test.ts src/game/orderAuthority.test.ts src/game/r1Settlement.test.ts` or `npm test`. See the [J1-B Windows results](https://github.com/alexeypetrichenko-a11y/heartland/actions/runs/50150263214) for the accepted baseline. State and replay protection are in memory for one authority. R2, R3 and J1-D onward remain unauthorized.
 
 The isolated [3D prototype](https://github.com/alexeypetrichenko-a11y/heartland/pull/66) has a [separate review track](docs/vision/UI-UX-2.0-3D.md). The mission queue and branch rules are proposals only. No autonomous execution is authorized.
 

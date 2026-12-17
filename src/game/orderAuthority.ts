@@ -52,6 +52,10 @@ interface Timeline {
   closed: Order[];
 }
 
+function seatOrders(orders: Map<string, Timeline>, seat: string): Order[] {
+  return structuredClone([...orders.values()].map(t => t.latest).filter(order => order.author === seat));
+}
+
 interface Scope {
   owner: string | null;
   version: number;
@@ -141,8 +145,7 @@ export class OrderAuthority {
     return Object.freeze({
       preview: (request: unknown) => send(request, true),
       submit: (request: unknown) => send(request, false),
-      orders: () => current()
-        ? structuredClone([...this.#orders.values()].map(t => t.latest).filter(order => order.author === seat)) : [],
+      orders: () => current() ? seatOrders(this.#orders, seat) : [],
     });
   }
 
@@ -287,6 +290,12 @@ export class OrderAuthority {
       this.#trial = null;
       return true;
     }
+    return this.confirmDay(day);
+  }
+
+  // A trusted in-memory fixture may prepare a private candidate from a detached
+  // seat projection. All fallible work must finish before the clock commits.
+  protected confirmDay(day: CalendarDay, stage?: { seat: string; prepare(orders: Order[]): void }): boolean {
     const facts = this.#trial ?? this.#facts;
     const next = new Map(this.#orders);
     for (const kind of ['move', 'tax'] as const) {
@@ -308,6 +317,7 @@ export class OrderAuthority {
         }
       }
     }
+    if (stage) stage.prepare(seatOrders(next, stage.seat));
     if (!this.#clock.settle(day, 'confirm')) return false;
     this.#facts = facts;
     this.#trial = null;
