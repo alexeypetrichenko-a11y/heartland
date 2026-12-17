@@ -1,4 +1,4 @@
-// Private R1 fixture. Only the J1-B authority owns a clock and confirms day tokens.
+// Isolated R1 fixture. Only the J1-B authority owns a clock and confirms day tokens.
 import { OrderAuthority } from './orderAuthority.ts';
 import type { CalendarDay, Speed } from './campaignClock.ts';
 import type { Order } from './orderAuthority.ts';
@@ -34,7 +34,6 @@ interface Ledger {
 
 interface Trial {
   day: CalendarDay;
-  moveId: string;
   ledger: Ledger;
 }
 
@@ -61,24 +60,41 @@ function closeWeek(ledger: Ledger, day: CalendarDay) {
   ledger.economyWeek++;
 }
 
-function prepare(previous: Ledger, day: CalendarDay, orders: Order[]): Trial {
-  if (day.number !== previous.days.length + 1) throw new Error('Out of sequence');
-  const move = orders.find(o => o.action.kind === 'move' && o.due === day.number && o.state === 'open');
-  if (!move || move.action.kind !== 'move') throw new Error('Missing daily movement');
-  const ledger = structuredClone(previous);
-  // One military transition per civil day. The new position feeds the next movement.
+function prepare(ledger: Ledger, day: CalendarDay, orders: Order[]) {
+  if (day.number !== ledger.days.length + 1) throw new Error('Out of sequence');
+  const move = orders.find(o => o.action.kind === 'move' && o.due === day.number);
+  const receipt = move?.outcomes.find(r => r.day === day.number);
+  if (!move || move.action.kind !== 'move' || !receipt) throw new Error('Missing daily movement result');
+  // A refused move still consumes one military day at the previous position.
   const from = ledger.position;
-  ledger.position = move.action.destination;
+  if (receipt.result === 'applied') ledger.position = move.action.destination;
   ledger.days.push({
     day: day.number, date: day.date, from, to: ledger.position,
-    baseU: BASE_U, rateBps: previous.activeRateBps,
+    baseU: BASE_U, rateBps: ledger.activeRateBps,
   });
-  if (day.weekEnd) closeWeek(ledger, day);
-  return { day, moveId: move.id, ledger };
+  if (!day.weekEnd) return;
+  closeWeek(ledger, day);
+  // Only an applied decision changes the rate for the following week.
+  for (const order of orders) {
+    if (order.action.kind === 'tax' && order.due === day.number) {
+      const tax = order.outcomes.find(r => r.day === day.number);
+      if (!tax) throw new Error('Missing fiscal decision');
+      if (tax.result === 'applied') ledger.activeRateBps = order.action.basisPoints;
+    }
+  }
+}
+
+class R1Authority extends OrderAuthority {
+  confirm(trial: Trial) {
+    return this.confirmDay(trial.day, {
+      seat: 'P', prepare: orders => prepare(trial.ledger, trial.day, orders),
+    });
+  }
 }
 
 export class R1Bench {
-  readonly #book: OrderAuthority;
+  readonly #book: R1Authority;
+  readonly #refuseMoveOn?: number;
   #seat: ReturnType<OrderAuthority['connect']>;
   readonly #rateRequest: Request;
   #trial: Trial | null = null;
@@ -87,8 +103,9 @@ export class R1Bench {
     activeRateBps: 1000, position: 'origin', days: [], weeks: [],
   };
 
-  constructor(speed: Speed, rateBps = 2000, allowTax = true) {
-    this.#book = new OrderAuthority({
+  constructor(speed: Speed, rateBps = 2000, allowTax = true, refuseMoveOn?: number) {
+    this.#refuseMoveOn = refuseMoveOn;
+    this.#book = new R1Authority({
       campaign: 'R1', branch: 'trial', seats: ['P'],
       clock: { firstDay: '2028-01-01', weekPhase: 0, speed },
     });
@@ -129,7 +146,10 @@ export class R1Bench {
     const day = this.#book.clock.beginDay();
     if (!day) return null;
     try {
-      this.#trial = prepare(this.#ledger, day, this.orders());
+      if (this.#refuseMoveOn !== undefined) {
+        this.#book.setChecks('move', 'patrol', true, day.number !== this.#refuseMoveOn);
+      }
+      this.#trial = { day, ledger: structuredClone(this.#ledger) };
       return day;
     } catch (error) {
       this.#book.settle(day, 'abort');
@@ -151,24 +171,15 @@ export class R1Bench {
   finish(day: CalendarDay, confirm = true) {
     const trial = this.#trial;
     if (!trial || trial.day !== day) return false;
-    if (!this.#book.settle(day, confirm ? 'confirm' : 'abort')) return false;
     this.#trial = null;
-    if (!confirm) return true;
-    const orders = this.orders();
-    const moved = orders.find(o => o.id === trial.moveId);
-    if (!moved?.outcomes.some(r => r.day === day.number && r.result === 'applied')) {
-      // A refused move leaves the unit where it started. No failure after clock commit.
-      trial.ledger.position = this.#ledger.position;
-      trial.ledger.days[day.number - 1].to = this.#ledger.position;
+    if (!confirm) return this.#book.settle(day, 'abort');
+    try {
+      if (!this.#book.confirm(trial)) return false;
+    } catch (error) {
+      this.#book.settle(day, 'abort');
+      throw error;
     }
-    // The closed week already uses the old rate. Only a fresh applied order can
-    // change the next day's rate. Replayed acknowledgements never post revenue.
-    for (const order of orders) {
-      if (order.action.kind === 'tax' && day.weekEnd &&
-          order.outcomes.some(r => r.day === day.number && r.result === 'applied')) {
-        trial.ledger.activeRateBps = order.action.basisPoints;
-      }
-    }
+    // No reads of the public view, allocations or callbacks after confirmation.
     this.#ledger = trial.ledger;
     return true;
   }
