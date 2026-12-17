@@ -45,6 +45,13 @@ export interface Order {
   outcomes: Outcome[];
 }
 
+// Each revision takes effect strictly after its own input boundary. Keep only
+// revisions still needed by closed, unconfirmed days, oldest first.
+interface Timeline {
+  latest: Order;
+  closed: Order[];
+}
+
 interface Scope {
   owner: string | null;
   version: number;
@@ -86,7 +93,7 @@ export class OrderAuthority {
   #facts: Facts = { scopes: new Map(), treasury: new Map() };
   #trial: Facts | null = null;
   readonly #journal = new Map<string, Entry>();
-  #orders = new Map<string, Order>();
+  #orders = new Map<string, Timeline>();
 
   constructor(options: Options) {
     this.#seats = new Set(options.seats);
@@ -135,7 +142,7 @@ export class OrderAuthority {
       preview: (request: unknown) => send(request, true),
       submit: (request: unknown) => send(request, false),
       orders: () => current()
-        ? structuredClone([...this.#orders.values()].filter(order => order.author === seat)) : [],
+        ? structuredClone([...this.#orders.values()].map(t => t.latest).filter(order => order.author === seat)) : [],
     });
   }
 
@@ -210,9 +217,16 @@ export class OrderAuthority {
         request, reply,
       });
       if (!('ok' in decision)) {
+        const previous = this.#orders.get(decision.id);
+        const closed = previous?.closed ?? [];
+        // Edits at the same boundary replace only the prospective revision.
+        // Even a latched deadline still requires daily visibility and target checks.
+        if (previous && previous.latest.after < decision.after && this.#clock.status.confirmed < decision.after) {
+          closed.push(previous.latest);
+        }
         // Map iteration follows the admission sequence of the winning revisions.
         this.#orders.delete(decision.id);
-        this.#orders.set(decision.id, decision);
+        this.#orders.set(decision.id, { latest: decision, closed });
       }
     }
     return structuredClone(reply);
@@ -230,7 +244,7 @@ export class OrderAuthority {
         action: cmd.action, schedule: cmd.schedule, due: null, state: 'open', outcomes: [],
       };
     } else {
-      const current = this.#orders.get(cmd.id);
+      const current = this.#orders.get(cmd.id)?.latest;
       if (!current || current.author !== author) return deny('unavailable');
       if (current.state !== 'open') return deny('terminal');
       // A pending observation in an already closed interval could itself have
@@ -239,13 +253,12 @@ export class OrderAuthority {
         ? current.after < time.due && time.confirmed < time.due
         : current.due <= time.due) return deny('frozen');
       if (cmd.revision !== current.revision) return deny('conflict');
-      order = { ...current, revision: current.revision + 1 };
+      order = { ...current, after, revision: current.revision + 1 };
       // The author may cancel after losing the mandate, but cannot edit or revive it.
       if (cmd.kind === 'cancel') return { ...order, state: 'cancelled' };
       if (cmd.action && cmd.action.kind !== current.action.kind) return deny('invalid-request');
       if (cmd.action) order.action = cmd.action;
       if (cmd.schedule) {
-        order.after = after;
         order.schedule = cmd.schedule;
         order.due = null;
       }
@@ -277,9 +290,22 @@ export class OrderAuthority {
     const facts = this.#trial ?? this.#facts;
     const next = new Map(this.#orders);
     for (const kind of ['move', 'tax'] as const) {
-      for (const order of this.#orders.values()) {
+      for (const { latest, closed } of this.#orders.values()) {
+        const order = closed[0] ?? latest;
         if (order.state !== 'open' || order.action.kind !== kind || day.number <= order.after) continue;
-        next.set(order.id, this.#resolve(order, day, facts));
+        const resolved = this.#resolve(order, day, facts, latest.outcomes);
+        if (!closed.length || resolved.state === 'complete') {
+          // A terminal result on an earlier day supersedes all prospective edits.
+          next.set(order.id, { latest: resolved, closed: [] });
+        } else {
+          // Carry individual target refusals across revisions. Consume the closed
+          // interval only in the candidate map, never on a failed confirmation.
+          const until = (closed[1] ?? latest).after;
+          next.set(order.id, {
+            latest: { ...latest, outcomes: resolved.outcomes },
+            closed: day.number === until ? closed.slice(1) : closed,
+          });
+        }
       }
     }
     if (!this.#clock.settle(day, 'confirm')) return false;
@@ -289,14 +315,14 @@ export class OrderAuthority {
     return true;
   }
 
-  #resolve(order: Order, day: CalendarDay, facts: Facts): Order {
+  #resolve(order: Order, day: CalendarDay, facts: Facts, confirmed: Outcome[]): Order {
     const balance = facts.treasury.get(order.author);
     const dueNow = order.due === day.number;
     if (dueNow && order.action.kind === 'tax' && !day.weekEnd) {
       throw new Error('Tax date disagrees with campaign clock');
     }
     const groups = order.grouping === 'together' ? [order.targets] : order.targets.map(t => [t]);
-    const outcomes = [...order.outcomes];
+    const outcomes = [...confirmed];
     const resolved = new Set(outcomes.map(item => item.key));
     for (const group of groups) {
       const targets = group.map(t => t.id);

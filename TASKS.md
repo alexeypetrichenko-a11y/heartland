@@ -10,6 +10,7 @@ The owner merged [#70](https://github.com/alexeypetrichenko-a11y/heartland/pull/
 
 - Review [O1–O5 and edge cases](src/game/orderAuthority.test.ts) against the current draft SHA and all four Heartland Windows results. Check the original and revised deadlines, terminal receipts, admission sequence, seat isolation and duplicate requests across reconnection.
 - Verify identical daily order projections across all five speeds with the same admissions. The movement and tax orders have synthetic effects only.
+- Recheck the catch-up regression from `65144cb`. With D1 due and D0 confirmed, replace the 50 M condition with a D7 date during pause. Losing visibility on D1 must yield exactly one refusal for revision 1, even after recovery on D2. Verify no D7 or D14 effect, including after an interrupted attempt, reconnection or replay. Check partial target loss and legitimate future edits separately.
 - Wait for independent review and the owner's decision. No J1-C, engine integration, storage, network, Atlas or autonomous activation is authorized.
 
 ### Six open financial review items before J1-C

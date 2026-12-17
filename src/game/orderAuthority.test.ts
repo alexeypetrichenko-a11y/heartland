@@ -425,6 +425,153 @@ test('J1-B O3/O5 | a late patch cannot rewrite an observation in a closed interv
   assert.equal(order.outcomes[0].revision, 1);
 });
 
+function closedDayRefusal(speed: Speed, duration: number, retry: boolean) {
+  const { book, clock, p, province } = fixture(speed);
+  book.observe('P', 50);
+  const request = create('rate', 0, province, tax(1000), threshold);
+  const first = accepted(p.submit(request));
+  assert.equal(first.due, 7);
+  const now = ms(duration);
+  clock.advanceTo(now);
+  assert.ok(clock.pause(now, 'direct'));
+  assert.equal(clock.status.due, 1);
+  assert.equal(clock.status.confirmed, 0);
+  const change = edit('change', 1, first.id, 1, { schedule: date(7) });
+  const ack = accepted(p.submit(change));
+  assert.equal(ack.due, 7);
+  assert.ok(clock.resume(now));
+  if (retry) {
+    const attempt = clock.beginDay();
+    assert.ok(attempt);
+    book.observe('P', null);
+    clock.interrupt(now);
+    const back = book.connect('P');
+    assert.deepEqual(back.submit(change), ack);
+    assert.ok(clock.resume(now));
+    const second = clock.beginDay();
+    assert.ok(second);
+    assert.equal(book.settle(attempt, 'confirm'), false);
+    assert.ok(book.settle(second, 'abort'));
+    assert.deepEqual(back.orders()[0].outcomes, []);
+  }
+  const d1 = clock.beginDay();
+  assert.ok(d1);
+  book.observe('P', null);
+  assert.ok(book.settle(d1, 'confirm'));
+  assert.equal(book.settle(d1, 'confirm'), false);
+  const seat = retry ? book.connect('P') : p;
+  const [terminal] = seat.orders();
+  clock.advanceTo(ms(duration * 2));
+  const d2 = clock.beginDay();
+  assert.ok(d2);
+  book.observe('P', 50);
+  assert.ok(book.settle(d2, 'confirm'));
+  through(book, 7, duration);
+  const atSeven = seat.orders();
+  through(book, 14, duration);
+  assert.deepEqual(seat.orders()[0].outcomes, [{
+    key: JSON.stringify([first.id, ['north']]), targets: ['north'], revision: 1,
+    day: 1, due: 7, result: 'indicator-unavailable',
+  }]);
+  assert.equal(terminal.state, 'complete');
+  assert.deepEqual(atSeven, [terminal]);
+  assert.deepEqual(seat.submit(request), first);
+  assert.deepEqual(seat.submit(change), ack);
+  assert.deepEqual(seat.orders(), [terminal]);
+  assert.equal(book.journal().length, 2);
+  return { journal: book.journal(), terminal };
+}
+
+test('J1-B O3/O5 | rescheduling a latched D7 order cannot conceal lost visibility on closed D1', () => {
+  const reference = closedDayRefusal(1, 8000, false);
+  for (const [speed, duration] of [[1, 8000], [2, 4000], [3, 2000], [4, 1000], [5, 500]] as const) {
+    assert.deepEqual(closedDayRefusal(speed, duration, false), reference);
+    assert.deepEqual(closedDayRefusal(speed, duration, true), reference);
+  }
+});
+
+for (const change of ['value', 'reschedule', 'cancel'] as const) {
+  test('J1-B O1/O5 | paused ' + change + ' preserves closed checks and affects only open days', () => {
+    for (const loss of ['indicator-unavailable', 'target-gone', null] as const) {
+      const { book, clock, p, province } = fixture();
+      book.observe('P', 50);
+      const first = accepted(p.submit(create('original', 0, province, tax(1000), threshold)));
+      assert.ok(clock.pause(ms(1000), 'direct')); // D1 and D2 closed, neither confirmed.
+      const request = change === 'cancel' ? cancel('patch', 2, first.id, 1)
+        : edit('patch', 2, first.id, 1, change === 'value' ? { action: tax(2000) } : { schedule: date(14) });
+      const preview = accepted(p.preview(request));
+      assert.equal(p.orders()[0].revision, 1);
+      assert.deepEqual(p.submit(request), preview);
+      assert.ok(clock.resume(ms(1000)));
+      commit(book);
+      const d2 = clock.beginDay();
+      assert.ok(d2);
+      if (loss === 'indicator-unavailable') book.observe('P', null);
+      if (loss === 'target-gone') book.removeTarget('tax', province.id);
+      assert.ok(book.settle(d2, 'confirm'));
+      if (loss === 'target-gone') book.grant('tax', province.id, 'P');
+      book.observe('P', change === 'reschedule' ? null : 49);
+      through(book, 14);
+      const [order] = p.orders();
+      if (loss) {
+        assert.equal(order.state, 'complete');
+        assert.deepEqual(order.outcomes.map(r => [r.day, r.due, r.revision, r.result]), [[2, 7, 1, loss]]);
+      } else if (change === 'cancel') {
+        assert.equal(order.state, 'cancelled');
+        assert.deepEqual(order.outcomes, []);
+      } else {
+        assert.deepEqual(order.action, tax(change === 'value' ? 2000 : 1000));
+        assert.deepEqual(order.outcomes.map(r => [r.day, r.revision, r.result]),
+          [[change === 'value' ? 7 : 14, 2, 'applied']]);
+      }
+    }
+  });
+}
+
+test('J1-B O3/O5 | successive closed intervals use the condition in force for each day', () => {
+  const { book, clock, p, province } = fixture();
+  book.observe('P', 50);
+  const first = accepted(p.submit(create('rate', 0, province, tax(1000), date(7))));
+  clock.advanceTo(ms(500));
+  accepted(p.submit(edit('add', 1, first.id, 1, { schedule: threshold })));
+  clock.advanceTo(ms(1500));
+  accepted(p.submit(edit('remove', 3, first.id, 2, { schedule: date(14) })));
+  accepted(p.submit(edit('rate2', 3, first.id, 3, { action: tax(1500) })));
+  book.observe('P', null);
+  commit(book); // D1 had no condition.
+  assert.deepEqual(p.orders()[0].outcomes, []);
+  book.observe('P', 50);
+  commit(book);
+  book.observe('P', null);
+  commit(book); // D3 still used the condition from revision 2.
+  book.observe('P', 50);
+  through(book, 14);
+  assert.deepEqual(p.orders()[0].outcomes.map(r => [r.day, r.due, r.revision, r.result]),
+    [[3, 7, 2, 'indicator-unavailable']]);
+});
+
+test('J1-B O4/O5 | a closed target loss carries across revisions only for the affected group', () => {
+  const { book, clock, p, province } = fixture();
+  const south = book.grant('tax', 'south', 'P');
+  const originals = (['independent', 'together'] as const).map(grouping => accepted(p.submit({
+    requestId: grouping, after: 0, command: {
+      kind: 'create', targets: [province, south], grouping, action: tax(1000), schedule: date(7),
+    },
+  })));
+  clock.advanceTo(ms(1000));
+  for (const original of originals) {
+    accepted(p.submit(edit(original.id, 2, original.id, 1, { schedule: date(14) })));
+  }
+  book.removeTarget('tax', 'north');
+  commit(book);
+  book.grant('tax', 'north', 'P');
+  through(book, 14);
+  assert.deepEqual(p.orders().map(o => o.outcomes.map(r => [r.targets, r.day, r.revision, r.result])), [
+    [[['north'], 1, 1, 'target-gone'], [['south'], 14, 2, 'applied']],
+    [[['north', 'south'], 1, 1, 'target-gone']],
+  ]);
+});
+
 test('J1-B O3 | provisional threshold on an aborted day cannot arm an order', () => {
   const { book, clock, p, province } = fixture();
   book.observe('P', 49);
