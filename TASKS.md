@@ -4,10 +4,14 @@
 
 Use the [J0–J6 delivery and acceptance table](docs/vision/ROADMAP-2.0.md). The [J0.2 contracts](docs/vision/J0-CONTRATS-J1.md) include the approved J1 gameplay decisions. The owner closed [J0.2 #59](https://github.com/alexeypetrichenko-a11y/heartland/issues/59) after merging #69 on main at `d052095e43e9ad0c401ceefc07500deb990aa027` and explicitly authorized **J1-A only** on 16 December 2026. This decision supersedes the pending status in the [J0 record](docs/vision/J0-CLOTURE.md). Follow [J1 #60](https://github.com/alexeypetrichenko-a11y/heartland/issues/60), the [seven lots](docs/vision/J1-PLAN.md) and [determinism cases](docs/vision/J1-DETERMINISME.md). The [UI/UX and 3D prototype](docs/vision/UI-UX-2.0-3D.md) proceeds separately. Infrastructure and the disabled mission queue do not control product approval. Earlier priorities below describe the legacy project.
 
-### J1-A only · awaiting independent review
+### J1-A closed · J1-B only authorized
 
-- Review the isolated [clock](src/game/campaignClock.ts) and [H1–H5](src/game/campaignClock.test.ts), including H5-a through H5-f, the 91-day leap quarter and AST-01. Pause adoption stops the active counter immediately. Only the outstanding day can still commit or abort before resumption.
-- Check all four Windows results on the exact draft PR head. No J1-B work or activation is authorized.
+The owner merged [#70](https://github.com/alexeypetrichenko-a11y/heartland/pull/70), closed J1-A and authorized J1-B on [main at `2e61be4955bc9ae368bfa0300a0e24aa7fb1a319`](https://github.com/alexeypetrichenko-a11y/heartland/commit/2e61be4955bc9ae368bfa0300a0e24aa7fb1a319). Preserve the 25 calendar tests, including H5-a to H5-f, AST-01 and R01. The [J1 issue](https://github.com/alexeypetrichenko-a11y/heartland/issues/60) stays open.
+
+- Review [O1–O5 and edge cases](src/game/orderAuthority.test.ts) against the current draft SHA and all four Heartland Windows results. Check the original and revised deadlines, terminal receipts, admission sequence, seat isolation and duplicate requests across reconnection.
+- Verify identical daily order projections across all five speeds with the same admissions. The movement and tax orders have synthetic effects only.
+- Recheck the catch-up regression from `65144cb`. With D1 due and D0 confirmed, replace the 50 M condition with a D7 date during pause. Losing visibility on D1 must yield exactly one refusal for revision 1, even after recovery on D2. Verify no D7 or D14 effect, including after an interrupted attempt, reconnection or replay. Check partial target loss and legitimate future edits separately.
+- Wait for independent review and the owner's decision. No J1-C, engine integration, storage, network, Atlas or autonomous activation is authorized.
 
 ### Six open financial review items before J1-C
 
