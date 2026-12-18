@@ -1,0 +1,374 @@
+{
+  "schemaVersion": 1,
+  "credit": "Made with Natural Earth",
+  "license": "public domain",
+  "notice": "geography/NATURAL-EARTH.txt",
+  "description": "Packaged subset of the Heartland atlas. Full source manifests may list files outside this subset.",
+  "atlasRootGitBlobs": {
+    "public/atlas/physical-v1/manifest.json": "fe3f4849c998e823ef45b79c2e6ed3c3622cb08b",
+    "public/atlas/political.json": "d8a0caee82e7a669ed725677b1948a134af848fc",
+    "public/geography/natural-earth-5.1.1/manifest.json": "8679163f2efd46e96ece8ffd361a65ebf13c7df1"
+  },
+  "admin1Counts": {
+    "FRA": 101,
+    "DEU": 16,
+    "GBR": 232,
+    "ITA": 110,
+    "POL": 16,
+    "TUR": 81
+  },
+  "rasterLevels": [
+    0,
+    1,
+    2
+  ],
+  "fileCount": 69,
+  "bytes": 6929016,
+  "files": [
+    {
+      "path": "atlas/physical-v1/manifest.json",
+      "bytes": 82679,
+      "sha256": "89cb0f2f168b3d9a57d1a33f94f093474921978ea4b6e1428fb83df9ded8093d"
+    },
+    {
+      "path": "atlas/physical-v1/raster/1/0-0.webp",
+      "bytes": 18994,
+      "sha256": "3cb5d7e469abdd3fe429c08d3115b83faf5527a3d451865ace7518c905baa7a9"
+    },
+    {
+      "path": "atlas/physical-v1/raster/1/0-1.webp",
+      "bytes": 8464,
+      "sha256": "7ebc17edd30f1b65ab9a40cce028b59d45c9d7214b08791a60f7bc2003f396f5"
+    },
+    {
+      "path": "atlas/physical-v1/raster/1/1-0.webp",
+      "bytes": 22468,
+      "sha256": "9e7b9ad06030c6b5cbbfbfeecb7064c7cfffbe2cd25373455bee5ed953aadceb"
+    },
+    {
+      "path": "atlas/physical-v1/raster/1/1-1.webp",
+      "bytes": 16896,
+      "sha256": "0d3449bd783048ada25b80c82248b01642385c88db0e3eead58cea21b40ca91e"
+    },
+    {
+      "path": "atlas/physical-v1/raster/1/2-0.webp",
+      "bytes": 28008,
+      "sha256": "83870ad6f6e3d12e329e0e4982d39e4bae8d4242201e9615909bed03888297d6"
+    },
+    {
+      "path": "atlas/physical-v1/raster/1/2-1.webp",
+      "bytes": 14214,
+      "sha256": "4be8e4af14140e08b2a8425d52db34de8e4d47b03ad46e09ca6f6cfab8c8c3a7"
+    },
+    {
+      "path": "atlas/physical-v1/raster/1/3-0.webp",
+      "bytes": 27450,
+      "sha256": "dffe6bfe61042b11ab9443a6f4cd9ce35ccce81463c583fa6e017177a803a73b"
+    },
+    {
+      "path": "atlas/physical-v1/raster/1/3-1.webp",
+      "bytes": 15788,
+      "sha256": "9edf64877c1988770025d49029dacec08df3e32758f8262bbe555f8021d19d2b"
+    },
+    {
+      "path": "atlas/physical-v1/raster/2/0-0.webp",
+      "bytes": 17588,
+      "sha256": "2164118663ab9385922147dc81177ff85c11e950815351863fb2bd5b82b7a2a6"
+    },
+    {
+      "path": "atlas/physical-v1/raster/2/0-1.webp",
+      "bytes": 11662,
+      "sha256": "3dc687335f41d4f3e35e87dac7e3c377511ab0589eb88b8aecc6eb2254f3aeec"
+    },
+    {
+      "path": "atlas/physical-v1/raster/2/0-2.webp",
+      "bytes": 15918,
+      "sha256": "e45e4b35ce8b3b14564207bbe2313477620822cc0dd7f72968dc517fb0c7229f"
+    },
+    {
+      "path": "atlas/physical-v1/raster/2/0-3.webp",
+      "bytes": 9836,
+      "sha256": "ac62c18ab3d5bfb429185c8da1140ffbdf866af4bf680899e1938752b1484fb5"
+    },
+    {
+      "path": "atlas/physical-v1/raster/2/1-0.webp",
+      "bytes": 28202,
+      "sha256": "2290b16a018c4ec27d7382f2bad4ba594d6ecb652499540aeaf70dcf31206bc8"
+    },
+    {
+      "path": "atlas/physical-v1/raster/2/1-1.webp",
+      "bytes": 24660,
+      "sha256": "e232f966d57ecaa3db50ab95dac17471e2ca7d3b656ec34b95c41a58792921da"
+    },
+    {
+      "path": "atlas/physical-v1/raster/2/1-2.webp",
+      "bytes": 11890,
+      "sha256": "a10ad0313e649191511f4cc53d28b90b9740693bda01d21e34d318330b42fbbf"
+    },
+    {
+      "path": "atlas/physical-v1/raster/2/1-3.webp",
+      "bytes": 9192,
+      "sha256": "be7b73d86dd8a1e20d214dcab7742648d60f446f10db8d3a8cabcfafbb29cb42"
+    },
+    {
+      "path": "atlas/physical-v1/raster/2/2-0.webp",
+      "bytes": 25812,
+      "sha256": "297f0660d59f7f904bc9bc1fad23aa26743a5f4d0868081b540bc6e8b9709a41"
+    },
+    {
+      "path": "atlas/physical-v1/raster/2/2-1.webp",
+      "bytes": 26582,
+      "sha256": "9b099d1916e7d55b55539ba2ef284c4b856d7c8111fd89b4784c1e4433a717de"
+    },
+    {
+      "path": "atlas/physical-v1/raster/2/2-2.webp",
+      "bytes": 27992,
+      "sha256": "d4cea9a8568e70c8eaffba6889b24cce85617aa610282af456d7b063db0be555"
+    },
+    {
+      "path": "atlas/physical-v1/raster/2/2-3.webp",
+      "bytes": 15722,
+      "sha256": "311cc5e4b0c6e7691c3dc011d8849492be8a926024358064a018a3cb57e276bc"
+    },
+    {
+      "path": "atlas/physical-v1/raster/2/3-0.webp",
+      "bytes": 16660,
+      "sha256": "da031e98ac60c74e2761f9205e7ce922d463a32c6770d2b84e606d1751b8bb13"
+    },
+    {
+      "path": "atlas/physical-v1/raster/2/3-1.webp",
+      "bytes": 22490,
+      "sha256": "bdcb77da63e5ec317ab71522cbc2a0f7b51b30af0272b18dbf599c3db1ecc34d"
+    },
+    {
+      "path": "atlas/physical-v1/raster/2/3-2.webp",
+      "bytes": 19636,
+      "sha256": "38c7b42b851fb7b489fe5eedfe60ccc162902a7c6793acfbe032f2a16c7f35ac"
+    },
+    {
+      "path": "atlas/physical-v1/raster/2/3-3.webp",
+      "bytes": 13062,
+      "sha256": "5e4cbfc28cbb9cb2eb3c3bde20ddeb90b0679aeb9b34af01203112887bafb79c"
+    },
+    {
+      "path": "atlas/physical-v1/raster/2/4-0.webp",
+      "bytes": 24798,
+      "sha256": "9203bfd07b8aec4cd0cc358a2bdf2b9ed9ad394cb3e977c38836e2a49be630a5"
+    },
+    {
+      "path": "atlas/physical-v1/raster/2/4-1.webp",
+      "bytes": 31868,
+      "sha256": "e6de9973721f201c2a08766539749cec3c3ae7061e38f05dd8284cbc9eda0b86"
+    },
+    {
+      "path": "atlas/physical-v1/raster/2/4-2.webp",
+      "bytes": 22190,
+      "sha256": "d9dfffd505c09de786828d1a0276aaa1b779ac8c4df784e151abd5f716f729e5"
+    },
+    {
+      "path": "atlas/physical-v1/raster/2/4-3.webp",
+      "bytes": 11488,
+      "sha256": "f63a5d83d556565b2cffe8158e709cbbaf938ca337472fab30f977f142496cb4"
+    },
+    {
+      "path": "atlas/physical-v1/raster/2/5-0.webp",
+      "bytes": 20968,
+      "sha256": "06d18e51e8ac99a48fba000b8d74f117e7c118d70ceeaf84edbdca48c304a5ef"
+    },
+    {
+      "path": "atlas/physical-v1/raster/2/5-1.webp",
+      "bytes": 35564,
+      "sha256": "6e323ed599e5c4fc486cb94802b943db0d958f5f88fbac1298308fa0d1d7a1e4"
+    },
+    {
+      "path": "atlas/physical-v1/raster/2/5-2.webp",
+      "bytes": 19012,
+      "sha256": "6136177cc3112b845477dab120db607cf31970bfd0736b7e61c1c1f673dda77b"
+    },
+    {
+      "path": "atlas/physical-v1/raster/2/5-3.webp",
+      "bytes": 8614,
+      "sha256": "d55395144231056ab85e88c329e0fe46a1bf36000cd72cf8df7777302a421f32"
+    },
+    {
+      "path": "atlas/physical-v1/raster/2/6-0.webp",
+      "bytes": 31472,
+      "sha256": "3d6daf6d797eab33a4b6d8e77274353c3ec12f3d9fd89973c7cf35967b5c97d9"
+    },
+    {
+      "path": "atlas/physical-v1/raster/2/6-1.webp",
+      "bytes": 44966,
+      "sha256": "0460276b21f889f6a036eceed0ea8c20d07404a51d67662015c7123c4f0be234"
+    },
+    {
+      "path": "atlas/physical-v1/raster/2/6-2.webp",
+      "bytes": 20070,
+      "sha256": "3385fe369790a5c657b8c320d4f19eff8cc0ea2677d3aaab9bf330a2f26b4064"
+    },
+    {
+      "path": "atlas/physical-v1/raster/2/6-3.webp",
+      "bytes": 7200,
+      "sha256": "b4da7dd7fc3fd83f04317d29dae6760b326a76e617bf17d39b31fc0c912509fc"
+    },
+    {
+      "path": "atlas/physical-v1/raster/2/7-0.webp",
+      "bytes": 22902,
+      "sha256": "736e7b06fa34e7c1d86f6eaa2ab661dadad3952337b0d6a0e032451db022a2d3"
+    },
+    {
+      "path": "atlas/physical-v1/raster/2/7-1.webp",
+      "bytes": 19124,
+      "sha256": "2c73f93a976bfa766b8c6f007843015d505e6ec81eeee7e69d0b8d8deac4d1a6"
+    },
+    {
+      "path": "atlas/physical-v1/raster/2/7-2.webp",
+      "bytes": 23850,
+      "sha256": "7993b3d5f63de69907dd17d289076b03e20dd78fc080c676f84b8e66e0e758fa"
+    },
+    {
+      "path": "atlas/physical-v1/raster/2/7-3.webp",
+      "bytes": 12956,
+      "sha256": "5542e7531c19b36f7eca226f5944914e6ad8884142e8455411dd5d4dc15e5a70"
+    },
+    {
+      "path": "atlas/physical-v1/world.webp",
+      "bytes": 38356,
+      "sha256": "a6de1f2cc5dc9f80cbdbf7d8ce895e4f3dea23b8d601d381ad8dbde3d490784c"
+    },
+    {
+      "path": "atlas/political.json",
+      "bytes": 81586,
+      "sha256": "3108d35ac73aa7df6f3630fc6a235cd2fd5912e051fb9ed359a73dd86eddfe24"
+    },
+    {
+      "path": "geography/natural-earth-5.1.1/countries/DEU.geojson",
+      "bytes": 64784,
+      "sha256": "d2213434afd2403cf19112e51609e794c37099ecbb4840dcd8f38e856da4d87d"
+    },
+    {
+      "path": "geography/natural-earth-5.1.1/countries/FRA.geojson",
+      "bytes": 99820,
+      "sha256": "a08319db794c9b0e02706e5c5cf01339a6e40fbb1be0a9b78d785f1a1ea4aea0"
+    },
+    {
+      "path": "geography/natural-earth-5.1.1/countries/GBR.geojson",
+      "bytes": 154979,
+      "sha256": "b6a2269e43f82c396e363452b4e66945459bb27a2678a6fa8dc7fb2fd62af6b3"
+    },
+    {
+      "path": "geography/natural-earth-5.1.1/countries/ITA.geojson",
+      "bytes": 72201,
+      "sha256": "06031c69d203fa22d87952364e04949924b05e5b7bddc0d94263480d09191f77"
+    },
+    {
+      "path": "geography/natural-earth-5.1.1/countries/POL.geojson",
+      "bytes": 29116,
+      "sha256": "543d778b9608d05a5f63d88a1277e795141774e5df27558b2ef864a65ad31fcb"
+    },
+    {
+      "path": "geography/natural-earth-5.1.1/countries/TUR.geojson",
+      "bytes": 79406,
+      "sha256": "0cf3d86baa1e9122177ee61dcc0313ec0c4fb60cfad77a406afd6f6685fdc174"
+    },
+    {
+      "path": "geography/natural-earth-5.1.1/countries.json",
+      "bytes": 440943,
+      "sha256": "6125d1e19e3475e82371c5c57aeb425e87f4abff4be92e2bbec9e90780312582"
+    },
+    {
+      "path": "geography/natural-earth-5.1.1/manifest.json",
+      "bytes": 1704,
+      "sha256": "35c81bfd01a8d57feaaba54c9064e502ae13782d74e0775502252db6dd518376"
+    },
+    {
+      "path": "geography/natural-earth-5.1.1/overview-110m.geojson",
+      "bytes": 259773,
+      "sha256": "65888bd2f8e8f42b3222253c37a1c7e1e38cd715d01d6ed80f3c5cff7b534bd7"
+    },
+    {
+      "path": "geography/natural-earth-5.1.1/overview-50m.geojson",
+      "bytes": 2276382,
+      "sha256": "0079bb3f56df0133a2fb3e7d06a494db14dac22e7f46bb5ed2efc3356f1181e8"
+    },
+    {
+      "path": "geography/natural-earth-5.1.1/regions/DEU-000.geojson",
+      "bytes": 253875,
+      "sha256": "e2ef14ad18768cc4f422f3a23effd7938819e5539b9ad54ca408818fd9662fc0"
+    },
+    {
+      "path": "geography/natural-earth-5.1.1/regions/DEU-001.geojson",
+      "bytes": 56608,
+      "sha256": "3b3987e5ee3365a71aae0def5658cf738225306bc9f8d2027a3cc20f168aa3ae"
+    },
+    {
+      "path": "geography/natural-earth-5.1.1/regions/DEU.index.json",
+      "bytes": 11825,
+      "sha256": "5a95fc0d9569408e008fa3ea3e694a0f788159c7df683052ab6d38cadb011836"
+    },
+    {
+      "path": "geography/natural-earth-5.1.1/regions/FRA-000.geojson",
+      "bytes": 260086,
+      "sha256": "4a29def9f3413fe16d5243595b7a35bbd84a3acfd3a62e1938bc3d8e2372d98d"
+    },
+    {
+      "path": "geography/natural-earth-5.1.1/regions/FRA-001.geojson",
+      "bytes": 236024,
+      "sha256": "fb0e9413ec286ec9bdea7196819cb41e426a0114f32db36e1a0a7d69660a0c02"
+    },
+    {
+      "path": "geography/natural-earth-5.1.1/regions/FRA.index.json",
+      "bytes": 79057,
+      "sha256": "7e58c45d8c8797cf4e5b4065f57fe80a74d021ced3789181c848a764a6357559"
+    },
+    {
+      "path": "geography/natural-earth-5.1.1/regions/GBR-000.geojson",
+      "bytes": 261636,
+      "sha256": "8d6c224485e791d938e9d6c2ec9621e915d412f03d1ef174df6b0bbd081c11e6"
+    },
+    {
+      "path": "geography/natural-earth-5.1.1/regions/GBR-001.geojson",
+      "bytes": 210307,
+      "sha256": "4187d8810bfac7e6f4b254e824ed94d274eea82792387c657fb4b6610fceb28a"
+    },
+    {
+      "path": "geography/natural-earth-5.1.1/regions/GBR.index.json",
+      "bytes": 181655,
+      "sha256": "a88ea06b83e0416bcf310e8bdc02a2a916b7a75edb89f7021f11af61abef0c85"
+    },
+    {
+      "path": "geography/natural-earth-5.1.1/regions/ITA-000.geojson",
+      "bytes": 259975,
+      "sha256": "c7215304bf378ea97a7f90cdc4a611e5883cc85461cdd68f04f4dabb2ff98236"
+    },
+    {
+      "path": "geography/natural-earth-5.1.1/regions/ITA-001.geojson",
+      "bytes": 171825,
+      "sha256": "359a7aae964eeaf7d26a95a16999f7b22e6843527dcfcfeffb36bb279bb0ffcb"
+    },
+    {
+      "path": "geography/natural-earth-5.1.1/regions/ITA.index.json",
+      "bytes": 83565,
+      "sha256": "ff35464ea4abdfcbcdd12d616d49d32ff7d4dd56530a68f1dc4e2eb9152595f5"
+    },
+    {
+      "path": "geography/natural-earth-5.1.1/regions/POL-000.geojson",
+      "bytes": 77481,
+      "sha256": "57e548af4a515a77353cdb5881ab9461fdb9efe792db75d2131fed896eaa9eba"
+    },
+    {
+      "path": "geography/natural-earth-5.1.1/regions/POL.index.json",
+      "bytes": 12407,
+      "sha256": "be51f977096469ea0fe935276a6bd769aea1757151a1ddc3fedee7b75bc7b886"
+    },
+    {
+      "path": "geography/natural-earth-5.1.1/regions/TUR-000.geojson",
+      "bytes": 225839,
+      "sha256": "89be9fa6b4f97178cb2ddf8a225f3ef47615988a6019a2da18214b07e84efdfb"
+    },
+    {
+      "path": "geography/natural-earth-5.1.1/regions/TUR.index.json",
+      "bytes": 58894,
+      "sha256": "560f5edc70dc12bc478cda670f9b33c22588d1f4f025e2da6cd7e91a07c4870a"
+    }
+  ]
+}

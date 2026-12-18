@@ -1,0 +1,157 @@
+{
+  "chromium": "141.0.7390.0",
+  "platform": "linux",
+  "arch": "x64",
+  "node": "v24.24.0",
+  "runs": [
+    {
+      "id": "1366x768",
+      "quality": "high",
+      "errors": [],
+      "home": {
+        "horizontalOverflow": 0,
+        "verticalOverflow": 0,
+        "canvases": [
+          [
+            1366,
+            768
+          ],
+          [
+            1366,
+            768
+          ]
+        ]
+      },
+      "fcpMs": 728,
+      "globe": {
+        "mode": "0",
+        "zoom": "1.0200",
+        "lon": "12.0000",
+        "lat": "25.0000"
+      },
+      "rotation": {
+        "durationMs": 2039.8,
+        "moves": 36,
+        "intervals": 52,
+        "medianMs": 37.9,
+        "p95Ms": 83.9,
+        "worstMs": 234.6,
+        "over50ms": 18,
+        "rafPerSecond": 25.5,
+        "intervalsWithDraws": 36,
+        "drawnIntervalsPerSecond": 17.6,
+        "glCalls": 36,
+        "contexts": [
+          {
+            "draws": 45,
+            "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+          }
+        ]
+      },
+      "world": {
+        "horizontalOverflow": 0,
+        "verticalOverflow": 0,
+        "canvases": [
+          [
+            1366,
+            768
+          ],
+          [
+            1366,
+            768
+          ]
+        ]
+      },
+      "initial": {
+        "mode": "0",
+        "zoom": "6.8136",
+        "lon": "-43.0000",
+        "lat": "34.0000"
+      },
+      "idleDrawsIn500ms": 0,
+      "drag": {
+        "durationMs": 6479.4,
+        "moves": 72,
+        "intervals": 113,
+        "medianMs": 60.8,
+        "p95Ms": 125.7,
+        "worstMs": 166.8,
+        "over50ms": 61,
+        "rafPerSecond": 17.4,
+        "intervalsWithDraws": 72,
+        "drawnIntervalsPerSecond": 11.1,
+        "glCalls": 72,
+        "contexts": [
+          {
+            "draws": 135,
+            "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+          }
+        ]
+      },
+      "rotated": {
+        "mode": "0",
+        "zoom": "6.8136",
+        "lon": "-49.4463",
+        "lat": "34.0000"
+      },
+      "wheelDraws": 2,
+      "zoomed": {
+        "mode": "0",
+        "zoom": "11.8216",
+        "lon": "-50.1357",
+        "lat": "34.0552"
+      },
+      "layers": [
+        "0",
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6",
+        "7",
+        "8",
+        "9"
+      ],
+      "sections": {
+        "politics": [
+          0,
+          0
+        ],
+        "economy": [
+          0,
+          0
+        ],
+        "diplomacy": [
+          0,
+          0
+        ],
+        "military": [
+          0,
+          0
+        ],
+        "logistics": [
+          0,
+          0
+        ],
+        "research": [
+          0,
+          0
+        ],
+        "world": [
+          0,
+          0
+        ]
+      },
+      "week": {
+        "before": "1",
+        "after": "2",
+        "commitMs": 94.6,
+        "totalMs": 103.2
+      },
+      "resumedWeek": "2",
+      "uniqueAssetBytes": 5026149,
+      "loadedBytesSha256": "c5bdbffcdc6757b576e4ef803f457b1b5cc2eefd4cd0c9a60a7c051bade88e7f"
+    }
+  ]
+}

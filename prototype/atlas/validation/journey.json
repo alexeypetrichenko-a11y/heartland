@@ -1,0 +1,59 @@
+{
+  "chromium": "141.0.7390.0",
+  "runs": [
+    {
+      "id": "1366x768",
+      "errors": [],
+      "checks": [
+        "WebGL disabled, France > Paris > campaign as Belora",
+        "Map click and Shift+click, two-territory watchlist, sort, four gauges, five demands, three isolated previews",
+        "F5 group exercise, ineligible group rejected, demonstration draft does not reach pending orders",
+        "Economic sort, filter, filtered CSV, sector detail, validation and decimal-comma budget draft",
+        "S1 to S2, one fiscal and one diplomatic order resolved together, public message visible",
+        "4x, space play and pause, S3 vs S1, journal filters and crisis link, watchlist retained, session resumed",
+        "Campaign orders, real engine critical notification, automatic pause, badge read/unread, deep link to territory"
+      ],
+      "districts": 101,
+      "sectors": 10,
+      "csv": "heartland-production-total-belora-s1.csv",
+      "noticesAtS3": 0,
+      "critical": "Occupation · Reed Coast"
+    },
+    {
+      "id": "1920x1080",
+      "errors": [],
+      "checks": [
+        "WebGL disabled, France > Paris > campaign as Belora",
+        "Map click and Shift+click, two-territory watchlist, sort, four gauges, five demands, three isolated previews",
+        "F5 group exercise, ineligible group rejected, demonstration draft does not reach pending orders",
+        "Economic sort, filter, filtered CSV, sector detail, validation and decimal-comma budget draft",
+        "S1 to S2, one fiscal and one diplomatic order resolved together, public message visible",
+        "4x, space play and pause, S3 vs S1, journal filters and crisis link, watchlist retained, session resumed",
+        "Campaign orders, real engine critical notification, automatic pause, badge read/unread, deep link to territory"
+      ],
+      "districts": 101,
+      "sectors": 10,
+      "csv": "heartland-production-total-belora-s1.csv",
+      "noticesAtS3": 0,
+      "critical": "Occupation · Reed Coast"
+    },
+    {
+      "id": "2560x1440",
+      "errors": [],
+      "checks": [
+        "WebGL disabled, France > Paris > campaign as Belora",
+        "Map click and Shift+click, two-territory watchlist, sort, four gauges, five demands, three isolated previews",
+        "F5 group exercise, ineligible group rejected, demonstration draft does not reach pending orders",
+        "Economic sort, filter, filtered CSV, sector detail, validation and decimal-comma budget draft",
+        "S1 to S2, one fiscal and one diplomatic order resolved together, public message visible",
+        "4x, space play and pause, S3 vs S1, journal filters and crisis link, watchlist retained, session resumed",
+        "Campaign orders, real engine critical notification, automatic pause, badge read/unread, deep link to territory"
+      ],
+      "districts": 101,
+      "sectors": 10,
+      "csv": "heartland-production-total-belora-s1.csv",
+      "noticesAtS3": 0,
+      "critical": "Occupation · Reed Coast"
+    }
+  ]
+}
