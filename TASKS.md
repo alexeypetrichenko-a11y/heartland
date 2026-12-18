@@ -4,14 +4,21 @@
 
 Use the [J0–J6 delivery and acceptance table](docs/vision/ROADMAP-2.0.md). The [J0.2 contracts](docs/vision/J0-CONTRATS-J1.md) include the approved J1 gameplay decisions. The owner closed [J0.2 #59](https://github.com/alexeypetrichenko-a11y/heartland/issues/59) after merging #69 on main at `d052095e43e9ad0c401ceefc07500deb990aa027` and explicitly authorized **J1-A only** on 16 December 2026. This decision supersedes the pending status in the [J0 record](docs/vision/J0-CLOTURE.md). Follow [J1 #60](https://github.com/alexeypetrichenko-a11y/heartland/issues/60), the [seven lots](docs/vision/J1-PLAN.md) and [determinism cases](docs/vision/J1-DETERMINISME.md). The [UI/UX and 3D prototype](docs/vision/UI-UX-2.0-3D.md) proceeds separately. Infrastructure and the disabled mission queue do not control product approval. Earlier priorities below describe the legacy project.
 
-### J1-C · R1 qualification only
+### J1-C · R2 only
+
+The owner validated R1 and merged [#73](https://github.com/alexeypetrichenko-a11y/heartland/pull/73). Review [R2](src/game/r2Settlement.ts) and its [tests](src/game/r2Settlement.test.ts) on `task/j1-c-r2-settlement` from `e595c70775f8ffc4f8dcb4c10cdb03ea445aca31`. Keep [#60](https://github.com/alexeypetrichenko-a11y/heartland/issues/60) open.
+
+- Verify [R2](docs/vision/J1-DETERMINISME.md#b-et-c--ordres-et-règlement) against the financial example. Order 10, fund 8 and deliver 6 at 2 M each. Pay 12 M once. Track P/V cash 85/0 → 73/12 M and available units 0/10 → 0/4 with 6 in transit → 6/4. Both week counters advance from 1 to 2 on D7.
+- Reject any inconsistent batch before publication. Test missing and duplicate receipts, identities, units, prices, quantities, funding, week, counterparties and amounts 0, 11 and 13 M. Check that retries return the original receipt and conflicts preserve it.
+- Recheck interruptions, technical failure, five speeds and catch-up. Preserve all 341 tests and verify the four Windows logs on the exact draft head. Stop for independent review and the owner's decision. No R3, J1-D, production integration or merge.
+
+### Previous R1 acceptance checklist
 
 The owner validated J1-A and J1-B after the [#71](https://github.com/alexeypetrichenko-a11y/heartland/pull/71) review and confirmed the independent favorable financial opinion on [#72](https://github.com/alexeypetrichenko-a11y/heartland/pull/72). The R1 base is `d7be3ee111d76a437ef6d5a244f79488dfff548f`. Keep [#60](https://github.com/alexeypetrichenko-a11y/heartland/issues/60) open.
 
-- Review [R1](src/game/r1Settlement.ts) on the exact draft head. Check the original two files, the native test counts and the four Windows logs. Preserve all 25 J1-A, 31 J1-B and eight original R1 tests.
+- Keep the [R1](src/game/r1Settlement.ts) baseline of 25 J1-A, 31 J1-B and 14 R1 tests, including the eight originals.
 - Recheck the D7 and D14 read failures, rollback before confirmation, refusal of a movement, stale tokens and repeated acknowledgements. Compare each day's state and SHA-256 at all five speeds. A refusal must leave the unit in place and the day must still count.
 - Verify the [financial example](docs/vision/J0-REVUE-FINANCIERE.md) with 37 U outside civil flows, 70 U then 140 U, 210 U cumulative and the next rate effective from D8. The 15% and denied-rate cases must yield 175 U and 140 U cumulative.
-- Stop at the draft PR. Independent review and the owner's decision are pending. No R2, R3, J1-D, production integration or merge is authorized.
 
 ### Previous J1-B acceptance checklist
 
@@ -24,7 +31,7 @@ The owner merged [#70](https://github.com/alexeypetrichenko-a11y/heartland/pull/
 
 ### Six financial review items covered by #72
 
-Keep [Claude’s original review of #69](https://github.com/alexeypetrichenko-a11y/heartland/pull/69#issuecomment-7785381137) and the [reviewed documentation](https://github.com/alexeypetrichenko-a11y/heartland/commit/38b2232caece3377040f0cfef78a63b448579c2e) with the J0.2 evidence. The examples below remain reference checks. Only R1 is in scope.
+Keep [Claude’s original review of #69](https://github.com/alexeypetrichenko-a11y/heartland/pull/69#issuecomment-7785381137) and the [reviewed documentation](https://github.com/alexeypetrichenko-a11y/heartland/commit/38b2232caece3377040f0cfef78a63b448579c2e) with the J0.2 evidence. The examples below remain reference checks. Only R2 is currently in scope.
 
 1. Quantify the D7 independence case and distinguish opening from closing for provincial flows and tax changes.
 2. Classify the G2 asset transfer outside the budget balance and distinguish consolidation changes in debt and interest.
