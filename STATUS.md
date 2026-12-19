@@ -1,8 +1,18 @@
 # Heartland — Implementation Status
 
-## Heartland 2.0 · J1-C R1 validated, R2 only
+## Heartland 2.0 · J1-C R3-A and R3-B in review
 
 The owner confirmed approval of J1-A and J1-B. [#71](https://github.com/alexeypetrichenko-a11y/heartland/pull/71) and [#72](https://github.com/alexeypetrichenko-a11y/heartland/pull/72) have merged. The owner reported a favorable independent opinion on the six financial items for the [documentary revision](https://github.com/alexeypetrichenko-a11y/heartland/commit/38b2232caece3377040f0cfef78a63b448579c2e). The owner validated R1 and merged [#73](https://github.com/alexeypetrichenko-a11y/heartland/pull/73) at `e595c70775f8ffc4f8dcb4c10cdb03ea445aca31`. The [R1 Windows run](https://github.com/alexeypetrichenko-a11y/heartland/actions/runs/50163018987) preserves the 341-test baseline.
+
+### J1-C R3 · Provincial control, succession and continuity of mandates
+
+[PR #74](https://github.com/alexeypetrichenko-a11y/heartland/pull/74) merged R2 at `1e810c06df4089d94f74401638718c91ba557427`. The owner confirmed a favorable independent financial review with all reservations cleared and authorized the R3 draft and its four automatic Windows checks. [Mission #60](https://github.com/alexeypetrichenko-a11y/heartland/issues/60) stays open. The qualified four-file patch has SHA-256 `e91984cce96cbd171bdd882d574567609955a8b66c27757943b33bf1c243fdf5`.
+
+- **[R3-A](src/game/r3Estate.ts)** reconciles claims and debts in both directions and checks the physical inventory at succession. The standard G2 transfer of 60 U leaves P/A/B cash at 85/35/30 U and net assets at 17/155/30 U. Assets, debt and net assets total 312/110/202 U across all three parties, 167/120/47 U for P+B and 175/20/155 U for A. The 30 U owed by P to A becomes external to P+B. No borrowing or budget payment occurs at succession.
+- **[R3-B](src/game/r3Settlement.ts)** assigns the 14 weekly facts to the authorities in control on their dates. With Nord changing at D3 and Sud at D6, independence at D7 yields 120/60/30 U for P, the provisional authority and A. Independence at D8 leaves D7 at 120/90/0 U. Resolution without independence at D7 or D8 gives 150/60/0 or 120/90/0 U respectively, with no transfer of title or final loss.
+- **Recovery** preserves the complete J1-B admission journal. A post-succession request made during interruption retains its `closed` refusal across replay. A new explicit request with a distinct ID can move M3 once at the next open day. Its movement leaves the succession receipt unchanged.
+
+Native Node 24 qualification passed 424 tests, including the 353-test R2 baseline, [30 R3-A tests](src/game/r3Estate.test.ts) and [41 R3-B tests](src/game/r3Settlement.test.ts). All 3,600 daily comparisons at five speeds passed and all 180 reference hashes matched. Economy passed 241 regular and three long tests. MIL-00R passed ten scenarios over 540 weeks. The production build passed. Recovery covers this isolated two-week fixture in memory. The PR checks and the owner's merge decision remain separate.
 
 ### J1-C R2 · Payments, deliveries and receipts
 
@@ -12,7 +22,7 @@ The [R2 fixture](src/game/r2Settlement.ts) uses one private R1 run for the clock
 
 The fixture prepares a private candidate and acknowledges settlement only with day confirmation. If the call fails it checks the R1 cursor. An unconfirmed attempt releases D7 for retry. A lost reply after confirmation retains the prepared ledger and its immutable receipt. An identical retry returns the receipt even in a later week. Changed contents under the same identity produce a conflict. Recovery covers this in-memory run only.
 
-The [12 R2 tests](src/game/r2Settlement.test.ts) cover invalid batches, both sides of confirmation and 30 runs across five speeds through D14. The native suite passed 353 tests, including the 341 baseline tests. Independent review and the owner's decision remain pending.
+The [12 R2 tests](src/game/r2Settlement.test.ts) cover invalid batches, both sides of confirmation and 30 runs across five speeds through D14. The native suite passed 353 tests, including the 341 baseline tests. The [R2 Windows run](https://github.com/alexeypetrichenko-a11y/heartland/actions/runs/50403722903) covered all four checks before the merge.
 
 ### J1-C R1 · Daily movement and weekly settlement
 
@@ -37,7 +47,7 @@ The [authority](src/game/orderAuthority.ts) accepts two synthetic actions, a mov
 - During catch-up, each closed day checks the revision in force when its inputs closed. Even a condition that already fixed D7 can lose visibility on D1. A paused edit or cancellation can still be admitted for future days. Its acknowledgement records admission only. A refusal on an earlier day takes precedence for the affected targets, and the authority retires closed revisions only after confirmation.
 - J1-A day tokens gate publication. Only a confirmed attempt can publish synthetic receipts. Aborting or interrupting an attempt discards its provisional balances, mandates and checks while retaining the previous orders and the clock credit. A terminal refusal stays final. The [O1–O5 tests](src/game/orderAuthority.test.ts) exercise both daily and weekly boundaries, including nonzero weekly phase, pauses, backlog and recovery.
 
-Run `node --experimental-strip-types --test src/game/campaignClock.test.ts src/game/orderAuthority.test.ts src/game/r1Settlement.test.ts src/game/r2Settlement.test.ts` or `npm test`. See the [J1-B Windows results](https://github.com/alexeypetrichenko-a11y/heartland/actions/runs/50150263214) for the accepted baseline. State and replay protection are in memory for one authority. R3 and J1-D onward remain unauthorized.
+Run `node --experimental-strip-types --test src/game/campaignClock.test.ts src/game/orderAuthority.test.ts src/game/r1Settlement.test.ts src/game/r2Settlement.test.ts src/game/r3Estate.test.ts src/game/r3Settlement.test.ts` or `npm test`. See the [J1-B Windows results](https://github.com/alexeypetrichenko-a11y/heartland/actions/runs/50150263214) for the accepted baseline. State and replay protection are in memory for one authority. J1-D, J2 and production integration remain outside the authorization.
 
 The isolated [3D prototype](https://github.com/alexeypetrichenko-a11y/heartland/pull/66) has a [separate review track](docs/vision/UI-UX-2.0-3D.md). The mission queue and branch rules are proposals only. No autonomous execution is authorized.
 
