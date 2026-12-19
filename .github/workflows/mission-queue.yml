@@ -1,0 +1,52 @@
+name: Heartland mission queue
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '23 * * * *'
+  issues:
+    types: [opened, edited, reopened, closed]
+  issue_comment:
+    types: [created, edited, deleted]
+
+permissions:
+  contents: read
+  issues: read
+  pull-requests: read
+
+jobs:
+  inspect:
+    concurrency:
+      group: heartland-mission-snapshot
+      cancel-in-progress: false
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'workflow_dispatch' ||
+       (vars.HEARTLAND_QUEUE_ENABLED == 'true' && vars.HEARTLAND_ACTIVATED_AT != '' &&
+        github.event.repository.visibility == 'public' &&
+        vars.HEARTLAND_APPROVERS != '' && vars.HEARTLAND_WORKER != '' &&
+        (github.event_name == 'push' || github.event_name == 'schedule' ||
+         (!github.event.issue.pull_request &&
+          startsWith(github.event.issue.title, '[Mission] ') &&
+          (github.event_name == 'issues' || startsWith(github.event.comment.body, '/heartland '))))))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Summarise missions on main
+        env:
+          MODE: ${{ (github.event_name == 'schedule' || github.event_name == 'push') && '--wake' || '--summary' }}
+          GITHUB_TOKEN: ${{ github.token }}
+          HEARTLAND_QUEUE_ENABLED: ${{ vars.HEARTLAND_QUEUE_ENABLED }}
+          HEARTLAND_ACTIVATED_AT: ${{ vars.HEARTLAND_ACTIVATED_AT }}
+          HEARTLAND_APPROVERS: ${{ vars.HEARTLAND_APPROVERS }}
+          HEARTLAND_WORKER: ${{ vars.HEARTLAND_WORKER }}
+        run: node scripts/heartland/snapshot.mjs "$MODE" >> "$GITHUB_STEP_SUMMARY"
