@@ -1,6 +1,20 @@
 # Heartland — Implementation Status
 
-## Heartland 2.0 · J1-C R3-A and R3-B in review
+## Heartland 2.0 · J1-D1 in review
+
+[PR #75](https://github.com/alexeypetrichenko-a11y/heartland/pull/75) merged J1-C R3-A and R3-B into main at `7ac78c22b503e9ffc01091f2eff693ba37780200`. The [R3 Windows run](https://github.com/alexeypetrichenko-a11y/heartland/actions/runs/50538863110) passed all four checks on `a832258ab6c5f9cc5396f6328ec5ae6db6bb802e`. The owner confirmed a favorable independent J1-D1 review and clearance of both reservations. The current authorization covers the draft PR and four automatic Windows checks for [S1 and S2](docs/vision/J1-DETERMINISME.md#d-et-e--sauvegardes-votes-et-interruptions). [Mission #60](https://github.com/alexeypetrichenko-a11y/heartland/issues/60) stays open.
+
+### J1-D1 · Durable saves, catalogue rotation and atomic writes
+
+- **[Campaign](src/game/d1Campaign.ts).** The isolated 43-day fixture reconstructs each saved point and receipt from the original scenario, branch history and manual request dates. After six closes, the automatic catalogue holds D14, D21, D28, D35 and D42. D10 remains a separate manual save with three unsettled facts. The D43 recovery point has six receipts and 770 U of settled civil income, excluding the 37 U opening history.
+- **[Restore and retry](src/game/d1Catalogue.test.ts).** Each manual or automatic point can start a paused branch without changing the source. After a lost D10 acknowledgement, the same request returns the existing branch with its original receipt, including after the branch advances. A different request cannot overwrite it.
+- **[Disk storage](src/game/d1Disk.ts).** The [store contract](src/game/d1Storage.ts) stages a separate image for readback and validation. SQLite commits the catalogue, journal and recovery point together. [Process tests](src/game/d1Disk.test.ts) kill the [writer](src/game/d1CrashWorker.ts) and launch a fresh reader against the same temporary database. Four pre-commit interruptions retain D41 and D7. The two post-commit cases recover D42 and its receipt.
+
+The qualified seven-file patch has SHA-256 `40a8f1eb9184b109bc9f6bb2af93463b72a0c7f02b19f61d4048a366562ce3a7`. Native Linux qualification under Node 24.22.1 passed 448 tests on each of two clean copies, including the 424 R3 baseline tests, [ten original D1 tests](src/game/d1Campaign.test.ts) and 14 new cases. All 220 daily observations at five speeds matched the 44 reference hashes. Each run covered 30 D42 cuts and five D10 fork acknowledgement losses. TypeScript, economy (241 regular and three long tests), MIL-00R (540 weeks) and the ordinary build passed.
+
+Run `npm test` with Node 24 and its built-in `node:sqlite`. The fixture uses disposable databases only. The results cover process termination. Power loss, production save integration, J1-D2 and J1-D3 remain outside this work. Existing save readers are unchanged.
+
+### J1-C · Accepted baseline
 
 The owner confirmed approval of J1-A and J1-B. [#71](https://github.com/alexeypetrichenko-a11y/heartland/pull/71) and [#72](https://github.com/alexeypetrichenko-a11y/heartland/pull/72) have merged. The owner reported a favorable independent opinion on the six financial items for the [documentary revision](https://github.com/alexeypetrichenko-a11y/heartland/commit/38b2232caece3377040f0cfef78a63b448579c2e). The owner validated R1 and merged [#73](https://github.com/alexeypetrichenko-a11y/heartland/pull/73) at `e595c70775f8ffc4f8dcb4c10cdb03ea445aca31`. The [R1 Windows run](https://github.com/alexeypetrichenko-a11y/heartland/actions/runs/50163018987) preserves the 341-test baseline.
 
@@ -12,7 +26,7 @@ The owner confirmed approval of J1-A and J1-B. [#71](https://github.com/alexeype
 - **[R3-B](src/game/r3Settlement.ts)** assigns the 14 weekly facts to the authorities in control on their dates. With Nord changing at D3 and Sud at D6, independence at D7 yields 120/60/30 U for P, the provisional authority and A. Independence at D8 leaves D7 at 120/90/0 U. Resolution without independence at D7 or D8 gives 150/60/0 or 120/90/0 U respectively, with no transfer of title or final loss.
 - **Recovery** preserves the complete J1-B admission journal. A post-succession request made during interruption retains its `closed` refusal across replay. A new explicit request with a distinct ID can move M3 once at the next open day. Its movement leaves the succession receipt unchanged.
 
-Native Node 24 qualification passed 424 tests, including the 353-test R2 baseline, [30 R3-A tests](src/game/r3Estate.test.ts) and [41 R3-B tests](src/game/r3Settlement.test.ts). All 3,600 daily comparisons at five speeds passed and all 180 reference hashes matched. Economy passed 241 regular and three long tests. MIL-00R passed ten scenarios over 540 weeks. The production build passed. Recovery covers this isolated two-week fixture in memory. The PR checks and the owner's merge decision remain separate.
+Native Node 24 qualification passed 424 tests, including the 353-test R2 baseline, [30 R3-A tests](src/game/r3Estate.test.ts) and [41 R3-B tests](src/game/r3Settlement.test.ts). All 3,600 daily comparisons at five speeds passed and all 180 reference hashes matched. Economy passed 241 regular and three long tests. MIL-00R passed ten scenarios over 540 weeks. The production build passed. Recovery covers this isolated two-week fixture in memory. PR #75 has merged.
 
 ### J1-C R2 · Payments, deliveries and receipts
 
@@ -47,7 +61,7 @@ The [authority](src/game/orderAuthority.ts) accepts two synthetic actions, a mov
 - During catch-up, each closed day checks the revision in force when its inputs closed. Even a condition that already fixed D7 can lose visibility on D1. A paused edit or cancellation can still be admitted for future days. Its acknowledgement records admission only. A refusal on an earlier day takes precedence for the affected targets, and the authority retires closed revisions only after confirmation.
 - J1-A day tokens gate publication. Only a confirmed attempt can publish synthetic receipts. Aborting or interrupting an attempt discards its provisional balances, mandates and checks while retaining the previous orders and the clock credit. A terminal refusal stays final. The [O1–O5 tests](src/game/orderAuthority.test.ts) exercise both daily and weekly boundaries, including nonzero weekly phase, pauses, backlog and recovery.
 
-Run `node --experimental-strip-types --test src/game/campaignClock.test.ts src/game/orderAuthority.test.ts src/game/r1Settlement.test.ts src/game/r2Settlement.test.ts src/game/r3Estate.test.ts src/game/r3Settlement.test.ts` or `npm test`. See the [J1-B Windows results](https://github.com/alexeypetrichenko-a11y/heartland/actions/runs/50150263214) for the accepted baseline. State and replay protection are in memory for one authority. J1-D, J2 and production integration remain outside the authorization.
+Run `node --experimental-strip-types --test src/game/campaignClock.test.ts src/game/orderAuthority.test.ts src/game/r1Settlement.test.ts src/game/r2Settlement.test.ts src/game/r3Estate.test.ts src/game/r3Settlement.test.ts` or `npm test`. See the [J1-B Windows results](https://github.com/alexeypetrichenko-a11y/heartland/actions/runs/50150263214) for the accepted baseline. J1-B keeps state and replay protection in memory for one authority. J1-D1 exercises storage separately.
 
 The isolated [3D prototype](https://github.com/alexeypetrichenko-a11y/heartland/pull/66) has a [separate review track](docs/vision/UI-UX-2.0-3D.md). The mission queue and branch rules are proposals only. No autonomous execution is authorized.
 
