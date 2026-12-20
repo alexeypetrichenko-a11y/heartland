@@ -4,14 +4,23 @@
 
 Use the [J0–J6 delivery and acceptance table](docs/vision/ROADMAP-2.0.md). The [J0.2 contracts](docs/vision/J0-CONTRATS-J1.md) include the approved J1 gameplay decisions. The owner closed [J0.2 #59](https://github.com/alexeypetrichenko-a11y/heartland/issues/59) after merging #69 on main at `d052095e43e9ad0c401ceefc07500deb990aa027` and explicitly authorized **J1-A only** on 16 December 2026. This decision supersedes the pending status in the [J0 record](docs/vision/J0-CLOTURE.md). Follow [J1 #60](https://github.com/alexeypetrichenko-a11y/heartland/issues/60), the [seven lots](docs/vision/J1-PLAN.md) and [determinism cases](docs/vision/J1-DETERMINISME.md). The [UI/UX and 3D prototype](docs/vision/UI-UX-2.0-3D.md) proceeds separately. Infrastructure and the disabled mission queue do not control product approval. Earlier priorities below describe the legacy project.
 
-### J1-C · R3-A and R3-B draft review
+### J1-D1 · Draft review for S1 and S2
 
-The owner confirmed the independent financial review cleared all R3 reservations. The authorized publication uses `task/j1-c-r3-succession` from the [R2 merge](https://github.com/alexeypetrichenko-a11y/heartland/commit/1e810c06df4089d94f74401638718c91ba557427). Keep [#60](https://github.com/alexeypetrichenko-a11y/heartland/issues/60) open.
+[PR #75](https://github.com/alexeypetrichenko-a11y/heartland/pull/75) merged at `7ac78c22b503e9ffc01091f2eff693ba37780200`, the base for `task/j1-d1-durable-storage`. The owner confirmed both independent D1 review items are resolved. Keep [#60](https://github.com/alexeypetrichenko-a11y/heartland/issues/60) open.
+
+- Preserve the seven qualified files. Recheck all 448 tests, including the ten initial D1 tests, eight [catalogue regressions](src/game/d1Catalogue.test.ts) and six [disk tests](src/game/d1Disk.test.ts). No skipped or cancelled cases.
+- **S1.** Restore each slot into a paused branch. Keep D10, the five automatic saves from D14 through D42 and the D43 recovery point distinct. Reject inconsistent individual points. A repeated D10 fork request must retain its receipt and any subsequent progress.
+- **S2.** Verify built-in SQLite, actual writer termination and a fresh reader on Windows. At each speed check four cuts before D42 confirmation and two after it, plus one lost fork acknowledgement. Match all 35 restarts and the 220 daily observations to the native evidence.
+- Check the tested SHA in all four [Windows logs](docs/windows-validation.md). Record the results on #60 and stop. Report any failure before editing the qualified files. No merge, production integration, J1-D2 or J1-D3.
+
+### Previous R3-A and R3-B acceptance checklist
+
+The owner confirmed the independent financial review cleared all R3 reservations. The R3 publication used `task/j1-c-r3-succession` from the [R2 merge](https://github.com/alexeypetrichenko-a11y/heartland/commit/1e810c06df4089d94f74401638718c91ba557427). Keep [#60](https://github.com/alexeypetrichenko-a11y/heartland/issues/60) open.
 
 - Preserve the four qualified files exactly. Check [R3-A](src/game/r3Estate.test.ts) against [F2–F4](docs/vision/J0-REVUE-FINANCIERE.md), including the closed inventory, both monetary choices, M3 before, at and after succession, and the original receipt on retry.
 - Check [R3-B](src/game/r3Settlement.test.ts) against F1 and F4. Distinguish D4 recovery (120/90 U) from Nord returning at D4 (160/50 U). Verify the D7 and D8 outcomes with and without independence. No contested territory incurs an automatic final loss.
 - Compare the full admission journal, refusals, orders and estate after interruption and checkpoint replay. Only a fresh explicit request may follow a refused instruction. Preserve the 418 original tests plus six regressions, 3,600 daily comparisons and 180 reference hashes.
-- Verify the four automatic Heartland Windows job logs against the same draft head and record the results on #60. Stop for the owner's decision. No merge, production integration, durable storage, J1-D or J2.
+- Retain the [four Windows results](https://github.com/alexeypetrichenko-a11y/heartland/actions/runs/50538863110) and the 424-test baseline from #75.
 
 ### Previous R2 acceptance checklist
 
@@ -40,7 +49,7 @@ The owner merged [#70](https://github.com/alexeypetrichenko-a11y/heartland/pull/
 
 ### Six financial review items covered by #72
 
-Keep [Claude’s original review of #69](https://github.com/alexeypetrichenko-a11y/heartland/pull/69#issuecomment-7785381137) and the [reviewed documentation](https://github.com/alexeypetrichenko-a11y/heartland/commit/38b2232caece3377040f0cfef78a63b448579c2e) with the J0.2 evidence. The examples below remain reference checks. The R3 review uses the provincial and succession examples below.
+Keep [Claude’s original review of #69](https://github.com/alexeypetrichenko-a11y/heartland/pull/69#issuecomment-7785381137) and the [reviewed documentation](https://github.com/alexeypetrichenko-a11y/heartland/commit/38b2232caece3377040f0cfef78a63b448579c2e) with the J0.2 evidence. The examples below remain reference checks. The R3 review covered the provincial and succession examples below.
 
 1. Quantify the D7 independence case and distinguish opening from closing for provincial flows and tax changes.
 2. Classify the G2 asset transfer outside the budget balance and distinguish consolidation changes in debt and interest.
