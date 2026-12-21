@@ -4,14 +4,27 @@
 
 Use the [J0–J6 delivery and acceptance table](docs/vision/ROADMAP-2.0.md). The [J0.2 contracts](docs/vision/J0-CONTRATS-J1.md) include the approved J1 gameplay decisions. The owner closed [J0.2 #59](https://github.com/alexeypetrichenko-a11y/heartland/issues/59) after merging #69 on main at `d052095e43e9ad0c401ceefc07500deb990aa027` and explicitly authorized **J1-A only** on 16 December 2026. This decision supersedes the pending status in the [J0 record](docs/vision/J0-CLOTURE.md). Follow [J1 #60](https://github.com/alexeypetrichenko-a11y/heartland/issues/60), the [seven lots](docs/vision/J1-PLAN.md) and [determinism cases](docs/vision/J1-DETERMINISME.md). The [UI/UX and 3D prototype](docs/vision/UI-UX-2.0-3D.md) proceeds separately. Infrastructure and the disabled mission queue do not control product approval. Earlier priorities below describe the legacy project.
 
-### J1-D1 · Draft review for S1 and S2
+### J1-D2 · Draft review for S3 and S4
+
+[PR #76](https://github.com/alexeypetrichenko-a11y/heartland/pull/76) merged at `c6bd10f48c131bbbdb74707e74264e99a86ef6b7`, the base for `task/j1-d2-resume-compatibility`. The owner confirmed a favorable independent review of both criteria and cleared the generation reuse finding for the single-owner fixture. Keep [#60](https://github.com/alexeypetrichenko-a11y/heartland/issues/60) open.
+
+- Preserve the six qualified files. Match the native baseline of 549 passing tests on both copies, including all 448 prior cases. Check for failures, skips and cancellations.
+- **S3.** Compare [recovery](src/game/d2Resume.test.ts) and [disk restarts](src/game/d2Disk.test.ts) at all five speeds. Match 75 references, 750 in-memory comparisons, 60 forced exits, 115 child processes and 825 daily comparisons on disk. Check [generation rejection](src/game/d2Generation.test.ts) after a second interruption without a new checkpoint. Preserve the journal, pending facts, receipts and clock fraction.
+- **S4.** Check [six valid reads and eleven rejections](src/game/d2Compatibility.test.ts), including seven original hashes before and after each trial. Preserve the readers and existing invariants.
+- Verify the exact tested SHA in each [Windows log](docs/windows-validation.md). Check game, economy, adapter and browser results. Record the evidence on #60, keep the PR in draft and stop for the owner’s decision. Diagnose any failure before editing the qualified files.
+
+### J1-D3 · Open, awaiting authorization
+
+[Criterion S5](docs/vision/J1-DETERMINISME.md#d-et-e--sauvegardes-votes-et-interruptions) remains open. On corruption of the latest point, identify and date the last verified state and announce the fallback. If two instances attempt to write the same generation, only one writer may confirm. The D2 process tests assume a single session owner and an intact generation record. No J1-D3, J1-E, J2 or production integration is authorized here.
+
+### Previous J1-D1 acceptance checklist for S1 and S2
 
 [PR #75](https://github.com/alexeypetrichenko-a11y/heartland/pull/75) merged at `7ac78c22b503e9ffc01091f2eff693ba37780200`, the base for `task/j1-d1-durable-storage`. The owner confirmed both independent D1 review items are resolved. Keep [#60](https://github.com/alexeypetrichenko-a11y/heartland/issues/60) open.
 
 - Preserve the seven qualified files. Recheck all 448 tests, including the ten initial D1 tests, eight [catalogue regressions](src/game/d1Catalogue.test.ts) and six [disk tests](src/game/d1Disk.test.ts). No skipped or cancelled cases.
 - **S1.** Restore each slot into a paused branch. Keep D10, the five automatic saves from D14 through D42 and the D43 recovery point distinct. Reject inconsistent individual points. A repeated D10 fork request must retain its receipt and any subsequent progress.
 - **S2.** Verify built-in SQLite, actual writer termination and a fresh reader on Windows. At each speed check four cuts before D42 confirmation and two after it, plus one lost fork acknowledgement. Match all 35 restarts and the 220 daily observations to the native evidence.
-- Check the tested SHA in all four [Windows logs](docs/windows-validation.md). Record the results on #60 and stop. Report any failure before editing the qualified files. No merge, production integration, J1-D2 or J1-D3.
+- Retain the [four D1 Windows results](https://github.com/alexeypetrichenko-a11y/heartland/actions/runs/50659955843) on `78334349374fe2f3963d12b0d2c5d4db3b4db0c4` and the [Windows validation guide](docs/windows-validation.md).
 
 ### Previous R3-A and R3-B acceptance checklist
 
