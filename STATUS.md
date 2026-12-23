@@ -1,8 +1,23 @@
 # Heartland — Implementation Status
 
-## Heartland 2.0 · J1-D1 in review
+## Heartland 2.0 · J1-D2 in draft review
 
-[PR #75](https://github.com/alexeypetrichenko-a11y/heartland/pull/75) merged J1-C R3-A and R3-B into main at `7ac78c22b503e9ffc01091f2eff693ba37780200`. The [R3 Windows run](https://github.com/alexeypetrichenko-a11y/heartland/actions/runs/50538863110) passed all four checks on `a832258ab6c5f9cc5396f6328ec5ae6db6bb802e`. The owner confirmed a favorable independent J1-D1 review and clearance of both reservations. The current authorization covers the draft PR and four automatic Windows checks for [S1 and S2](docs/vision/J1-DETERMINISME.md#d-et-e--sauvegardes-votes-et-interruptions). [Mission #60](https://github.com/alexeypetrichenko-a11y/heartland/issues/60) stays open.
+[PR #76](https://github.com/alexeypetrichenko-a11y/heartland/pull/76) merged J1-D1 into main at `c6bd10f48c131bbbdb74707e74264e99a86ef6b7`. All four [D1 Windows checks](https://github.com/alexeypetrichenko-a11y/heartland/actions/runs/50659955843) passed on `78334349374fe2f3963d12b0d2c5d4db3b4db0c4`. The owner confirmed a favorable independent review of [S3 and S4](docs/vision/J1-DETERMINISME.md#d-et-e--sauvegardes-votes-et-interruptions) and cleared the generation reuse finding within J1-D2. [Mission #60](https://github.com/alexeypetrichenko-a11y/heartland/issues/60) stays open. Authorization covers the draft PR and four automatic Windows checks only.
+
+### J1-D2 · Deterministic recovery and historical saves
+
+- **[S3 replay](src/game/d2Resume.ts).** The isolated D0–D14 scenario rebuilds active intervals and accepted inputs, verifies the full point and stops the clock. [Five speeds](src/game/d2Resume.test.ts) yielded 75 daily references and 750 matching state and clock comparisons across 50 interruptions. D7 and D14 settled 70 U and 140 U once each. The 37 U opening history stays separate.
+- **[Session generations](src/game/d2Generation.test.ts).** A second interruption before the next checkpoint could previously let a delayed cancellation enter the journal as a new decision. Recovery now reserves a new generation durably before returning the session. Reopening generation 2 from the generation 1 point fails. Generation 3 rejects the stale packet and admits a fresh instruction once.
+- **[SQLite restarts](src/game/d2Disk.test.ts).** The [worker](src/game/d2CrashWorker.ts) restarts from disposable D1 storage alone. Across five speeds, 50 single and five double interruptions used 115 child processes and 60 forced exits. All 825 daily comparisons matched. No offline catch-up or duplicate settlement occurred.
+- **[S4 compatibility](src/game/d2Compatibility.test.ts).** The existing readers accepted six cases covering V1, V2, V3, Europe and pre-ECON-07 SAVE-01. Eleven invalid cases returned the expected diagnostics. All seven original hashes matched before and after each case.
+
+Native Linux qualification under Node 24.22.1 passed 549 tests on each of two clean copies, including the 448 D1 baseline tests, 65 S3, 17 S4 and 19 additional regressions. TypeScript, 241 economy tests including four historical checks, three long tests, MIL-00R (10 scenarios over 540 weeks) and the ordinary build passed. The six-file patch has SHA-256 `129a4412f6a37c89106302fa7aa12657cec71b7d583fe9e99ce2a6fd295aa33f`.
+
+**Scope.** One session owner must retain the generation record alongside the recovery point and preserve each packet’s original generation. The fixture covers process termination on temporary storage. Production integration, power loss, rollback of the entire store and concurrent writers remain outside this qualification. J1-D3 (S5) remains open.
+
+### J1-D1 · Merged baseline
+
+[PR #75](https://github.com/alexeypetrichenko-a11y/heartland/pull/75) merged J1-C R3-A and R3-B into main at `7ac78c22b503e9ffc01091f2eff693ba37780200`. The [R3 Windows run](https://github.com/alexeypetrichenko-a11y/heartland/actions/runs/50538863110) passed all four checks on `a832258ab6c5f9cc5396f6328ec5ae6db6bb802e`. The owner confirmed a favorable independent J1-D1 review and clearance of both reservations. PR #76 covered [S1 and S2](docs/vision/J1-DETERMINISME.md#d-et-e--sauvegardes-votes-et-interruptions). [Mission #60](https://github.com/alexeypetrichenko-a11y/heartland/issues/60) stays open.
 
 ### J1-D1 · Durable saves, catalogue rotation and atomic writes
 
@@ -12,7 +27,7 @@
 
 The qualified seven-file patch has SHA-256 `40a8f1eb9184b109bc9f6bb2af93463b72a0c7f02b19f61d4048a366562ce3a7`. Native Linux qualification under Node 24.22.1 passed 448 tests on each of two clean copies, including the 424 R3 baseline tests, [ten original D1 tests](src/game/d1Campaign.test.ts) and 14 new cases. All 220 daily observations at five speeds matched the 44 reference hashes. Each run covered 30 D42 cuts and five D10 fork acknowledgement losses. TypeScript, economy (241 regular and three long tests), MIL-00R (540 weeks) and the ordinary build passed.
 
-Run `npm test` with Node 24 and its built-in `node:sqlite`. The fixture uses disposable databases only. The results cover process termination. Power loss, production save integration, J1-D2 and J1-D3 remain outside this work. Existing save readers are unchanged.
+Run `npm test` with Node 24 and its built-in `node:sqlite`. The fixture uses disposable databases only. The results cover process termination. The D1 tests cover neither power loss nor production save integration. Existing save readers are unchanged.
 
 ### J1-C · Accepted baseline
 
