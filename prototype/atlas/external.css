@@ -1,0 +1,215 @@
+.ext-panel {
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+  container-type: inline-size;
+}
+.ext-panel * {
+  box-sizing: border-box;
+}
+.ext-panel :is(button, select, summary) {
+  cursor: pointer;
+  font: inherit;
+  color: inherit;
+}
+.ext-panel button {
+  border: 0;
+  background: none;
+  padding: 0;
+  text-align: left;
+}
+.ext-panel :is(button, select, summary):focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: -2px;
+}
+.ext-panel :is(button:not(:disabled), summary):hover {
+  background: #ffffff0e;
+  color: var(--ink);
+}
+.ext-panel button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+.ext-panel :is(small, p) {
+  color: var(--muted);
+  font-size: 12.5px;
+  display: block;
+  overflow-wrap: anywhere;
+}
+.ext-panel p {
+  margin: 5px 0 12px;
+}
+.ext-panel :is(strong, b) {
+  font-weight: 600;
+}
+.ext-panel b {
+  white-space: nowrap;
+}
+.ext-panel .ext-plus {
+  color: var(--green);
+}
+.ext-panel .ext-minus {
+  color: var(--red);
+}
+.ext-panel .ext-line,
+.ext-panel .ext-row,
+.ext-panel .ext-links {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ext-panel .ext-line {
+  justify-content: space-between;
+  margin: 7px 0;
+  min-height: 22px;
+}
+.ext-panel .ext-line:first-child {
+  margin-top: 0;
+}
+.ext-panel .ext-row {
+  margin: 5px 0 11px;
+  gap: 6px;
+  align-items: stretch;
+}
+.ext-panel .ext-row :is(select, .ext-action) {
+  flex: 1;
+  min-width: 0;
+  border: 1px solid var(--line);
+  padding: 7px 6px;
+  background: var(--panel);
+  font-size: 13px;
+  border-radius: 5px;
+}
+.ext-panel .ext-action {
+  text-align: center;
+  font-weight: 550;
+  min-height: 35px;
+}
+.ext-panel .ext-links {
+  flex-wrap: wrap;
+}
+.ext-panel button.ext-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  flex: none;
+  color: var(--gold);
+  padding: 4px 2px;
+  font-size: 13px;
+}
+.ext-panel .ext-banner {
+  background: var(--panel);
+  padding: 10px 12px;
+  border-left: 2px solid var(--gold);
+  margin: 10px 0 15px;
+}
+.ext-panel .ext-banner .ext-line:last-child {
+  margin-bottom: 0;
+}
+.ext-panel .ext-peers {
+  margin-bottom: 15px;
+}
+.ext-panel .ext-peers .flag {
+  width: 27px;
+  height: 18px;
+  border-radius: 2px;
+}
+.ext-panel .ext-peers button,
+.ext-panel .ext-site,
+.ext-panel .ext-grid {
+  display: grid;
+  align-items: center;
+  text-align: right;
+  width: 100%;
+  padding: 7px 8px;
+  border-bottom: 1px solid var(--line);
+  gap: 8px;
+}
+.ext-panel .ext-peers button {
+  grid-template-columns: 27px minmax(78px, 0.75fr) 1fr 40px;
+  min-height: 43px;
+}
+.ext-panel .ext-peers button span,
+.ext-panel .ext-site span,
+.ext-panel .ext-grid span:first-child {
+  text-align: left;
+}
+.ext-panel button[aria-pressed='true'] {
+  color: var(--gold);
+  background: #e8bf7b14;
+  box-shadow: inset 2px 0 var(--gold);
+}
+.ext-panel .ext-row button[aria-pressed='true'] {
+  background: #e8bf7b14;
+  border-color: #e8bf7b70;
+  box-shadow: none;
+}
+.ext-panel .ext-axis,
+.ext-panel .ext-track {
+  height: 4px;
+  background: var(--line);
+  position: relative;
+  border-radius: 2px;
+}
+.ext-panel .ext-axis::after {
+  content: '';
+  position: absolute;
+  width: 1px;
+  background: var(--muted);
+  top: -4px;
+  bottom: -4px;
+  left: 50%;
+}
+.ext-panel :is(.ext-track, .ext-axis) i {
+  position: absolute;
+  background: currentColor;
+  height: 100%;
+  border-radius: 2px;
+}
+.ext-panel .ext-track i {
+  color: var(--gold);
+  left: 0;
+}
+.ext-panel .ext-message {
+  border-top: 1px solid var(--line);
+}
+.ext-panel .ext-message summary {
+  padding: 8px 3px;
+  font-size: 13px;
+}
+.ext-panel .ext-message summary small {
+  margin-left: 16px;
+}
+.ext-panel .ext-message summary b {
+  float: right;
+}
+.ext-panel .ext-grid {
+  grid-template-columns: 1fr 0.65fr 0.7fr;
+  padding: 5px 7px;
+  font-size: 13px;
+}
+.ext-panel .ext-head {
+  color: var(--muted);
+  font-size: 12px;
+}
+.ext-panel .ext-site {
+  grid-template-columns: minmax(98px, 0.8fr) 1fr minmax(55px, auto) 16px;
+  font-size: 13px;
+}
+.ext-panel .ext-site svg {
+  color: var(--gold);
+}
+@container (max-width:330px) {
+  .ext-panel .ext-row {
+    gap: 4px;
+  }
+  .ext-panel .ext-row :is(select, .ext-action) {
+    padding: 7px 3px;
+    font-size: 12.5px;
+  }
+  .ext-panel .ext-banner {
+    padding: 8px;
+  }
+}

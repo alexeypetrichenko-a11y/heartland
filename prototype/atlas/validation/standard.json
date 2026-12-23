@@ -1,0 +1,455 @@
+{
+  "chromium": "141.0.7390.0",
+  "platform": "linux",
+  "arch": "x64",
+  "node": "v24.24.0",
+  "runs": [
+    {
+      "id": "1366x768",
+      "quality": "default",
+      "errors": [],
+      "home": {
+        "horizontalOverflow": 0,
+        "verticalOverflow": 0,
+        "canvases": [
+          [
+            1366,
+            768
+          ],
+          [
+            1366,
+            768
+          ]
+        ]
+      },
+      "fcpMs": 436,
+      "globe": {
+        "mode": "0",
+        "zoom": "1.0200",
+        "lon": "12.0000",
+        "lat": "25.0000"
+      },
+      "rotation": {
+        "durationMs": 1759.6,
+        "moves": 36,
+        "intervals": 51,
+        "medianMs": 31.5,
+        "p95Ms": 69.2,
+        "worstMs": 125.2,
+        "over50ms": 17,
+        "rafPerSecond": 29,
+        "intervalsWithDraws": 36,
+        "drawnIntervalsPerSecond": 20.5,
+        "glCalls": 36,
+        "contexts": [
+          {
+            "draws": 45,
+            "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+          }
+        ]
+      },
+      "world": {
+        "horizontalOverflow": 0,
+        "verticalOverflow": 0,
+        "canvases": [
+          [
+            1366,
+            768
+          ],
+          [
+            1366,
+            768
+          ]
+        ]
+      },
+      "initial": {
+        "mode": "0",
+        "zoom": "6.8136",
+        "lon": "-43.0000",
+        "lat": "34.0000"
+      },
+      "idleDrawsIn500ms": 0,
+      "drag": {
+        "durationMs": 6086,
+        "moves": 72,
+        "intervals": 133,
+        "medianMs": 33,
+        "p95Ms": 98.6,
+        "worstMs": 127.6,
+        "over50ms": 56,
+        "rafPerSecond": 21.9,
+        "intervalsWithDraws": 72,
+        "drawnIntervalsPerSecond": 11.8,
+        "glCalls": 72,
+        "contexts": [
+          {
+            "draws": 134,
+            "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+          }
+        ]
+      },
+      "rotated": {
+        "mode": "0",
+        "zoom": "6.8136",
+        "lon": "-49.4463",
+        "lat": "34.0000"
+      },
+      "wheelDraws": 2,
+      "zoomed": {
+        "mode": "0",
+        "zoom": "11.8216",
+        "lon": "-50.1357",
+        "lat": "34.0552"
+      },
+      "layers": [
+        "0",
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6",
+        "7",
+        "8",
+        "9"
+      ],
+      "sections": {
+        "politics": [
+          0,
+          0
+        ],
+        "economy": [
+          0,
+          0
+        ],
+        "diplomacy": [
+          0,
+          0
+        ],
+        "military": [
+          0,
+          0
+        ],
+        "logistics": [
+          0,
+          0
+        ],
+        "research": [
+          0,
+          0
+        ],
+        "world": [
+          0,
+          0
+        ]
+      },
+      "week": {
+        "before": "1",
+        "after": "2",
+        "commitMs": 106.4,
+        "totalMs": 146.4
+      },
+      "resumedWeek": "2",
+      "uniqueAssetBytes": 5026149,
+      "loadedBytesSha256": "c5bdbffcdc6757b576e4ef803f457b1b5cc2eefd4cd0c9a60a7c051bade88e7f"
+    },
+    {
+      "id": "1920x1080",
+      "quality": "default",
+      "errors": [],
+      "home": {
+        "horizontalOverflow": 0,
+        "verticalOverflow": 0,
+        "canvases": [
+          [
+            1920,
+            1080
+          ],
+          [
+            1920,
+            1080
+          ]
+        ]
+      },
+      "fcpMs": 148,
+      "globe": {
+        "mode": "0",
+        "zoom": "1.0200",
+        "lon": "12.0000",
+        "lat": "25.0000"
+      },
+      "rotation": {
+        "durationMs": 2221.3,
+        "moves": 36,
+        "intervals": 49,
+        "medianMs": 36.7,
+        "p95Ms": 100,
+        "worstMs": 123.4,
+        "over50ms": 24,
+        "rafPerSecond": 22.1,
+        "intervalsWithDraws": 36,
+        "drawnIntervalsPerSecond": 16.2,
+        "glCalls": 36,
+        "contexts": [
+          {
+            "draws": 45,
+            "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+          }
+        ]
+      },
+      "world": {
+        "horizontalOverflow": 0,
+        "verticalOverflow": 0,
+        "canvases": [
+          [
+            1920,
+            1080
+          ],
+          [
+            1920,
+            1080
+          ]
+        ]
+      },
+      "initial": {
+        "mode": "0",
+        "zoom": "7.0581",
+        "lon": "-43.0000",
+        "lat": "34.0000"
+      },
+      "idleDrawsIn500ms": 0,
+      "drag": {
+        "durationMs": 5842.7,
+        "moves": 72,
+        "intervals": 111,
+        "medianMs": 46.9,
+        "p95Ms": 114.1,
+        "worstMs": 181.9,
+        "over50ms": 54,
+        "rafPerSecond": 19,
+        "intervalsWithDraws": 72,
+        "drawnIntervalsPerSecond": 12.3,
+        "glCalls": 72,
+        "contexts": [
+          {
+            "draws": 132,
+            "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+          }
+        ]
+      },
+      "rotated": {
+        "mode": "0",
+        "zoom": "7.0581",
+        "lon": "-49.2169",
+        "lat": "34.0000"
+      },
+      "wheelDraws": 2,
+      "zoomed": {
+        "mode": "0",
+        "zoom": "12.2458",
+        "lon": "-49.5862",
+        "lat": "34.0379"
+      },
+      "layers": [
+        "0",
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6",
+        "7",
+        "8",
+        "9"
+      ],
+      "sections": {
+        "politics": [
+          0,
+          0
+        ],
+        "economy": [
+          0,
+          0
+        ],
+        "diplomacy": [
+          0,
+          0
+        ],
+        "military": [
+          0,
+          0
+        ],
+        "logistics": [
+          0,
+          0
+        ],
+        "research": [
+          0,
+          0
+        ],
+        "world": [
+          0,
+          0
+        ]
+      },
+      "week": {
+        "before": "1",
+        "after": "2",
+        "commitMs": 104.4,
+        "totalMs": 119
+      },
+      "resumedWeek": "2",
+      "uniqueAssetBytes": 5026149,
+      "loadedBytesSha256": "c5bdbffcdc6757b576e4ef803f457b1b5cc2eefd4cd0c9a60a7c051bade88e7f"
+    },
+    {
+      "id": "2560x1440",
+      "quality": "default",
+      "errors": [],
+      "home": {
+        "horizontalOverflow": 0,
+        "verticalOverflow": 0,
+        "canvases": [
+          [
+            2560,
+            1440
+          ],
+          [
+            2560,
+            1440
+          ]
+        ]
+      },
+      "fcpMs": 152,
+      "globe": {
+        "mode": "0",
+        "zoom": "1.0200",
+        "lon": "12.0000",
+        "lat": "25.0000"
+      },
+      "rotation": {
+        "durationMs": 3187.6,
+        "moves": 36,
+        "intervals": 70,
+        "medianMs": 17.2,
+        "p95Ms": 125.7,
+        "worstMs": 162.7,
+        "over50ms": 28,
+        "rafPerSecond": 22,
+        "intervalsWithDraws": 36,
+        "drawnIntervalsPerSecond": 11.3,
+        "glCalls": 36,
+        "contexts": [
+          {
+            "draws": 46,
+            "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+          }
+        ]
+      },
+      "world": {
+        "horizontalOverflow": 0,
+        "verticalOverflow": 0,
+        "canvases": [
+          [
+            2560,
+            1440
+          ],
+          [
+            2560,
+            1440
+          ]
+        ]
+      },
+      "initial": {
+        "mode": "0",
+        "zoom": "7.2086",
+        "lon": "-43.0000",
+        "lat": "34.0000"
+      },
+      "idleDrawsIn500ms": 0,
+      "drag": {
+        "durationMs": 7691.5,
+        "moves": 72,
+        "intervals": 98,
+        "medianMs": 87,
+        "p95Ms": 142.1,
+        "worstMs": 195.8,
+        "over50ms": 67,
+        "rafPerSecond": 12.7,
+        "intervalsWithDraws": 72,
+        "drawnIntervalsPerSecond": 9.4,
+        "glCalls": 72,
+        "contexts": [
+          {
+            "draws": 132,
+            "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+          }
+        ]
+      },
+      "rotated": {
+        "mode": "0",
+        "zoom": "7.2086",
+        "lon": "-49.0872",
+        "lat": "34.0000"
+      },
+      "wheelDraws": 2,
+      "zoomed": {
+        "mode": "0",
+        "zoom": "12.5068",
+        "lon": "-49.0160",
+        "lat": "34.0278"
+      },
+      "layers": [
+        "0",
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6",
+        "7",
+        "8",
+        "9"
+      ],
+      "sections": {
+        "politics": [
+          0,
+          0
+        ],
+        "economy": [
+          0,
+          0
+        ],
+        "diplomacy": [
+          0,
+          0
+        ],
+        "military": [
+          0,
+          0
+        ],
+        "logistics": [
+          0,
+          0
+        ],
+        "research": [
+          0,
+          0
+        ],
+        "world": [
+          0,
+          0
+        ]
+      },
+      "week": {
+        "before": "1",
+        "after": "2",
+        "commitMs": 121.3,
+        "totalMs": 160
+      },
+      "resumedWeek": "2",
+      "uniqueAssetBytes": 5026149,
+      "loadedBytesSha256": "c5bdbffcdc6757b576e4ef803f457b1b5cc2eefd4cd0c9a60a7c051bade88e7f"
+    }
+  ]
+}
