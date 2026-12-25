@@ -67,6 +67,11 @@ export function parties(world: World) {
   return [...world.powers.map(p => p.id), ...world.territories.map(t => t.id), ...world.provisional];
 }
 
+export function checkAuthorities(world: World, t: Territory, administrative: string, economic: string) {
+  requireThat([administrative, economic].every(a => a === t.id || a === t.power || world.provisional.includes(a)),
+    'Invalid province authority in ' + t.id);
+}
+
 export function validateWorld(world: World) {
   const actors = unique(parties(world), 'actor');
   const powers = new Set(world.powers.map(p => p.id));
@@ -75,6 +80,11 @@ export function validateWorld(world: World) {
   unique([...actors, ...world.provinces.map(p => p.id)], 'geography');
   unique(world.changes.map(c => c.id), 'change');
   natural(world.day);
+  let previous = 0;
+  for (const change of world.changes) {
+    requireThat(natural(change.day) > 0 && change.day >= previous && change.day <= world.day, 'Invalid change order');
+    previous = change.day;
+  }
   requireThat(powers.size && territories.size && world.powers.every(p => identifier(p.player)), 'Invalid power');
   for (const t of world.territories) {
     requireThat(powers.has(t.power) && actors.has(t.legalOwner) && parents.has(t.id) &&
@@ -84,9 +94,9 @@ export function validateWorld(world: World) {
   for (const p of world.provinces) {
     const t = territories.get(p.territory);
     requireThat(t && actors.has(p.legalOwner) && actors.has(p.military) &&
-      [p.administrative, p.economic].every(a => a === t.id || a === t.power || world.provisional.includes(a)) &&
       natural(p.since) <= world.day && natural(p.militarySince) <= world.day && natural(p.version) > 0 &&
       identifier(p.capacity.unit), 'Invalid province ' + p.id);
+    checkAuthorities(world, t, p.administrative, p.economic);
     natural(p.population);
     natural(p.capacity.quantity);
   }
@@ -131,6 +141,8 @@ export function openDay(previous: World, day: CalendarDay, changes: readonly Cha
       const p = next.provinces.find(p => p.id === event.province);
       requireThat(p, 'Missing province ' + event.province);
       const t = next.territories.find(t => t.id === p.territory)!;
+      checkAuthorities(next, t, event.administrative, event.economic);
+      requireThat(parties(next).includes(event.military), 'Invalid province occupation ' + p.id);
       const civil = event.administrative !== p.administrative || event.economic !== p.economic;
       requireThat(civil || event.military !== p.military, 'Empty change ' + event.id);
       if (event.military !== p.military) {

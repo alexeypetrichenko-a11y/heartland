@@ -1,6 +1,6 @@
 import { identifier } from '../../src/game/orderSchedule.ts';
 import { natural, parties, requireThat, unique, validateWorld } from './territory.ts';
-import type { World } from './territory.ts';
+import type { Province, World } from './territory.ts';
 
 export const taxes = ['income', 'corporate', 'consumption'] as const;
 export type Tax = typeof taxes[number];
@@ -99,6 +99,7 @@ export interface Week {
 
 export interface Book {
   opening: Opening;
+  origins: Pick<Province, 'id' | 'territory' | 'administrative' | 'economic' | 'version'>[];
   weeks: Week[];
   cash: Cash[];
 }
@@ -178,7 +179,9 @@ export function openBook(world: World, opening: Opening): Book {
       'Invalid physical asset ' + asset.id);
     exact(asset.quantity * natural(asset.unitValue));
   }
-  return { opening: structuredClone(opening), cash, weeks: [] };
+  const origins = world.provinces.map(({ id, territory, administrative, economic, version }) =>
+    ({ id, territory, administrative, economic, version }));
+  return { opening: structuredClone(opening), origins, cash, weeks: [] };
 }
 
 export function checkWeek(world: World, number: number, week: Week) {

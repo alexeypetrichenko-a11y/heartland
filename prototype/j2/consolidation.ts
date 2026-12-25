@@ -1,10 +1,10 @@
 import { identifier } from '../../src/game/orderSchedule.ts';
-import { parties, requireThat, unique } from './territory.ts';
+import { checkAuthorities, parties, requireThat, unique } from './territory.ts';
 import type { World } from './territory.ts';
 import {
   Cashbook, accountKey, centralPair, checkMoney, checkWeek, exact, openBook, settleTaxes,
 } from './ledger.ts';
-import type { Book, Cash, Money } from './ledger.ts';
+import type { Book, Cash, Fact, Money } from './ledger.ts';
 import { Budgets } from './budgets.ts';
 
 function column(currency: string) {
@@ -34,6 +34,37 @@ function checkCash(expected: Cash[], observed: Cash[], members: Set<string>) {
   requireThat(!keys.size, 'Unexpected cash account ' + keys.values().next().value);
 }
 
+// A cash match alone cannot vouch for a zero-tax fact. Reconstruct the
+// dated provincial versions from D0 and G1, including returns and same-day changes.
+function controlCheck(world: World, book: Book) {
+  const territories = new Map(world.territories.map(t => [t.id, t]));
+  const trace = new Map(book.origins.map(p => [p.id, [{ ...p, day: 0 }]]));
+  requireThat(trace.size === world.provinces.length && trace.size === book.origins.length, 'Invalid origins');
+  for (const e of world.changes) {
+    if (e.kind === 'resolve') continue;
+    const history = trace.get(e.province);
+    requireThat(history, 'Missing province ' + e.province);
+    const last = history.at(-1)!;
+    checkAuthorities(world, territories.get(last.territory)!, e.administrative, e.economic);
+    if (last.administrative !== e.administrative || last.economic !== e.economic) {
+      history.push({ ...last, administrative: e.administrative, economic: e.economic,
+        version: last.version + 1, day: e.day });
+    }
+  }
+  for (const p of world.provinces) {
+    const final = trace.get(p.id)?.at(-1);
+    requireThat(final && final.version === p.version && final.economic === p.economic &&
+      final.administrative === p.administrative && final.territory === p.territory, 'Control mismatch ' + p.id);
+  }
+  return (f: Fact) => {
+    const history = trace.get(f.province)!;
+    let i = history.length - 1;
+    while (i > 0 && history[i].day > f.day) i--;
+    const expected = history[i];
+    requireThat(f.beneficiary === expected.economic && f.version === expected.version, 'Control mismatch ' + f.id);
+  };
+}
+
 // Report the whole book, a single account or a proper subset, in original units.
 // Reconstruct *all* cash accounts even when a party is outside the perimeter.
 // firstWeek affects flows and opening cash only. Stocks are observed once at close.
@@ -43,7 +74,9 @@ export function reconcile(world: World, book: Book, perimeter: readonly string[]
   requireThat(inside.size && perimeter.every(id => actors.has(id)), 'Invalid perimeter');
   requireThat(Number.isSafeInteger(firstWeek) && firstWeek > 0 && firstWeek <= Math.max(1, book.weeks.length),
     'Invalid reporting period');
+  requireThat(book.weeks.length === Math.floor(world.day / 7), 'Missing settlement or excess week at D' + world.day);
   const current = openBook(world, book.opening);
+  const checkControl = controlCheck(world, book);
   const cash = new Cashbook(current.cash, actors);
   const columns = new Map<string, ReturnType<typeof column>>();
   const get = ({ currency }: { currency: string }) => {
@@ -95,6 +128,7 @@ export function reconcile(world: World, book: Book, perimeter: readonly string[]
     checkWeek(world, index + 1, week);
     const inPeriod = week.number >= firstWeek;
     for (const f of week.facts) {
+      checkControl(f);
       claim(f.id);
       if (!inPeriod) continue;
       const sums = get(f).flows;

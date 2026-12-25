@@ -54,7 +54,7 @@ export function start(world: World, opening: Opening, policy: Policy[]): Economy
     requireThat(natural(p.rates[kind]) <= 10000, 'Invalid initial rate');
   }
   return {
-    world: structuredClone(world), book: openBook(world, opening), policy: structuredClone(policy),
+    world: structuredClone(world), book: openBook(world, opening), policy: policy.map(p => ({ territory: p.territory, rates: { ...p.rates } })),
     pending: [], receipts: [],
   };
 }
@@ -114,17 +114,20 @@ export function close(accrued: Economy, instructions: readonly Instruction[]): E
   const budgets = Budgets.from(members, book);
   const cash = new Cashbook(book.cash, members);
   settleTaxes(cash, pending);
-  const policy = structuredClone(accrued.policy);
+  // A scenario can reuse one template for several territories. Copy each
+  // schedule separately, even if an incoming snapshot preserved aliases.
+  const policy = accrued.policy.map(p => ({ territory: p.territory, rates: { ...p.rates } }));
+  const byTerritory = new Map(policy.map(p => [p.territory, p.rates]));
   const receipts = accrued.receipts.slice();
   const prior = new Map(receipts.map(r => [r.instruction.id, r]));
 
   function apply(instruction: Instruction): Result {
     if (instruction.kind === 'rate') {
-      const row = policy.find(p => p.territory === instruction.party);
+      const rates = byTerritory.get(instruction.party);
       const { tax, basisPoints } = instruction;
-      if (!row || !taxes.includes(tax) || !Number.isSafeInteger(basisPoints) ||
+      if (!rates || !taxes.includes(tax) || !Number.isSafeInteger(basisPoints) ||
           basisPoints < 0 || basisPoints > 10000) return 'invalid-policy';
-      row.rates[tax] = basisPoints;
+      rates[tax] = basisPoints;
       return 'applied';
     }
     if (instruction.kind === 'transfer' && (!centralPair(world, instruction.from, instruction.to) ||
@@ -158,7 +161,7 @@ export function close(accrued: Economy, instructions: readonly Instruction[]): E
   }
   return {
     world, pending: [], policy, receipts,
-    book: { opening: book.opening, weeks: [...book.weeks, week], cash: cash.balances() },
+    book: { ...book, weeks: [...book.weeks, week], cash: cash.balances() },
   };
 }
 
