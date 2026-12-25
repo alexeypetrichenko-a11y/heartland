@@ -201,3 +201,27 @@ test('E · lost confirmation reply cannot split the clock from a transfer', () =
   assert.deepEqual(state.economy.book.cash.map(c => c.amount), [85, 35, 30]);
   assert.equal(state.orders[0].outcomes.length, 1);
 });
+
+test('E · failure inside confirmation before the cursor moves releases D7 for retry', () => {
+  let fault = true;
+  const { player, a, clock, run } = setup(fixture(), source => ({
+    get status() { return source.status; },
+    beginDay: () => source.beginDay(),
+    settle(day, result) {
+      if (fault && day.number === 7 && result === 'confirm') {
+        fault = false;
+        throw new Error('D7 confirmation failed');
+      }
+      return source.settle(day, result);
+    },
+  }));
+  ok(player.submit(request('fault', create(transfer, [target('P'), target('A')]))));
+  const six = run(6);
+  assert.throws(() => run(7), /confirmation failed/);
+  assert.deepEqual(a.snapshot(), six);
+  assert.equal(clock.status.computing, false);
+  assert.equal(clock.status.backlog, 1);
+  const end = run(7);
+  assert.deepEqual(end.economy.book.cash.map(c => c.amount), [85, 35, 30]);
+  assert.equal(end.economy.receipts.length, 1);
+});

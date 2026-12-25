@@ -171,6 +171,14 @@ export function nextDay<T>(port: DayPort, prepare: (day: CalendarDay) => T): T |
     port.settle(day, 'abort');
     throw error;
   }
-  requireThat(port.settle(day, 'confirm'), 'Stale day token');
+  try {
+    requireThat(port.settle(day, 'confirm'), 'Stale day token');
+  } catch (error) {
+    // As in J1-C R2, a lost reply is not proof of failure. With one writer
+    // and a readable J1 cursor we can publish the already prepared result.
+    if (port.status.confirmed === day.number) return candidate;
+    port.settle(day, 'abort');
+    throw error;
+  }
   return candidate;
 }
