@@ -2,9 +2,10 @@ import { identifier } from '../../src/game/orderSchedule.ts';
 import { parties, requireThat, unique } from './territory.ts';
 import type { World } from './territory.ts';
 import {
-  Cashbook, accountKey, checkMoney, checkWeek, exact, ministries, openBook, settleTaxes,
+  Cashbook, accountKey, checkMoney, checkWeek, exact, openBook, settleTaxes,
 } from './ledger.ts';
-import type { Book, Cash, Commitment, Money } from './ledger.ts';
+import type { Book, Cash, Money } from './ledger.ts';
+import { Budgets } from './budgets.ts';
 
 function column(currency: string) {
   return {
@@ -85,7 +86,7 @@ export function reconcile(world: World, book: Book, perimeter: readonly string[]
   }
 
   const seen = new Set<string>();
-  const open = new Map<string, Commitment>();
+  const budgets = new Budgets(actors);
   function claim(id: string) {
     requireThat(identifier(id) && !seen.has(id), 'Duplicate or invalid receipt ' + id);
     seen.add(id);
@@ -110,18 +111,9 @@ export function reconcile(world: World, book: Book, perimeter: readonly string[]
     for (const e of week.entries) {
       claim(e.id);
       checkMoney(e);
-      if (e.kind === 'authorize' || e.kind === 'commit') {
-        requireThat(actors.has(e.party) && ministries.includes(e.ministry), 'Invalid budget ' + e.id);
-        if (e.kind === 'commit') open.set(e.id, e);
-        continue;
-      }
+      budgets.record(e, week.closeDay);
+      if (e.kind === 'authorize' || e.kind === 'commit') continue;
       requireThat(e.kind === 'transfer' || e.kind === 'expense', 'Unknown posting');
-      if (e.kind === 'expense') {
-        const c = open.get(e.commitment);
-        requireThat(c && c.amount === e.amount && c.currency === e.currency && c.party === e.from &&
-          c.payee === e.to && c.due <= week.closeDay, 'Unmatched expense ' + e.id);
-        open.delete(c.id);
-      }
       requireThat(cash.pay(e, actors), 'Overdraft ' + e.id);
       if (!inPeriod) continue;
       const from = inside.has(e.from), to = inside.has(e.to);
@@ -138,7 +130,7 @@ export function reconcile(world: World, book: Book, perimeter: readonly string[]
     if (week.number + 1 === firstWeek) openingCash(cash.balances());
   }
   checkCash(cash.balances(), book.cash, actors);
-  for (const c of open.values()) {
+  for (const c of budgets.outstanding()) {
     if (!inside.has(c.party)) continue;
     if (inside.has(c.payee)) eliminate('commitments', c);
     else {
@@ -161,7 +153,8 @@ export function reconcile(world: World, book: Book, perimeter: readonly string[]
   }
   return structuredClone({
     firstWeek, lastWeek: book.weeks.length, perimeter, population, capacity: Object.fromEntries(capacity),
-    inventory, instruments, outstanding: [...open.values()].filter(c => inside.has(c.party)),
+    inventory, instruments, outstanding: budgets.outstanding().filter(c => inside.has(c.party)),
+    budgets: budgets.lines().filter(line => inside.has(line.party)),
     eliminated, columns: [...columns.values()],
   });
 }

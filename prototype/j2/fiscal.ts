@@ -1,0 +1,158 @@
+import type { CalendarDay } from '../../src/game/campaignClock.ts';
+import { identifier } from '../../src/game/orderSchedule.ts';
+import { Budgets } from './budgets.ts';
+import type { BudgetFailure } from './budgets.ts';
+import { Cashbook, checkWeek, exact, openBook, settleTaxes, taxes } from './ledger.ts';
+import type { Allocation, Book, Commitment, Entry, Fact, Opening, Tax, Week } from './ledger.ts';
+import { natural, openDay, parties, requireThat, unique } from './territory.ts';
+import type { Change, World } from './territory.ts';
+
+export interface Policy {
+  territory: string;
+  rates: Record<Tax, number>; // basis points
+}
+
+export interface Production {
+  province: string;
+  currency: string;
+  valueAdded: number;
+  bases: Record<Tax, { payer: string; base: number }>;
+}
+
+export interface Rate {
+  kind: 'rate';
+  id: string;
+  party: string;
+  tax: Tax;
+  basisPoints: number;
+}
+
+export type Instruction = Rate | Allocation | Commitment |
+  { kind: 'pay'; id: string; party: string; commitment: string };
+export type Result = 'applied' | BudgetFailure | 'invalid-policy' | 'insufficient-funds';
+
+export interface Receipt {
+  instruction: Instruction;
+  day: number;
+  effectiveDay: number | null;
+  result: Result;
+}
+
+export interface Economy {
+  world: World;
+  book: Book;
+  policy: Policy[];
+  pending: Fact[];
+  receipts: Receipt[];
+}
+
+export function start(world: World, opening: Opening, policy: Policy[]): Economy {
+  const territories = unique(policy.map(p => p.territory), 'policy');
+  requireThat(world.day === 0 && territories.size === world.territories.length &&
+    world.territories.every(t => territories.has(t.id)), 'Missing initial policy');
+  for (const p of policy) for (const kind of taxes) {
+    requireThat(natural(p.rates[kind]) <= 10000, 'Invalid initial rate');
+  }
+  return {
+    world: structuredClone(world), book: openBook(world, opening), policy: structuredClone(policy),
+    pending: [], receipts: [],
+  };
+}
+
+// A production observation is already value added. No inference from taxes,
+// purchases, debt, transfers or the sum of national and local series.
+export function accrue(previous: Economy, day: CalendarDay, data: readonly Production[], changes: readonly Change[] = []) {
+  const world = openDay(previous.world, day, changes);
+  const observations = new Map(data.map(row => [row.province, row]));
+  requireThat(data.length === world.provinces.length && observations.size === data.length,
+    'Expected one observation per province');
+  const policies = new Map(previous.policy.map(p => [p.territory, p.rates]));
+  const members = new Set(parties(world));
+  const pending = previous.pending.slice();
+  for (const p of world.provinces) {
+    const row = observations.get(p.id);
+    const rates = policies.get(p.territory);
+    requireThat(row && rates && identifier(row.currency), 'Missing daily input ' + p.id);
+    pending.push({
+      id: JSON.stringify(['production', day.number, p.id]), day: day.number, province: p.id,
+      territory: p.territory, beneficiary: p.economic, version: p.version,
+      currency: row.currency, amount: natural(row.valueAdded),
+      taxes: taxes.map(kind => {
+        const { payer, base } = row.bases[kind];
+        const basisPoints = rates[kind];
+        requireThat(identifier(payer) && !members.has(payer), 'Invalid taxpayer ' + p.id);
+        const scaled = exact(natural(base) * basisPoints);
+        requireThat(scaled % 10000 === 0, 'Fractional test amount ' + p.id + '/' + kind);
+        return { kind, payer, base, basisPoints, amount: scaled / 10000 };
+      }),
+    });
+  }
+  return { ...previous, world, pending };
+}
+
+// Flat, data-only requests. The effect identity is separate from the revision.
+// The trusted sandbox supplies validated instructions, never an arbitrary callback.
+export function sameInstruction(a: Instruction, b: Instruction) {
+  return Object.keys(a).length === Object.keys(b).length &&
+    Object.entries(a).every(([k, v]) => Object.hasOwn(b, k) && b[k as keyof Instruction] === v);
+}
+
+export function close(accrued: Economy, instructions: readonly Instruction[]): Economy {
+  const { world, book, pending } = accrued;
+  const week: Week = { number: book.weeks.length + 1, closeDay: world.day, facts: pending, entries: [] };
+  checkWeek(world, week.number, week);
+  const members = new Set(parties(world));
+  const budgets = Budgets.from(members, book);
+  const cash = new Cashbook(book.cash, members);
+  settleTaxes(cash, pending);
+  const policy = structuredClone(accrued.policy);
+  const receipts = accrued.receipts.slice();
+  const prior = new Map(receipts.map(r => [r.instruction.id, r]));
+
+  function apply(instruction: Instruction): Result {
+    if (instruction.kind === 'rate') {
+      const row = policy.find(p => p.territory === instruction.party);
+      const { tax, basisPoints } = instruction;
+      if (!row || !taxes.includes(tax) || !Number.isSafeInteger(basisPoints) ||
+          basisPoints < 0 || basisPoints > 10000) return 'invalid-policy';
+      row.rates[tax] = basisPoints;
+      return 'applied';
+    }
+    const e: Entry | null = instruction.kind === 'pay'
+      ? budgets.expense(instruction.party, instruction.id, instruction.commitment) : instruction;
+    if (!e) return 'unknown-commitment';
+    const failure = budgets.check(e, world.day);
+    if (failure) return failure;
+    if (e.kind === 'expense' && !cash.pay(e, members)) return 'insufficient-funds';
+    budgets.record(e, world.day);
+    week.entries.push(e);
+    return 'applied';
+  }
+
+  for (const instruction of structuredClone(instructions)) {
+    requireThat(identifier(instruction.id), 'Missing request identity');
+    const known = prior.get(instruction.id);
+    if (known) {
+      requireThat(sameInstruction(known.instruction, instruction), 'Request conflict ' + instruction.id);
+      continue;
+    }
+    const result = apply(instruction);
+    const receipt: Receipt = {
+      instruction, day: world.day, result,
+      effectiveDay: result === 'applied' ? world.day + Number(instruction.kind === 'rate') : null,
+    };
+    prior.set(instruction.id, receipt);
+    receipts.push(receipt);
+  }
+  return {
+    world, pending: [], policy, receipts,
+    book: { opening: book.opening, weeks: [...book.weeks, week], cash: cash.balances() },
+  };
+}
+
+export function economicDay(previous: Economy, day: CalendarDay, data: readonly Production[],
+                            instructions: readonly Instruction[] = [], changes: readonly Change[] = []): Economy {
+  requireThat(day.weekEnd || !instructions.length, 'Economic instructions require a weekly boundary');
+  const candidate = accrue(previous, day, data, changes);
+  return day.weekEnd ? close(candidate, instructions) : candidate;
+}
