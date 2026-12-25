@@ -6,7 +6,7 @@ import type { Denial, Order, Outcome, Reply, Request } from './commands.ts';
 import { accrue, close } from './fiscal.ts';
 import type { Economy, Instruction, Production } from './fiscal.ts';
 import { centralPair } from './ledger.ts';
-import { localControl, nextDay, requireThat, unique } from './territory.ts';
+import { localControl, nextDay, requireThat, underLocalMandate, unique } from './territory.ts';
 import type { Change, DayPort, World } from './territory.ts';
 
 interface Admission {
@@ -33,10 +33,18 @@ export function session(economy: Economy, campaign: string, branch: string, dele
 const deny = (reason: Denial): Reply => ({ ok: false, reason });
 const orderId = (s: Session, seat: string, req: string) => JSON.stringify([s.campaign, s.branch, seat, req]);
 
-function holds(w: World, seat: string, target: Target) {
-  const t = w.territories.find(t => t.id === target.id);
-  if (t) return t.mandate.seat === seat && t.mandate.version === target.version && localControl(w, t);
-  return target.version === 1 && w.powers.some(p => p.id === target.id && p.player === seat);
+// Build once for a batch. Never reuse admission rights at execution.
+function rights(w: World) {
+  const scopes = new Map(w.territories.map(t => [t.id, t]));
+  for (const p of w.provinces) {
+    const t = scopes.get(p.territory);
+    if (t && !underLocalMandate(p, t)) scopes.delete(t.id);
+  }
+  return (seat: string, target: Target) => {
+    const t = scopes.get(target.id);
+    if (t) return t.mandate.seat === seat && t.mandate.version === target.version;
+    return target.version === 1 && w.powers.some(p => p.id === target.id && p.player === seat);
+  };
 }
 
 // J1-B's optional treasury test is denominated in M. Never relabel U as M.
@@ -50,9 +58,10 @@ function prepare(previous: Session, day: CalendarDay, data: readonly Production[
   const accrued = accrue(previous.economy, day, data, changes);
   const instructions: Instruction[] = [];
   const awaiting = new Map<string, Outcome>();
+  const canExecute = day.weekEnd ? rights(accrued.world) : null;
   const orders = previous.orders.map(order => {
     if (order.state !== 'open' || order.after >= day.number || order.due !== day.number) return order;
-    requireThat(day.weekEnd, 'Inconsistent economic deadline');
+    requireThat(canExecute, 'Inconsistent economic deadline');
     const groups = order.grouping === 'together' ? [order.targets] : order.targets.map(t => [t]);
     const outcomes = groups.map(group => {
       const targets = group.map(t => t.id);
@@ -60,7 +69,7 @@ function prepare(previous: Session, day: CalendarDay, data: readonly Production[
       const outcome: Outcome = {
         key, targets, revision: order.revision, day: day.number, due: day.number, result: 'mandate-lost',
       };
-      if (group.every(t => holds(accrued.world, order.author, t))) {
+      if (group.every(t => canExecute(order.author, t))) {
         requireThat(!awaiting.has(key), 'Repeated effect ' + key);
         instructions.push(instruction(order, targets, key));
         awaiting.set(key, outcome);
@@ -211,7 +220,8 @@ export class EconomicAuthority {
       }
     }
     if (cmd.kind !== 'cancel') {
-      if (!order.targets.every(t => holds(world, author, t))) return fail('unavailable');
+      const canAdmit = rights(world);
+      if (!order.targets.every(t => canAdmit(author, t))) return fail('unavailable');
       if (order.action.kind === 'rate' && order.targets.some(t => world.powers.some(p => p.id === t.id))) {
         return fail('invalid-request');
       }

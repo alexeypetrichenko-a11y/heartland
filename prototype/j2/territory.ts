@@ -124,9 +124,12 @@ export function synthetic(count = 2): World {
 
 // A territory-wide instruction needs the whole local mandate. The other provinces
 // keep their own dated titles and beneficiaries even during a partial contest.
+export function underLocalMandate(p: Province, t: Territory) {
+  return [p.administrative, p.economic].every(a => a === t.id || a === t.power);
+}
+
 export function localControl(world: World, t: Territory) {
-  return world.provinces.every(p => p.territory !== t.id ||
-    [p.administrative, p.economic].every(a => a === t.id || a === t.power));
+  return world.provinces.every(p => p.territory !== t.id || underLocalMandate(p, t));
 }
 
 export function openDay(previous: World, day: CalendarDay, changes: readonly Change[] = []): World {

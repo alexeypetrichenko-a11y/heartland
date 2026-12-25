@@ -208,6 +208,7 @@ export function checkWeek(world: World, number: number, week: Week) {
 
 export function settleTaxes(cash: Cashbook, facts: Fact[]) {
   for (const f of facts) {
-    for (const t of f.taxes) cash.credit(f.beneficiary, f.currency, t.amount);
+    const total = f.taxes.reduce((sum, t) => exact(sum + t.amount), 0);
+    cash.credit(f.beneficiary, f.currency, total);
   }
 }

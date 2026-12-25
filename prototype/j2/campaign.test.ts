@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createHash } from 'node:crypto';
+import { digest } from '../../src/game/d1Storage.ts';
+import { canonical } from '../../src/game/d2Resume.ts';
+import { reconcile as compare } from '../../src/game/r3Estate.ts';
 import { CampaignClock } from '../../src/game/campaignClock.ts';
 import type { Speed } from '../../src/game/campaignClock.ts';
 import { EconomicAuthority, session } from './authority.ts';
@@ -11,7 +13,13 @@ import { fixture } from './fixtures.ts';
 import type { Production } from './fiscal.ts';
 import type { Change } from './territory.ts';
 
-const digest = (s: Session) => createHash('sha256').update(JSON.stringify(s)).digest('hex');
+const hash = (s: Session) => digest(canonical({ format: 'J2-trial-1', state: s }));
+interface Witness { checksum: string; snapshot: Session }
+function compareDay(reference: Witness, snapshot: Session, checksum: string, context: string) {
+  if (reference.checksum === checksum) return;
+  compare(reference.snapshot, snapshot, context);
+  assert.fail('Unexpected digest difference at ' + context);
+}
 const rows = ['Nord', 'Sud', 'B-Nord', 'B-Sud'];
 const durations = [0n, 8000000000n, 4000000000n, 2000000000n, 1000000000n, 500000000n];
 
@@ -85,7 +93,7 @@ function checkFinance(s: Session, seed: number) {
 
 type Mode = 'daily' | 'backlog' | 'resume' | 'interrupt';
 
-function campaign(seed: number, speed: Speed, mode: Mode, reference?: string[]) {
+function campaign(seed: number, speed: Speed, mode: Mode, reference?: Witness[]) {
   const economy = fixture(undefined, {
     A: { income: 1000, corporate: 500, consumption: 2000 },
     B: { income: 500, corporate: 1500, consumption: 1000 },
@@ -116,7 +124,7 @@ function campaign(seed: number, speed: Speed, mode: Mode, reference?: string[]) 
   const budget = { currency: 'U', ministry: 'health', amount: 9 } as const;
   create('credit', { ...budget, kind: 'authorize' }, ['P']);
   const contract = create('promise', { ...budget, kind: 'commit', due: 14, payee: 'hospital' }, ['P']);
-  const hashes: string[] = [];
+  const witnesses: Witness[] = [];
   let ns = 0n;
   const restore = () => {
     const saved = JSON.parse(JSON.stringify(a.snapshot()));
@@ -157,14 +165,15 @@ function campaign(seed: number, speed: Speed, mode: Mode, reference?: string[]) 
     if (mode === 'resume' && [3, 7, 13, 14, 52].includes(d)) restore();
     const snapshot = a.snapshot();
     assert.equal(snapshot.economy.world.day, d);
-    const hash = digest(snapshot);
-    if (reference) assert.equal(hash, reference[d - 1], 'seed=' + seed + ' speed=' + speed + ' ' + mode + ' D' + d);
-    hashes.push(hash);
+    const checksum = hash(snapshot);
+    if (reference) compareDay(reference[d - 1], snapshot, checksum,
+      'seed=' + seed + ' speed=' + speed + ' ' + mode + ' D' + d);
+    else witnesses.push({ snapshot, checksum });
     if (d % 7 === 0 && mode === 'daily' && speed === 1) checkFinance(snapshot, seed);
   }
   assert.equal(clock.status.backlog, 0);
   assert.equal(a.snapshot().economy.book.weeks.length, 13);
-  return hashes;
+  return witnesses;
 }
 
 for (const seed of [17, 91]) {
@@ -175,6 +184,12 @@ for (const seed of [17, 91]) {
         if (speed !== 1 || mode !== 'daily') campaign(seed, speed, mode, reference);
       }
     }
-    console.log('seed', seed, 'D91', reference.at(-1), 'daily comparisons', 19 * 91);
+    // Challenge the comparator on a balanced-looking corruption. Keep the
+    // earliest day and exact field in the diagnosis, not merely a hash.
+    const tampered = structuredClone(reference[6].snapshot);
+    tampered.economy.book.weeks[0].facts[0].taxes[0].payer = 'wrong-payer';
+    assert.throws(() => compareDay(reference[6], tampered, hash(tampered), 'D7'),
+      /D7\.economy\.book\.weeks\.0\.facts\.0\.taxes\.0\.payer/);
+    console.log('seed', seed, 'D91', reference.at(-1)!.checksum, 'daily comparisons', 19 * 91);
   });
 }

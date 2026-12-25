@@ -30,7 +30,7 @@ function bench(count: number, weeks: number, run: number) {
   let authority = new EconomicAuthority(clock, session(initial, 'bench', 'size-' + count, []));
   let player = authority.connect('player');
   const createMs = round(now() - t0);
-  const cycles: number[] = [], closes: number[] = [], admissions: number[] = [];
+  const cycles: number[] = [], closes: number[] = [], admissions: number[] = [], daily: number[] = [];
   let ns = 0n, copyMs = 0, resumeMs = 0, peak = before;
   for (let week = 1; week <= weeks; week++) {
     const begin = now();
@@ -58,6 +58,7 @@ function bench(count: number, weeks: number, run: number) {
       clock.advanceTo(ns);
       assert.ok(authority.step(data));
       if (day === 7) closes.push(round(now() - t));
+      else daily.push(round(now() - t));
     }
     cycles.push(round(now() - begin));
     peak = Math.max(peak, process.memoryUsage().heapUsed);
@@ -99,7 +100,7 @@ function bench(count: number, weeks: number, run: number) {
     createMs, copyMs, resumeMs, exportMs, reconcileMs,
     sampledHeapDeltaMiB: round((peak - before) / 1048576),
     gdp: c.flows.gdp, taxes: total, cash: c.stocks.cash, effects: economy.receipts.length,
-    admissions, closes, cycles,
+    admissions, daily, closes, cycles,
   };
 }
 
