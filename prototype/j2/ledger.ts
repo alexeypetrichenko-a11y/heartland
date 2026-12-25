@@ -84,6 +84,11 @@ export interface Transfer extends Money {
   to: string;
 }
 
+export function centralPair(world: World, from: string, to: string) {
+  return world.territories.some(t =>
+    (t.power === from && t.id === to) || (t.power === to && t.id === from));
+}
+
 export type Entry = Allocation | Commitment | Expense | Transfer;
 export interface Week {
   number: number;
@@ -192,7 +197,7 @@ export function checkWeek(world: World, number: number, week: Week) {
     unique(f.taxes.map(t => t.kind), 'tax');
     for (const t of f.taxes) {
       requireThat(taxes.includes(t.kind) && identifier(t.payer) && !members.has(t.payer) &&
-        natural(t.basisPoints) <= 10000 && natural(t.amount) * 10000 === exact(natural(t.base) * t.basisPoints),
+        natural(t.basisPoints) <= 10000 && exact(natural(t.amount) * 10000) === exact(natural(t.base) * t.basisPoints),
         'Inconsistent tax ' + f.id);
     }
   }

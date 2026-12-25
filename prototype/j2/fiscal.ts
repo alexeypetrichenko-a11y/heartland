@@ -2,8 +2,8 @@ import type { CalendarDay } from '../../src/game/campaignClock.ts';
 import { identifier } from '../../src/game/orderSchedule.ts';
 import { Budgets } from './budgets.ts';
 import type { BudgetFailure } from './budgets.ts';
-import { Cashbook, checkWeek, exact, openBook, settleTaxes, taxes } from './ledger.ts';
-import type { Allocation, Book, Commitment, Entry, Fact, Opening, Tax, Week } from './ledger.ts';
+import { Cashbook, centralPair, checkWeek, exact, openBook, settleTaxes, taxes } from './ledger.ts';
+import type { Allocation, Book, Commitment, Entry, Fact, Opening, Tax, Transfer, Week } from './ledger.ts';
 import { natural, openDay, parties, requireThat, unique } from './territory.ts';
 import type { Change, World } from './territory.ts';
 
@@ -27,9 +27,9 @@ export interface Rate {
   basisPoints: number;
 }
 
-export type Instruction = Rate | Allocation | Commitment |
+export type Instruction = Rate | Allocation | Commitment | Transfer |
   { kind: 'pay'; id: string; party: string; commitment: string };
-export type Result = 'applied' | BudgetFailure | 'invalid-policy' | 'insufficient-funds';
+export type Result = 'applied' | BudgetFailure | 'invalid-policy' | 'invalid-transfer' | 'insufficient-funds';
 
 export interface Receipt {
   instruction: Instruction;
@@ -97,6 +97,15 @@ export function sameInstruction(a: Instruction, b: Instruction) {
     Object.entries(a).every(([k, v]) => Object.hasOwn(b, k) && b[k as keyof Instruction] === v);
 }
 
+// No day token is required to retrieve a lost acknowledgement. A conflict
+// never overwrites the original success or refusal, even in a later week.
+export function lookup(state: Economy, instruction: Instruction) {
+  const match = state.receipts.find(r => r.instruction.id === instruction.id);
+  if (!match) return { kind: 'new' } as const;
+  if (!sameInstruction(match.instruction, instruction)) return { kind: 'conflict' } as const;
+  return { kind: 'known', receipt: structuredClone(match) } as const;
+}
+
 export function close(accrued: Economy, instructions: readonly Instruction[]): Economy {
   const { world, book, pending } = accrued;
   const week: Week = { number: book.weeks.length + 1, closeDay: world.day, facts: pending, entries: [] };
@@ -118,12 +127,15 @@ export function close(accrued: Economy, instructions: readonly Instruction[]): E
       row.rates[tax] = basisPoints;
       return 'applied';
     }
+    if (instruction.kind === 'transfer' && (!centralPair(world, instruction.from, instruction.to) ||
+        !identifier(instruction.currency) || !Number.isSafeInteger(instruction.amount) ||
+        instruction.amount <= 0)) return 'invalid-transfer';
     const e: Entry | null = instruction.kind === 'pay'
       ? budgets.expense(instruction.party, instruction.id, instruction.commitment) : instruction;
     if (!e) return 'unknown-commitment';
     const failure = budgets.check(e, world.day);
     if (failure) return failure;
-    if (e.kind === 'expense' && !cash.pay(e, members)) return 'insufficient-funds';
+    if ((e.kind === 'expense' || e.kind === 'transfer') && !cash.pay(e, members)) return 'insufficient-funds';
     budgets.record(e, world.day);
     week.entries.push(e);
     return 'applied';

@@ -2,7 +2,7 @@ import { identifier } from '../../src/game/orderSchedule.ts';
 import { parties, requireThat, unique } from './territory.ts';
 import type { World } from './territory.ts';
 import {
-  Cashbook, accountKey, checkMoney, checkWeek, exact, openBook, settleTaxes,
+  Cashbook, accountKey, centralPair, checkMoney, checkWeek, exact, openBook, settleTaxes,
 } from './ledger.ts';
 import type { Book, Cash, Money } from './ledger.ts';
 import { Budgets } from './budgets.ts';
@@ -114,6 +114,7 @@ export function reconcile(world: World, book: Book, perimeter: readonly string[]
       budgets.record(e, week.closeDay);
       if (e.kind === 'authorize' || e.kind === 'commit') continue;
       requireThat(e.kind === 'transfer' || e.kind === 'expense', 'Unknown posting');
+      requireThat(e.kind !== 'transfer' || centralPair(world, e.from, e.to), 'Invalid transfer pair');
       requireThat(cash.pay(e, actors), 'Overdraft ' + e.id);
       if (!inPeriod) continue;
       const from = inside.has(e.from), to = inside.has(e.to);
