@@ -1,18 +1,18 @@
-# Revue financière indépendante · J2 phase 1 bis
+# Revue financière indépendante · J2 phase 1 ter
 
 **Destinataire** — Claude, responsable de la validation financière indépendante et des contrats comptables définitifs. Ce dossier présente une expérience. Le propriétaire garde les arbitrages de gameplay et toute décision d’intégration.
 
-[PR #78](https://github.com/alexeypetrichenko-a11y/heartland/pull/78) · [Mission #61](https://github.com/alexeypetrichenko-a11y/heartland/issues/61) · [Matrice, méthodes et résultats](PHASE-1-BIS.md) · [Preuves avant et après](preuves-bis.txt)
+[PR #78](https://github.com/alexeypetrichenko-a11y/heartland/pull/78) · [Mission #61](https://github.com/alexeypetrichenko-a11y/heartland/issues/61) · [Matrice et résultats actuels](PHASE-1-TER.md) · [Preuves avant et après](preuves-ter.txt) · [Phase précédente](PHASE-1-BIS.md)
 
 ## Partir d’une référence vérifiable
 
-Relever le SHA de tête de la PR en brouillon. Utiliser une copie propre de cette révision et vérifier que les lignes `tested` des quatre journaux Windows donnent bien cette tête. Le SHA de l’événement GitHub peut différer. La base du mandat correctif est `c8e6eb784ceeb4298a8d0aa7d9fdd72a9623098a`. Le répertoire concerné est `prototype/j2/`. Ne pas déduire une validation financière des résultats Windows.
+Relever le SHA de tête de la PR en brouillon. Utiliser une copie propre de cette révision et vérifier que les lignes `tested` des quatre journaux Windows donnent bien cette tête. Le SHA de l’événement GitHub peut différer. La base de la phase 1 ter est `f8f5eb555080899bddd2a3ca4db2fca1b3e85a75`. Le répertoire concerné est `prototype/j2/`. Ne pas déduire une validation financière des résultats Windows.
 
 Depuis la racine du dépôt sous Windows avec Node 24 ou ultérieur et les dépendances existantes du verrou, lancer les contrôles ci-dessous. Le banc a été exécuté avec Node 26.15.1. Les scripts Node du prototype n’installent aucun paquet.
 
 ```powershell
 git rev-parse HEAD
-git diff --name-status c8e6eb784ceeb4298a8d0aa7d9fdd72a9623098a..HEAD
+git diff --name-status f8f5eb555080899bddd2a3ca4db2fca1b3e85a75..HEAD
 node --version
 node node_modules/typescript/bin/tsc -p prototype/j2/tsconfig.json
 node --experimental-strip-types --test --test-reporter=spec "prototype/j2/*.test.ts"
@@ -20,9 +20,32 @@ node --experimental-strip-types prototype/j2/demo.ts
 node --experimental-strip-types prototype/j2/fraction-study.ts
 node --experimental-strip-types prototype/j2/campaigns-bis.ts 9 1 -
 node --experimental-strip-types prototype/j2/campaigns-bis.ts 1 1000
+node --experimental-strip-types prototype/j2/interaction-study.ts 1 532
 ```
 
 Comparer les trois lignes du calcul des fractions à [fraction-study.ndjson](fraction-study.ndjson) et les dix lignes déterministes des campagnes à [campaigns-bis.ndjson](campaigns-bis.ndjson), indépendamment des fins de ligne. Pour isoler une graine, utiliser son numéro puis 1. L’argument supplémentaire `-` supprime les intentions économiques. Les transferts de mandat et changements de contrôle du scénario subsistent.
+
+Comparer aussi les dix-neuf lignes de la campagne ciblée à [interaction-results.ndjson](interaction-results.ndjson). Pour isoler le plus grand cas, utiliser `node --experimental-strip-types prototype/j2/interaction-study.ts 532 1`. Une empreinte de série compare les résultats de la campagne complète ayant les mêmes bornes. Garder la graine et les bornes exactes pour la reproduction.
+
+## Deux contre-épreuves prioritaires
+
+### Autorité à la frontière logique
+
+Reconstituer P à 100 U et 50 M, A à 20 U et 1 M, B à 30 U. Deux provinces par territoire, base quotidienne de 100 U par province et taux nuls. Une fois D6 confirmé, rendre D7 dû. Nord passe sous administration et contrôle économique Q à D7, en conservant P au militaire. Dans une seconde variante, rétablir P et A au civil le même jour et résoudre explicitement la contestation. Le mandat territorial passe alors de v1 à v3.
+
+Envoyer `same` après D7, sur A et B v1, avec regroupement indépendant et taux de revenu de 1 500 points de base. Faire les deux essais de date, à la prochaine clôture et au seuil P ≥ 50 M, aux cinq vitesses. Comparer D7 déjà confirmé avec D6 encore confirmé lors de la demande. Contrôler la résolution après rattrapage, les résultats des deux cibles à D14 puis la caisse à D21. A ne reçoit aucun droit. B doit recevoir 2 × 7 × 15 U et finir à 240 U dans les 20 paires. Le rejet de A doit persister même si le titulaire revient. Inverser le sens des transferts et retirer le droit d’une des deux parties pour vérifier qu’aucune jambe isolée n’est comptabilisée.
+
+Refaire le calcul sur un ordre amendé, sur une annulation, puis sur deux versions de mandat et un budget au plafond. Vérifier la priorité des révisions, la date de prise d’effet des décisions et la différence entre un accusé provisoire et le résultat d’admission. Les scripts [grouped.test.ts](grouped.test.ts) et [admissions.test.ts](admissions.test.ts) donnent les entrées. Pour le calcul indépendant, reconstruire les droits dans l’ordre réel des changements sans utiliser le résultat des sondes comme entrée.
+
+### Représentation des montants
+
+Fixer le taux de A à 1 000 points de base et chaque assiette quotidienne à 10 U. Après D6, dupliquer l’état. Pour la première ligne fiscale en attente, remplacer une unité entière par zéro unité et 10 000 dix-millièmes. L’égalité de la valeur arithmétique ne rend pas cette écriture admissible. Vérifier séparément le rejet par `auditFiscal`, par `validateEconomy` et à la construction d’une autorité depuis cette copie. L’horloge ne doit pas avancer. Le témoin intact doit parvenir à D7 avec 34 U dans la caisse de A. Refaire aux cinq vitesses.
+
+Contrôler les bornes 0 et 9 999, les restes négatifs ou fractionnaires, une valeur non finie, une unité hors plage et le maximum entier sûr plus un dix-millième. Déplacer la falsification du jour ouvert vers une semaine close, le solde d’ouverture ou la caisse courante. Altérer ensuite un reçu d’autorisation de 10 U, la pièce correspondante puis les deux ensemble. Vérifier que la décision d’origine peut encore les contredire lors de la restauration. Le livre seul ne prouve pas l’authenticité d’une falsification de toutes les pièces concordantes. Conserver les entrées externes hors du banc.
+
+### Lecture des mesures
+
+`checkpointUs` mesure la capture en mémoire, `resumeUs` la reprise en mémoire et `medianFullMs` la copie exhaustive en millisecondes. À 360 territoires et 156 semaines, les mesures historiques sont 23,4 µs, 34,4 µs et 17 112,578 ms, soit 17,11 s. Aucune valeur historique n’est remplacée. Une restauration depuis des données détachées inclut désormais des contrôles supplémentaires.
 
 Pour vérifier les performances si la mémoire disponible le permet, lancer chaque couple dans son propre processus. Trois copies exhaustives sont chronométrées par couple. À 360 territoires sur trois années, le tas observé a dépassé 1,4 Gio. Le temps varie selon la charge.
 
@@ -47,6 +70,8 @@ foreach ($semaines in 52,156) {
 8. **Rejeu.** Comparer les pièces et les résultats des cinq vitesses, puis les branches avant et après clôture. L’accusé physique peut conserver une échéance encore inconnue. Vérifier les résultats logiques après rattrapage. Comparer le rapport incrémental au rapport complet et au calcul indépendant. Le partage de fonctions entre les deux rapports interdit de considérer leur seule égalité comme une preuve comptable indépendante.
 
 ## Avis attendu
+
+La conservation exacte des dix-millièmes est la référence expérimentale privilégiée par le propriétaire. La règle financière définitive attend votre revue. Signaler séparément les décisions encore ouvertes sur les perceptions refusées, les reliquats, la priorité des ordres en concurrence et les droits en contrôle partiel.
 
 Pour chaque écart, donner le SHA, la graine éventuelle, la première date divergente, la pièce ou l’ordre, la devise, le calcul indépendant attendu, l’observation, la gravité et les étapes minimales de reproduction. Séparer défaut technique, hypothèse financière et choix de gameplay. Préciser les limites des contrôles réalisés.
 

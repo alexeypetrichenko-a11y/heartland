@@ -1,5 +1,7 @@
 # J2 · Corrections et qualification de la phase 1 bis
 
+> Archive de la phase 1 bis. Les valeurs d’origine sont conservées. Pour les règles d’admission, la validation des états et le sens des colonnes de temps, consulter la [phase 1 ter](PHASE-1-TER.md).
+
 [PR #78 en brouillon](https://github.com/alexeypetrichenko-a11y/heartland/pull/78) · [Mission #61 ouverte](https://github.com/alexeypetrichenko-a11y/heartland/issues/61) · [Mode d’emploi](README.md) · [Consignes pour Claude](REVUE-CLAUDE.md)
 
 Le prototype reste autonome dans `prototype/j2/`. La base obligatoire de cette itération est [`c8e6eb784ceeb4298a8d0aa7d9fdd72a9623098a`](https://github.com/alexeypetrichenko-a11y/heartland/commit/c8e6eb784ceeb4298a8d0aa7d9fdd72a9623098a). Les six lots concernent exclusivement J2-A à J2-E. Le banc ne valide ni J1 ni les contrats financiers. Aucun moteur, Atlas, J1-D3, lecteur ou format de sauvegarde, dépendance, workflow ou protection n’a changé. Aucun raccordement au jeu, aucune publication jouable.
