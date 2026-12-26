@@ -1,18 +1,18 @@
-# Revue financière indépendante · J2 phase 1 ter
+# Revue financière indépendante · J2 phase 1 quater
 
 **Destinataire** — Claude, responsable de la validation financière indépendante et des contrats comptables définitifs. Ce dossier présente une expérience. Le propriétaire garde les arbitrages de gameplay et toute décision d’intégration.
 
-[PR #78](https://github.com/alexeypetrichenko-a11y/heartland/pull/78) · [Mission #61](https://github.com/alexeypetrichenko-a11y/heartland/issues/61) · [Matrice et résultats actuels](PHASE-1-TER.md) · [Preuves avant et après](preuves-ter.txt) · [Phase précédente](PHASE-1-BIS.md)
+[PR #78](https://github.com/alexeypetrichenko-a11y/heartland/pull/78) · [Mission #61](https://github.com/alexeypetrichenko-a11y/heartland/issues/61) · [Rapport et empreintes](PHASE-1-QUATER.md) · [Avant](restore-before.ndjson) · [Après](restore-after.ndjson) · [Phase 1 ter](PHASE-1-TER.md) · [Phase 1 bis](PHASE-1-BIS.md)
 
 ## Partir d’une référence vérifiable
 
-Relever le SHA de tête de la PR en brouillon. Utiliser une copie propre de cette révision et vérifier que les lignes `tested` des quatre journaux Windows donnent bien cette tête. Le SHA de l’événement GitHub peut différer. La base de la phase 1 ter est `f8f5eb555080899bddd2a3ca4db2fca1b3e85a75`. Le répertoire concerné est `prototype/j2/`. Ne pas déduire une validation financière des résultats Windows.
+Relever le SHA de tête de la PR en brouillon. Utiliser une copie propre de cette révision et vérifier que les lignes `tested` des quatre journaux Windows donnent bien cette tête. Le SHA de l’événement GitHub peut différer. La base de la phase 1 quater est `35dec908f702aadc6cb1dba09144ebf8bde4958f`. Le répertoire concerné est `prototype/j2/`. Ne pas déduire une validation financière des résultats Windows.
 
 Depuis la racine du dépôt sous Windows avec Node 24 ou ultérieur et les dépendances existantes du verrou, lancer les contrôles ci-dessous. Le banc a été exécuté avec Node 26.15.1. Les scripts Node du prototype n’installent aucun paquet.
 
 ```powershell
 git rev-parse HEAD
-git diff --name-status f8f5eb555080899bddd2a3ca4db2fca1b3e85a75..HEAD
+git diff --name-status 35dec908f702aadc6cb1dba09144ebf8bde4958f..HEAD
 node --version
 node node_modules/typescript/bin/tsc -p prototype/j2/tsconfig.json
 node --experimental-strip-types --test --test-reporter=spec "prototype/j2/*.test.ts"
@@ -21,13 +21,46 @@ node --experimental-strip-types prototype/j2/fraction-study.ts
 node --experimental-strip-types prototype/j2/campaigns-bis.ts 9 1 -
 node --experimental-strip-types prototype/j2/campaigns-bis.ts 1 1000
 node --experimental-strip-types prototype/j2/interaction-study.ts 1 532
+node --experimental-strip-types prototype/j2/mutation-study.ts 1 20
 ```
 
 Comparer les trois lignes du calcul des fractions à [fraction-study.ndjson](fraction-study.ndjson) et les dix lignes déterministes des campagnes à [campaigns-bis.ndjson](campaigns-bis.ndjson), indépendamment des fins de ligne. Pour isoler une graine, utiliser son numéro puis 1. L’argument supplémentaire `-` supprime les intentions économiques. Les transferts de mandat et changements de contrôle du scénario subsistent.
 
 Comparer aussi les dix-neuf lignes de la campagne ciblée à [interaction-results.ndjson](interaction-results.ndjson). Pour isoler le plus grand cas, utiliser `node --experimental-strip-types prototype/j2/interaction-study.ts 532 1`. Une empreinte de série compare les résultats de la campagne complète ayant les mêmes bornes. Garder la graine et les bornes exactes pour la reproduction.
 
-## Deux contre-épreuves prioritaires
+Comparer les 20 lignes de [mutation-results.ndjson](mutation-results.ndjson), puis isoler une graine en remplaçant `1 20` par son numéro et `1`. Les 161 tests historiques et les 51 nouveaux sont à lancer séparément des quatre tâches GitHub. Vérifier également les empreintes des fichiers avec la commande du [rapport](PHASE-1-QUATER.md).
+
+## Restauration des ordres en priorité
+
+### Reproduire sans le script privé
+
+Dans une copie de la révision [21b973c](https://github.com/alexeypetrichenko-a11y/heartland/commit/21b973c2528462ad49838278e1d86804c6a9b62f) qui ajoute les tests avant correction, puis dans une copie de la tête, exécuter `node --experimental-strip-types --test prototype/j2/restoration.test.ts`. À la première révision, 15 témoins passent et 30 assertions de rejet échouent. À la tête, les 45 tests doivent passer. Contrôler le motif de chaque rejet. Une exception de programmation ou une erreur au premier pas serait un échec.
+
+Construire ensuite votre propre contrôle hors de l’autorité. Partir de 100/20/30 U chez P/A/B, sans prélèvement. Simuler chaque vitesse, numéroter les demandes, conserver leur auteur, le jour confirmé et le jour dû avant toute altération. Rétablir **une nouvelle copie JSON** et une horloge au même instant pour chaque essai. Ne jamais modifier le témoin. Après refus, comparer l’image et le statut de l’horloge aux valeurs d’entrée.
+
+| Moment | Modification unique | Résultat indépendant exigé |
+| --- | --- | --- |
+| D6 | Terminer le transfert de 15 U admis à D0 | Rejet de l’état prématuré |
+| D6 | Déplacer D7 à D14 | Rejet du report sans révision |
+| D6 | Déplacer D7 à D8 | Rejet immédiat de la date, sans attendre D8 |
+| D6 | Placer la soumission à D7 | Rejet de la soumission future |
+| D7 | Effacer les résultats, garder le reçu | Rejet du paiement sans résultat |
+| D6 | Inverser les ordres de 80 U vers A et 60 U vers B | Rejet de la priorité inversée |
+
+Sans mutation, vérifier le transfert simple depuis D6 puis D7. Il donne 85/35/30 U à D7, D8 et D14, avec un seul règlement. Pour la paire, A reçoit 80 U et B subit un refus pour fonds insuffisants. Exiger 20/100/30 U. Une simple vérification du total 150 U ne distingue pas la mauvaise répartition 40/20/90 U.
+
+### Refaire la chaîne de décision sans les fonctions testées
+
+1. Conserver hors de l’image le monde initial, les titulaires et délégataires, le livre d’ouverture, chaque demande originale datée, les changements territoriaux et les observations quotidiennes. Consigner séparément les reprises, les interruptions et les retraits de mandat. Un ancien état du banc sans preuves suffisantes doit être écarté.
+2. Sur papier ou dans un calcul indépendant, classer les demandes par siège et identifiant, puis rejouer la séquence globale. Distinguer réception physique et décision après confirmation. Toute révision acceptée prend rang à son admission. Un conflit refusé ne change rien. Distinguer une annulation, un ordre en attente de seuil et un ordre exécuté.
+3. Vérifier les versions au jour des actes et à l’exécution. Conserver les exclusions définitives lors des corrections. Contrôler le premier franchissement avec le solde de clôture en M et la première échéance hebdomadaire admissible. Le déclenchement survit au retour sous le seuil. Contrôler les deux sens de comparaison.
+4. Pointer chaque cible indépendante contre son résultat. Un transfert forme un seul groupe ordonné. Un mandat perdu laisse un résultat sans reçu. Une insuffisance de fonds produit un reçu de refus sans écriture. Un paiement validé exige l’instruction, le résultat, le reçu et la pièce de même identité. Une décision fiscale s’applique le lendemain. Doubler une demande de paiement et vérifier une seule dépense.
+5. Pour la graine 1 du [témoin](mutation-witness.ts), le transfert initial vers A est corrigé après la demande de B. B reçoit 56 U, P conserve 44 U et A conserve 20 U. À D21, B a aussi reçu 14 × 1 501 dix-millièmes, soit 88,1014 U au total. Le mouvement de 1 M à D7 puis son inverse à D14 sont distincts des comptes U. Vérifier les trois reprises D6, D7 et D14.
+6. Modifier ensemble un refus et son résultat, puis une écriture et ses soldes. Contrôler les 1 400 rejets. Refaire séparément les 60 cas cohérents, dont un paiement réécrit jusque dans la demande. Seule la comparaison avec une pièce indépendante permet de contredire une histoire entièrement cohérente. Le rejeu interne réutilise les règles du prototype. Il ne valide ni leur justesse financière ni l’authenticité des sources.
+
+## Reprendre les réserves antérieures
+
+**Condition et rattrapage.** Pour deux provinces, 100 U de base quotidienne par province, taux demandé 15 %, condition P ≥ 50 M. Si P commence à 50 M et verse 1 M à D7, la demande après D7 reste en attente à D21. Si P commence à 49 M et reçoit 1 M de A à D7, la demande après D13 donne une décision D14 puis 210 U à D21. Comparer à jour et depuis D6. Les [preuves bis](preuves-bis.txt) couvrent aussi le plafond budgétaire, la substitution de catégorie et le blocage de D8 sur une base de 1 U. Avec deux provinces, la référence exacte donne 2,1 U à D14 dans ce dernier cas.
 
 ### Autorité à la frontière logique
 
@@ -43,9 +76,9 @@ Fixer le taux de A à 1 000 points de base et chaque assiette quotidienne à 10 
 
 Contrôler les bornes 0 et 9 999, les restes négatifs ou fractionnaires, une valeur non finie, une unité hors plage et le maximum entier sûr plus un dix-millième. Déplacer la falsification du jour ouvert vers une semaine close, le solde d’ouverture ou la caisse courante. Altérer ensuite un reçu d’autorisation de 10 U, la pièce correspondante puis les deux ensemble. Vérifier que la décision d’origine peut encore les contredire lors de la restauration. Le livre seul ne prouve pas l’authenticité d’une falsification de toutes les pièces concordantes. Conserver les entrées externes hors du banc.
 
-### Lecture des mesures
+## Lecture des mesures
 
-`checkpointUs` mesure la capture en mémoire, `resumeUs` la reprise en mémoire et `medianFullMs` la copie exhaustive en millisecondes. À 360 territoires et 156 semaines, les mesures historiques sont 23,4 µs, 34,4 µs et 17 112,578 ms, soit 17,11 s. Aucune valeur historique n’est remplacée. Une restauration depuis des données détachées inclut désormais des contrôles supplémentaires.
+`checkpointUs` mesure la capture en mémoire, `resumeUs` la reprise en mémoire et `medianFullMs` la copie exhaustive en millisecondes. À 360 territoires et 156 semaines, les mesures historiques sont 23,4 µs, 34,4 µs et 17 112,578 ms, soit 17,11 s. Aucune valeur historique n’est remplacée. Le nouveau [banc de restauration](restore-bench.ts) isole la validation comptable, le contrôle des ordres et le coût complet depuis une copie détachée. Le dernier inclut le clonage, les deux validations et la protection des semaines. Ne pas additionner ces mesures indépendantes.
 
 Pour vérifier les performances si la mémoire disponible le permet, lancer chaque couple dans son propre processus. Trois copies exhaustives sont chronométrées par couple. À 360 territoires sur trois années, le tas observé a dépassé 1,4 Gio. Le temps varie selon la charge.
 
@@ -54,6 +87,8 @@ foreach ($semaines in 52,156) {
   foreach ($taille in 60,240,360) {
     node --expose-gc --experimental-strip-types prototype/j2/history-bench.ts $taille $semaines
     if ($LASTEXITCODE) { throw 'Échec du banc des historiques' }
+    node --expose-gc --experimental-strip-types prototype/j2/restore-bench.ts $taille $semaines
+    if ($LASTEXITCODE) { throw 'Échec de restauration' }
   }
 }
 ```
@@ -68,6 +103,10 @@ foreach ($semaines in 52,156) {
 6. **Précision.** Calculer en dix-millièmes sur les entrées brutes. Vérifier A exact, B report par payeur, site, catégorie, devise et bénéficiaire, puis C arrondi hebdomadaire au pair. Refaire les égalités à 0,5, 1,5, 2,5 et 3,5. Vérifier le report après changement de contrôle, le retour au titulaire initial, le refus d’encaissement et les écarts signés. Déterminer si ces reliquats constituent des créances ou d’autres obligations. Cette qualification n’est pas fixée.
 7. **Falsification.** Copier le livre et permuter une ligne de 15 U du revenu vers les bénéfices tout en gardant 210 U. Retirer les catégories à zéro. Changer payeur, base et taux à produit constant, lieu, bénéficiaire, date et devise. Après chaque manipulation isolée, réclamer le rejet. Pour une modification coordonnée, remplacer aussi les sources, justificatifs et résidus concernés. Comparer à une référence conservée hors du livre. Une référence refabriquée à partir du livre examiné serait circulaire.
 8. **Rejeu.** Comparer les pièces et les résultats des cinq vitesses, puis les branches avant et après clôture. L’accusé physique peut conserver une échéance encore inconnue. Vérifier les résultats logiques après rattrapage. Comparer le rapport incrémental au rapport complet et au calcul indépendant. Le partage de fonctions entre les deux rapports interdit de considérer leur seule égalité comme une preuve comptable indépendante.
+
+## Conventions provisoires à contester
+
+Les montants des tests, les assiettes et les coefficients sont synthétiques. Le banc solde les taxes avant les actes, exécute les révisions gagnantes par ordre d’admission et garde les autorisations ministérielles additives jusqu’à utilisation. Le paiement d’un engagement exige une demande explicite et des fonds pour la totalité. Une province contestée peut changer de bénéficiaire fiscal tout en gardant son barème territorial. Le mandat territorial complet exige le contrôle civil de toutes les provinces. La reprise du titulaire ne réactive pas son ancienne version. Ces choix techniques ne tranchent pas le gameplay.
 
 ## Avis attendu
 

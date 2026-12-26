@@ -1,6 +1,6 @@
 # J2 · Prototype territorial expérimental
 
-[Mission #61](https://github.com/alexeypetrichenko-a11y/heartland/issues/61) · [PR #78 en brouillon](https://github.com/alexeypetrichenko-a11y/heartland/pull/78) · [Phase 1 ter et résultats](PHASE-1-TER.md) · [Phase 1 bis](PHASE-1-BIS.md) · [Revue financière](REVUE-CLAUDE.md) · [Phase 1 initiale](QUALIFICATION.md)
+[Mission #61](https://github.com/alexeypetrichenko-a11y/heartland/issues/61) · [PR #78 en brouillon](https://github.com/alexeypetrichenko-a11y/heartland/pull/78) · [Phase 1 quater et résultats](PHASE-1-QUATER.md) · [Phase 1 ter](PHASE-1-TER.md) · [Phase 1 bis](PHASE-1-BIS.md) · [Revue financière](REVUE-CLAUDE.md) · [Phase 1 initiale](QUALIFICATION.md)
 
 **Périmètre J2-A à J2-E.** Ce banc TypeScript fonctionne dans le terminal, sur données fictives. Il est indépendant du jeu. Tous les ajouts sont dans `prototype/j2/`. La décision de valider J1, les contrats définitifs et toute intégration restent ouverts.
 
@@ -14,12 +14,14 @@ node --experimental-strip-types --test "prototype/j2/*.test.ts"
 node node_modules/typescript/bin/tsc -p prototype/j2/tsconfig.json
 node --experimental-strip-types prototype/j2/campaigns-bis.ts 1 1000
 node --experimental-strip-types prototype/j2/interaction-study.ts 1 532
+node --experimental-strip-types prototype/j2/mutation-study.ts 1 20
 node --experimental-strip-types prototype/j2/fraction-study.ts
 node --expose-gc --experimental-strip-types prototype/j2/history-bench.ts 360 52
+node --expose-gc --experimental-strip-types prototype/j2/restore-bench.ts 360 52
 npm run build
 ```
 
-Sous Windows, `npm.cmd` convient aussi. Le dernier banc reçoit un nombre de territoires puis de semaines. Le script historique `benchmark.ts` reste disponible pour la phase initiale. Les scripts habituels du jeu et le workflow Windows ne sélectionnent pas les tests de ce répertoire. Il faut donc exécuter les contrôles J2 séparément.
+Sous Windows, `npm.cmd` convient aussi. Les deux bancs de performance reçoivent un nombre de territoires puis de semaines. Le script historique `benchmark.ts` reste disponible pour la phase initiale. Les scripts habituels du jeu et le workflow Windows ne sélectionnent pas les tests de ce répertoire. Il faut donc exécuter les contrôles J2 séparément.
 
 ### Lire la démonstration
 
@@ -71,6 +73,7 @@ Sous Windows, `npm.cmd` convient aussi. Le dernier banc reçoit un nombre de ter
 - Pour une campagne, appeler `start(world, opening, policy, mode)` puis `session` et `EconomicAuthority`. Le quatrième argument propose `exact` par défaut, `carry` ou `nearest`. Le propriétaire privilégie la conservation exacte des dix-millièmes comme référence expérimentale. La décision financière reste ouverte. Ces choix s’appliquent aussi à `economicDay`. Le témoin historique `fixture()` sans mode marque les appels isolés à `economicDay` comme stricts. Il conserve le rejet des fractions et le retour en arrière d’un transfert en dépassement dans les tests d’origine. La file d’autorité traite toujours ces situations sans bloquer la campagne.
 - Lire `week.taxRefusals`, `week.adjustments` et `book.residues` avec les pièces. Un montant de caisse ou d’impôt contient `amount` unités entières et éventuellement `parts` dix-millièmes. Les colonnes consolidées utilisent un nombre pour les entiers sûrs et une chaîne décimale exacte pour les autres valeurs.
 - Interroger `authority.recent(n)` pour les dernières semaines et `authority.statement(membres)` pour le rapport incrémental. `authority.snapshot()` restitue une copie exhaustive indépendante. Capturer ensemble `clock.checkpoint()` et `authority.checkpoint()` à une frontière stable. La reprise en mémoire nécessite le curseur J1 correspondant.
+- Pour restaurer une copie détachée, fournir le même curseur J1 à `new EconomicAuthority(port, image)`. La [vérification](restoration.ts) compare l’historique des ordres au journal, aux mandats et aux pièces avant toute progression. Elle refuse les anciennes images expérimentales dépourvues de l’origine D0, du compteur ou des frontières d’admission. Aucune migration. Conserver à part les données d’origine et les demandes datées pour pouvoir repérer une réécriture cohérente. Le contrôle comptable seul, `validateEconomy`, ne reçoit pas les ordres.
 - Pour une revue hors ligne, `auditFiscal` reçoit le monde initial, les politiques, le mode, les observations et changements datés et les décisions acceptées, conservés indépendamment. Le contrat historique de `openBook` déclare la liste des catégories disponibles. Le contrat de campagne impose les trois.
 
 ## Lecture des comptes
