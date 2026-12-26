@@ -2,7 +2,7 @@ import type { CalendarDay } from '../../src/game/campaignClock.ts';
 import { identifier } from '../../src/game/orderSchedule.ts';
 import { Budgets } from './budgets.ts';
 import type { BudgetFailure } from './budgets.ts';
-import { Cashbook, centralPair, checkWeek, openBook, taxes } from './ledger.ts';
+import { Cashbook, centralPair, checkFacts, checkWeek, openBook, taxes } from './ledger.ts';
 import type { Allocation, Book, Commitment, Entry, Fact, Opening, Policy, Source, Tax, Transfer, Week } from './ledger.ts';
 import { method, settleTaxes } from './fractions.ts';
 import type { Mode } from './fractions.ts';
@@ -79,6 +79,8 @@ export function accrue(previous: Economy, day: CalendarDay, data: readonly Produ
     const rates = policies.get(p.territory);
     requireThat(row && rates && identifier(row.currency), 'Missing daily input ' + p.id);
     const { income, corporate, consumption } = row.bases;
+    requireThat(!Object.hasOwn(row, 'parts') && taxes.every(kind => !Object.hasOwn(row.bases[kind], 'parts')),
+      'Unexpected subunits on production');
     inputs.push([day.number, p.id, row.currency, row.valueAdded, income.payer, income.base,
       corporate.payer, corporate.base, consumption.payer, consumption.base]);
     pending.push({
@@ -162,6 +164,7 @@ export function close(accrued: Economy, instructions: readonly Instruction[]): E
 
   for (const instruction of structuredClone(instructions)) {
     requireThat(identifier(instruction.id), 'Missing request identity');
+    requireThat(!Object.hasOwn(instruction, 'parts'), 'Unexpected subunits on instruction');
     const known = prior.get(instruction.id);
     if (known) {
       requireThat(sameInstruction(known.instruction, instruction), 'Request conflict ' + instruction.id);
@@ -184,6 +187,8 @@ export function close(accrued: Economy, instructions: readonly Instruction[]): E
 export function economicDay(previous: Economy, day: CalendarDay, data: readonly Production[],
                             instructions: readonly Instruction[] = [], changes: readonly Change[] = []): Economy {
   requireThat(day.weekEnd || !instructions.length, 'Economic instructions require a weekly boundary');
+  // Direct callers can pass an edited partial week between two days.
+  checkFacts(previous.world, previous.pending, previous.book.weeks.length * 7, previous.world.day);
   const candidate = accrue(previous, day, data, changes);
   const contract = previous.book.taxContract;
   const legacy = contract.kind === 'campaign' && contract.strictBatch === true;

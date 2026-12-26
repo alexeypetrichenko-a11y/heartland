@@ -118,3 +118,38 @@ test('future mandate guesses cannot acquire rights on a later grant, including a
   while (a.step(production(e.world))) { /* drain */ }
   assert.deepEqual(player.orders()[0].outcomes.map(o => o.result), ['mandate-lost', 'applied']);
 });
+
+test('two deferred boundaries · D7 rescheduling supersedes a D14 freeze before the D14 correction', () => {
+  function replay(late: boolean) {
+    const e = fixture();
+    const data = production(e.world, 0, 100);
+    const c = new CampaignClock({ firstDay: '2028-01-01', speed: 1 });
+    const a = new EconomicAuthority(c, session(e, 'revision', 'trial', []));
+    const player = a.connect('player');
+    const order = must(player.submit({ requestId: 'original', after: 0,
+      command: { ...create(rate), schedule: { mode: 'date', day: 14 } } }));
+    function drain() {
+      while (c.status.backlog) assert.ok(a.step(data, c.status.confirmed === 6 ? [{
+        kind: 'control', id: 'exit', province: 'Nord', day: 7, military: 'P', economic: 'Q', administrative: 'Q',
+      }] : []));
+    }
+    c.advanceTo(6n * DAY); drain();
+    c.advanceTo(7n * DAY);
+    if (!late) drain();
+    must(player.submit({ requestId: 'later', after: 7, command: {
+      kind: 'edit', id: order.id, revision: 1, schedule: { mode: 'date', day: 21 },
+    } }));
+    c.advanceTo(14n * DAY);
+    if (!late) drain();
+    must(player.submit({ requestId: 'update', after: 14, command: {
+      kind: 'edit', id: order.id, revision: 2, action: { ...rate, basisPoints: 2000 },
+    } }));
+    c.advanceTo(28n * DAY); drain();
+    const { economy, orders } = a.snapshot();
+    assert.deepEqual(orders[0].outcomes.map(r => [r.day, r.result, r.revision]),
+      [[21, 'mandate-lost', 3], [21, 'applied', 3]]);
+    assert.equal(economy.book.cash[2].amount, 310);
+    return { economy, orders };
+  }
+  assert.deepEqual(replay(false), replay(true));
+});

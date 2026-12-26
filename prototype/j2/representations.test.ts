@@ -5,6 +5,8 @@ import { EconomicAuthority, session } from './authority.ts';
 import type { Session } from './authority.ts';
 import { auditFiscal } from './audit.ts';
 import { fixture, production, zero } from './fixtures.ts';
+import { economicDay } from './fiscal.ts';
+import { nextDay } from './territory.ts';
 import { scaled } from './units.ts';
 import { validateEconomy } from './validation.ts';
 
@@ -106,4 +108,46 @@ test('order image cannot diverge from the admitted amount or hide extra subunits
   assert.ok(cmd.kind === 'create');
   Object.assign(cmd.action, { parts: 0 });
   assert.throws(() => restore(clean), /journal instruction/);
+});
+
+test('a changed authorization needs a matching receipt and order', () => {
+  const { clean, audit, restore } = witness(8);
+  const entry = clean.economy.book.weeks[0].entries[0];
+  entry.amount = 7;
+  assert.equal(Reflect.get(clean.economy.receipts[0].instruction, 'amount'), 10);
+  assert.throws(() => audit(clean), /Posting receipt/);
+  assert.throws(() => restore(clean), /Posting receipt/);
+  Object.assign(clean.economy.receipts[0].instruction, { amount: 7 });
+  assert.throws(() => restore(clean), /Order receipt/);
+});
+
+test('an open week cannot mask a noncanonical but equivalent cash representation', () => {
+  const { clean, restore, audit } = witness(8);
+  const c = clean.economy.book.cash[0];
+  c.amount--;
+  c.parts = 10000;
+  assert.throws(() => audit(clean), /Invalid subunits/);
+  assert.throws(() => restore(clean), /Invalid subunits/);
+  c.amount++;
+  c.parts = 0;
+  assert.doesNotThrow(() => restore(clean));
+});
+
+test('direct input cannot silently discard fractions in a whole-only field or a corrupted partial week', () => {
+  const c = new CampaignClock({ firstDay: '2028-01-01', speed: 1 });
+  c.advanceTo(7n * DAY);
+  let e = fixture(undefined, { A: { ...zero, income: 1000 } }, undefined, 'exact');
+  const data = production(e.world, 1, 10);
+  const bad = structuredClone(data);
+  Object.assign(bad[0].bases.income, { parts: 1 });
+  assert.throws(() => nextDay(c, d => economicDay(e, d, bad)), /Unexpected subunits/);
+  e = nextDay(c, d => economicDay(e, d, data))!;
+  const image = structuredClone(e);
+  Object.assign(image.pending[0].taxes[0], { amount: 0, parts: 10000 });
+  assert.throws(() => nextDay(c, d => economicDay(image, d, data)), /Invalid subunits/);
+  assert.equal(c.status.confirmed, 1);
+  while (c.status.confirmed < 6) e = nextDay(c, d => economicDay(e, d, data))!;
+  const malformed = { id: 'hidden', kind: 'transfer', currency: 'U', from: 'P', to: 'A', amount: 1, parts: 5 } as const;
+  assert.throws(() => nextDay(c, d => economicDay(e, d, data, [malformed])), /Unexpected subunits/);
+  assert.equal(c.status.confirmed, 6);
 });
