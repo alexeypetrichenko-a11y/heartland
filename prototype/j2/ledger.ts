@@ -90,8 +90,28 @@ export function centralPair(world: World, from: string, to: string) {
 }
 
 export type Entry = Allocation | Commitment | Expense | Transfer;
+// A compact copy of the input, made before calculating any tax. Its
+// positions are fixed by the input contract, never by a fact's category.
+export type Source = [
+  day: number, province: string, currency: string, valueAdded: number,
+  household: string, income: number, firm: string, profit: number, buyer: string, spending: number,
+];
+export interface Decision {
+  id: string;
+  territory: string;
+  tax: Tax;
+  basisPoints: number;
+  effectiveDay: number;
+}
+export interface Policy { territory: string; rates: Record<Tax, number> }
+export type TaxContract =
+  | { kind: 'historical'; categories: Tax[] }
+  | { kind: 'campaign'; initial: Policy[] };
+
 export interface TaxRefusal { party: string; currency: string; reason: 'numeric-limit'; amount: string }
 export interface Week {
+  sources?: Source[];
+  decisions?: Decision[];
   taxRefusals?: TaxRefusal[];
   number: number;
   closeDay: number;
@@ -100,6 +120,7 @@ export interface Week {
 }
 
 export interface Book {
+  taxContract: TaxContract;
   opening: Opening;
   origins: Pick<Province, 'id' | 'territory' | 'administrative' | 'economic' | 'version'>[];
   weeks: Week[];
@@ -168,7 +189,7 @@ export class Cashbook {
   }
 }
 
-export function openBook(world: World, opening: Opening): Book {
+export function openBook(world: World, opening: Opening, categories: Tax[] = ['income']): Book {
   validateWorld(world);
   const members = new Set(parties(world));
   const sites = new Set(world.provinces.map(p => p.id));
@@ -191,7 +212,10 @@ export function openBook(world: World, opening: Opening): Book {
   }
   const origins = world.provinces.map(({ id, territory, administrative, economic, version }) =>
     ({ id, territory, administrative, economic, version }));
-  return { opening: structuredClone(opening), origins, cash, weeks: [] };
+  unique(categories, 'historical categories');
+  requireThat(categories.length && categories.every(t => taxes.includes(t)), 'Invalid historical categories');
+  return { opening: structuredClone(opening), origins, cash, weeks: [],
+    taxContract: { kind: 'historical', categories: [...categories] } };
 }
 
 export function checkWeek(world: World, number: number, week: Week) {

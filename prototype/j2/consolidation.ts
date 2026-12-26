@@ -5,6 +5,7 @@ import {
   Cashbook, accountKey, centralPair, checkMoney, checkWeek, openBook, settleTaxes,
 } from './ledger.ts';
 import type { Book, Cash, Fact, Money } from './ledger.ts';
+import { TaxTrail } from './taxTrail.ts';
 import { Budgets } from './budgets.ts';
 
 function column(currency: string) {
@@ -131,6 +132,7 @@ export function reconcile(world: World, book: Book, perimeter: readonly string[]
 
   const seen = new Set<string>();
   const budgets = new Budgets(actors);
+  const trail = new TaxTrail(world, book.taxContract);
   function claim(id: string) {
     requireThat(identifier(id) && !seen.has(id), 'Duplicate or invalid receipt ' + id);
     seen.add(id);
@@ -161,6 +163,7 @@ export function reconcile(world: World, book: Book, perimeter: readonly string[]
         sums.taxes += BigInt(t.amount);
       }
     }
+    trail.week(week, claim);
     for (const e of week.entries) {
       claim(e.id);
       checkMoney(e);

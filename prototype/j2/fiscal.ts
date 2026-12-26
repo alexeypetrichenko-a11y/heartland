@@ -3,14 +3,11 @@ import { identifier } from '../../src/game/orderSchedule.ts';
 import { Budgets } from './budgets.ts';
 import type { BudgetFailure } from './budgets.ts';
 import { Cashbook, centralPair, checkWeek, openBook, settleTaxes, taxes } from './ledger.ts';
-import type { Allocation, Book, Commitment, Entry, Fact, Opening, Tax, Transfer, Week } from './ledger.ts';
+import type { Allocation, Book, Commitment, Entry, Fact, Opening, Policy, Source, Tax, Transfer, Week } from './ledger.ts';
 import { natural, openDay, parties, requireThat, unique } from './territory.ts';
 import type { Change, World } from './territory.ts';
 
-export interface Policy {
-  territory: string;
-  rates: Record<Tax, number>; // basis points
-}
+export type { Policy } from './ledger.ts';
 
 export interface Production {
   province: string;
@@ -43,6 +40,7 @@ export interface Economy {
   book: Book;
   policy: Policy[];
   pending: Fact[];
+  inputs: Source[];
   receipts: Receipt[];
 }
 
@@ -53,9 +51,11 @@ export function start(world: World, opening: Opening, policy: Policy[]): Economy
   for (const p of policy) for (const kind of taxes) {
     requireThat(natural(p.rates[kind]) <= 10000, 'Invalid initial rate');
   }
+  const book = openBook(world, opening);
+  book.taxContract = { kind: 'campaign', initial: structuredClone(policy) };
   return {
-    world: structuredClone(world), book: openBook(world, opening), policy: policy.map(p => ({ territory: p.territory, rates: { ...p.rates } })),
-    pending: [], receipts: [],
+    world: structuredClone(world), book, policy: policy.map(p => ({ territory: p.territory, rates: { ...p.rates } })),
+    pending: [], inputs: [], receipts: [],
   };
 }
 
@@ -69,10 +69,14 @@ export function accrue(previous: Economy, day: CalendarDay, data: readonly Produ
   const policies = new Map(previous.policy.map(p => [p.territory, p.rates]));
   const members = new Set(parties(world));
   const pending = previous.pending.slice();
+  const inputs = previous.inputs.slice();
   for (const p of world.provinces) {
     const row = observations.get(p.id);
     const rates = policies.get(p.territory);
     requireThat(row && rates && identifier(row.currency), 'Missing daily input ' + p.id);
+    const { income, corporate, consumption } = row.bases;
+    inputs.push([day.number, p.id, row.currency, row.valueAdded, income.payer, income.base,
+      corporate.payer, corporate.base, consumption.payer, consumption.base]);
     pending.push({
       id: JSON.stringify(['production', day.number, p.id]), day: day.number, province: p.id,
       territory: p.territory, beneficiary: p.economic, version: p.version,
@@ -87,7 +91,7 @@ export function accrue(previous: Economy, day: CalendarDay, data: readonly Produ
       }),
     });
   }
-  return { ...previous, world, pending };
+  return { ...previous, world, pending, inputs };
 }
 
 // Flat, data-only requests. The effect identity is separate from the revision.
@@ -108,7 +112,8 @@ export function lookup(state: Economy, instruction: Instruction) {
 
 export function close(accrued: Economy, instructions: readonly Instruction[]): Economy {
   const { world, book, pending } = accrued;
-  const week: Week = { number: book.weeks.length + 1, closeDay: world.day, facts: pending, entries: [] };
+  const week: Week = { number: book.weeks.length + 1, closeDay: world.day,
+    facts: pending, entries: [], sources: accrued.inputs, decisions: [] };
   checkWeek(world, week.number, week);
   const members = new Set(parties(world));
   const budgets = Budgets.from(members, book);
@@ -128,6 +133,8 @@ export function close(accrued: Economy, instructions: readonly Instruction[]): E
       const { tax, basisPoints } = instruction;
       if (!rates || !taxes.includes(tax) || !Number.isSafeInteger(basisPoints) ||
           basisPoints < 0 || basisPoints > 10000) return 'invalid-policy';
+      week.decisions!.push({ id: instruction.id, territory: instruction.party, tax,
+        basisPoints, effectiveDay: world.day + 1 });
       rates[tax] = basisPoints;
       return 'applied';
     }
@@ -165,7 +172,7 @@ export function close(accrued: Economy, instructions: readonly Instruction[]): E
     receipts.push(receipt);
   }
   return {
-    world, pending: [], policy, receipts,
+    world, pending: [], inputs: [], policy, receipts,
     book: { ...book, weeks: [...book.weeks, week], cash: cash.balances() },
   };
 }
