@@ -109,7 +109,7 @@ export interface Decision {
 export interface Policy { territory: string; rates: Record<Tax, number> }
 export type TaxContract =
   | { kind: 'historical'; categories: Tax[] }
-  | { kind: 'campaign'; initial: Policy[]; mode?: Mode };
+  | { kind: 'campaign'; initial: Policy[]; mode?: Mode; strictBatch?: true };
 
 export interface TaxRefusal { party: string; currency: string; reason: 'numeric-limit'; amount: string }
 export interface Week {

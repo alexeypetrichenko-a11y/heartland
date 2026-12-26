@@ -101,7 +101,7 @@ export function accrue(previous: Economy, day: CalendarDay, data: readonly Produ
 // The trusted sandbox supplies validated instructions, never an arbitrary callback.
 export function sameInstruction(a: Instruction, b: Instruction) {
   return Object.keys(a).length === Object.keys(b).length &&
-    Object.entries(a).every(([k, v]) => Object.hasOwn(b, k) && b[k as keyof Instruction] === v);
+    Object.entries(a).every(([k, v]) => Object.hasOwn(b, k) && Object.is(b[k as keyof Instruction], v));
 }
 
 // No day token is required to retrieve a lost acknowledgement. A conflict
@@ -186,7 +186,7 @@ export function economicDay(previous: Economy, day: CalendarDay, data: readonly 
   requireThat(day.weekEnd || !instructions.length, 'Economic instructions require a weekly boundary');
   const candidate = accrue(previous, day, data, changes);
   const contract = previous.book.taxContract;
-  const legacy = contract.kind === 'campaign' && !contract.mode;
+  const legacy = contract.kind === 'campaign' && contract.strictBatch === true;
   if (legacy) requireThat(!candidate.pending.slice(previous.pending.length)
     .some(f => f.taxes.some(t => t.parts)), 'Fractional test amount in strict batch');
   if (!day.weekEnd) return candidate;

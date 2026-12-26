@@ -1,5 +1,5 @@
 import { identifier } from '../../src/game/orderSchedule.ts';
-import { checkMoney, exact, ministries } from './ledger.ts';
+import { exact, ministries } from './ledger.ts';
 import type { Allocation, Book, Commitment, Entry, Expense, Ministry } from './ledger.ts';
 import { requireThat } from './territory.ts';
 
@@ -29,8 +29,8 @@ export class Budgets {
 
   check(row: Entry, day: number): BudgetFailure | null {
     if (row.kind === 'transfer') return null;
-    checkMoney(row);
-    if (!row.amount || !identifier(row.id)) return 'invalid-budget';
+    if (!identifier(row.id) || !identifier(row.currency) ||
+        !Number.isSafeInteger(row.amount) || row.amount <= 0) return 'invalid-budget';
     if (row.kind === 'expense') {
       const c = this.#contracts.get(row.commitment);
       if (!c || c.party !== row.from) return 'unknown-commitment';

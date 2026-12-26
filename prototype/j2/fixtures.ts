@@ -16,7 +16,11 @@ export function fixture(world = synthetic(), rates: Record<string, Record<Tax, n
   const policy: Policy[] = world.territories.map(t => ({
     territory: t.id, rates: { ...(Object.hasOwn(rates, t.id) ? rates[t.id] : zero) },
   }));
-  return start(world, { cash, physical: [], instruments: [] }, policy, mode);
+  const e = start(world, { cash, physical: [], instruments: [] }, policy, mode);
+  // Only for the original all-or-nothing economicDay fixture. New direct
+  // clients use start() or specify a mode. The authority always settles.
+  if (!mode && e.book.taxContract.kind === 'campaign') e.book.taxContract.strictBatch = true;
+  return e;
 }
 
 export function production(world: World, valueAdded = 0, income = 0, corporate = 0, consumption = 0): Production[] {
