@@ -1,0 +1,46 @@
+{"speed":1,"name":"D6-temoin","accepted":true,"D7":{"cash":[85,35,30],"paid":[["A","applied"]],"outcomes":[1]},"D8":{"cash":[85,35,30],"paid":[["A","applied"]],"outcomes":[1]},"D14":{"cash":[85,35,30],"paid":[["A","applied"]],"outcomes":[1]}}
+{"speed":1,"name":"D6-complete","rejected":"Order state mismatch"}
+{"speed":1,"name":"D6-due14","rejected":"Order deadline mismatch"}
+{"speed":1,"name":"D6-due8","rejected":"Order deadline mismatch"}
+{"speed":1,"name":"D6-after7","rejected":"Order submission mismatch"}
+{"speed":1,"name":"D7-temoin","accepted":true,"D7":{"cash":[85,35,30],"paid":[["A","applied"]],"outcomes":[1]},"D8":{"cash":[85,35,30],"paid":[["A","applied"]],"outcomes":[1]},"D14":{"cash":[85,35,30],"paid":[["A","applied"]],"outcomes":[1]}}
+{"speed":1,"name":"D7-resultat-manquant","rejected":"Order outcomes mismatch"}
+{"speed":1,"name":"D6-priorite-temoin","accepted":true,"D7":{"cash":[20,100,30],"paid":[["A","applied"],["B","insufficient-funds"]],"outcomes":[1,1]},"D8":{"cash":[20,100,30],"paid":[["A","applied"],["B","insufficient-funds"]],"outcomes":[1,1]},"D14":{"cash":[20,100,30],"paid":[["A","applied"],["B","insufficient-funds"]],"outcomes":[1,1]}}
+{"speed":1,"name":"D6-permutation","rejected":"Order priority or identity mismatch"}
+{"speed":2,"name":"D6-temoin","accepted":true,"D7":{"cash":[85,35,30],"paid":[["A","applied"]],"outcomes":[1]},"D8":{"cash":[85,35,30],"paid":[["A","applied"]],"outcomes":[1]},"D14":{"cash":[85,35,30],"paid":[["A","applied"]],"outcomes":[1]}}
+{"speed":2,"name":"D6-complete","rejected":"Order state mismatch"}
+{"speed":2,"name":"D6-due14","rejected":"Order deadline mismatch"}
+{"speed":2,"name":"D6-due8","rejected":"Order deadline mismatch"}
+{"speed":2,"name":"D6-after7","rejected":"Order submission mismatch"}
+{"speed":2,"name":"D7-temoin","accepted":true,"D7":{"cash":[85,35,30],"paid":[["A","applied"]],"outcomes":[1]},"D8":{"cash":[85,35,30],"paid":[["A","applied"]],"outcomes":[1]},"D14":{"cash":[85,35,30],"paid":[["A","applied"]],"outcomes":[1]}}
+{"speed":2,"name":"D7-resultat-manquant","rejected":"Order outcomes mismatch"}
+{"speed":2,"name":"D6-priorite-temoin","accepted":true,"D7":{"cash":[20,100,30],"paid":[["A","applied"],["B","insufficient-funds"]],"outcomes":[1,1]},"D8":{"cash":[20,100,30],"paid":[["A","applied"],["B","insufficient-funds"]],"outcomes":[1,1]},"D14":{"cash":[20,100,30],"paid":[["A","applied"],["B","insufficient-funds"]],"outcomes":[1,1]}}
+{"speed":2,"name":"D6-permutation","rejected":"Order priority or identity mismatch"}
+{"speed":3,"name":"D6-temoin","accepted":true,"D7":{"cash":[85,35,30],"paid":[["A","applied"]],"outcomes":[1]},"D8":{"cash":[85,35,30],"paid":[["A","applied"]],"outcomes":[1]},"D14":{"cash":[85,35,30],"paid":[["A","applied"]],"outcomes":[1]}}
+{"speed":3,"name":"D6-complete","rejected":"Order state mismatch"}
+{"speed":3,"name":"D6-due14","rejected":"Order deadline mismatch"}
+{"speed":3,"name":"D6-due8","rejected":"Order deadline mismatch"}
+{"speed":3,"name":"D6-after7","rejected":"Order submission mismatch"}
+{"speed":3,"name":"D7-temoin","accepted":true,"D7":{"cash":[85,35,30],"paid":[["A","applied"]],"outcomes":[1]},"D8":{"cash":[85,35,30],"paid":[["A","applied"]],"outcomes":[1]},"D14":{"cash":[85,35,30],"paid":[["A","applied"]],"outcomes":[1]}}
+{"speed":3,"name":"D7-resultat-manquant","rejected":"Order outcomes mismatch"}
+{"speed":3,"name":"D6-priorite-temoin","accepted":true,"D7":{"cash":[20,100,30],"paid":[["A","applied"],["B","insufficient-funds"]],"outcomes":[1,1]},"D8":{"cash":[20,100,30],"paid":[["A","applied"],["B","insufficient-funds"]],"outcomes":[1,1]},"D14":{"cash":[20,100,30],"paid":[["A","applied"],["B","insufficient-funds"]],"outcomes":[1,1]}}
+{"speed":3,"name":"D6-permutation","rejected":"Order priority or identity mismatch"}
+{"speed":4,"name":"D6-temoin","accepted":true,"D7":{"cash":[85,35,30],"paid":[["A","applied"]],"outcomes":[1]},"D8":{"cash":[85,35,30],"paid":[["A","applied"]],"outcomes":[1]},"D14":{"cash":[85,35,30],"paid":[["A","applied"]],"outcomes":[1]}}
+{"speed":4,"name":"D6-complete","rejected":"Order state mismatch"}
+{"speed":4,"name":"D6-due14","rejected":"Order deadline mismatch"}
+{"speed":4,"name":"D6-due8","rejected":"Order deadline mismatch"}
+{"speed":4,"name":"D6-after7","rejected":"Order submission mismatch"}
+{"speed":4,"name":"D7-temoin","accepted":true,"D7":{"cash":[85,35,30],"paid":[["A","applied"]],"outcomes":[1]},"D8":{"cash":[85,35,30],"paid":[["A","applied"]],"outcomes":[1]},"D14":{"cash":[85,35,30],"paid":[["A","applied"]],"outcomes":[1]}}
+{"speed":4,"name":"D7-resultat-manquant","rejected":"Order outcomes mismatch"}
+{"speed":4,"name":"D6-priorite-temoin","accepted":true,"D7":{"cash":[20,100,30],"paid":[["A","applied"],["B","insufficient-funds"]],"outcomes":[1,1]},"D8":{"cash":[20,100,30],"paid":[["A","applied"],["B","insufficient-funds"]],"outcomes":[1,1]},"D14":{"cash":[20,100,30],"paid":[["A","applied"],["B","insufficient-funds"]],"outcomes":[1,1]}}
+{"speed":4,"name":"D6-permutation","rejected":"Order priority or identity mismatch"}
+{"speed":5,"name":"D6-temoin","accepted":true,"D7":{"cash":[85,35,30],"paid":[["A","applied"]],"outcomes":[1]},"D8":{"cash":[85,35,30],"paid":[["A","applied"]],"outcomes":[1]},"D14":{"cash":[85,35,30],"paid":[["A","applied"]],"outcomes":[1]}}
+{"speed":5,"name":"D6-complete","rejected":"Order state mismatch"}
+{"speed":5,"name":"D6-due14","rejected":"Order deadline mismatch"}
+{"speed":5,"name":"D6-due8","rejected":"Order deadline mismatch"}
+{"speed":5,"name":"D6-after7","rejected":"Order submission mismatch"}
+{"speed":5,"name":"D7-temoin","accepted":true,"D7":{"cash":[85,35,30],"paid":[["A","applied"]],"outcomes":[1]},"D8":{"cash":[85,35,30],"paid":[["A","applied"]],"outcomes":[1]},"D14":{"cash":[85,35,30],"paid":[["A","applied"]],"outcomes":[1]}}
+{"speed":5,"name":"D7-resultat-manquant","rejected":"Order outcomes mismatch"}
+{"speed":5,"name":"D6-priorite-temoin","accepted":true,"D7":{"cash":[20,100,30],"paid":[["A","applied"],["B","insufficient-funds"]],"outcomes":[1,1]},"D8":{"cash":[20,100,30],"paid":[["A","applied"],["B","insufficient-funds"]],"outcomes":[1,1]},"D14":{"cash":[20,100,30],"paid":[["A","applied"],["B","insufficient-funds"]],"outcomes":[1,1]}}
+{"speed":5,"name":"D6-permutation","rejected":"Order priority or identity mismatch"}
+{"controls":15,"accepted":0,"rejected":30}
