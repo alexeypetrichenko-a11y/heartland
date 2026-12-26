@@ -16,7 +16,8 @@ interface Admission {
   author: string;
   admittedAt: number;
   request: Request;
-  reply: Reply;
+  reply: Reply; // immutable transport acknowledgement
+  resolution?: Reply; // settled only after the requested day is available
 }
 
 export interface Session {
@@ -82,7 +83,7 @@ function prepare(previous: Session, day: CalendarDay, data: readonly Production[
       const outcome: Outcome = {
         key, targets, revision: order.revision, day: day.number, due: day.number, result: 'mandate-lost',
       };
-      if (group.every(t => canExecute(order.author, t))) {
+      if (group.every(t => !order.denied?.includes(t.id) && canExecute(order.author, t))) {
         requireThat(!awaiting.has(key), 'Repeated effect ' + key);
         instructions.push(instruction(order, targets, key));
         awaiting.set(key, outcome);
@@ -179,7 +180,20 @@ export class EconomicAuthority {
   }
 
   step(data: readonly Production[], changes: readonly Change[] = []) {
-    const next = nextDay(this.#port, day => prepare(this.#state, day, data, changes));
+    const next = nextDay(this.#port, day => {
+      // Only the post-day candidate has the correct control versions. Replay
+      // admissions in their original sequence, before publishing that candidate.
+      let state = prepare(this.#state, day, data, changes);
+      let journal: Admission[] | undefined;
+      for (const [i, row] of state.journal.entries()) {
+        if (row.request.after !== day.number || !row.reply.ok || !row.reply.pending || row.resolution) continue;
+        const decision = this.#decide(state, row.author, row.request);
+        state = decision.next ?? state;
+        journal ??= state.journal.slice();
+        journal[i] = { ...row, resolution: decision.reply };
+      }
+      return journal ? { ...state, journal } : state;
+    });
     if (!next) return false;
     this.#state = next;
     return true;
@@ -197,6 +211,11 @@ export class EconomicAuthority {
     return Object.freeze({
       preview: (input: unknown) => send(input, true),
       submit: (input: unknown) => send(input, false),
+      resolution: (requestId: string): Reply | undefined => {
+        if (!current()) return deny('stale-session');
+        const row = this.#state.journal.find(j => j.author === seat && j.request.requestId === requestId);
+        return structuredClone(row?.resolution ?? row?.reply);
+      },
       orders: () => current() ? structuredClone(this.#state.orders.filter(o => o.author === seat)) : [],
       targets: (): Target[] => {
         if (!current()) return [];
@@ -220,7 +239,7 @@ export class EconomicAuthority {
     if (known) {
       return fingerprint(known.request) === fingerprint(request) ? structuredClone(known.reply) : deny('request-reused');
     }
-    const decision = this.#decide(author, request);
+    const decision = this.#route(author, request);
     const { reply } = decision;
     if (!preview) {
       const state = decision.next ?? this.#state;
@@ -232,18 +251,48 @@ export class EconomicAuthority {
     return structuredClone(reply);
   }
 
-  #decide(author: string, request: Request): { reply: Reply; next?: Session } {
-    const fail = (why: Denial) => ({ reply: deny(why) });
+  #route(author: string, request: Request): { reply: Reply; next?: Session } {
     const state = this.#state;
-    const { world } = state.economy;
     const { after, command: cmd } = request;
     const time = this.#port.status;
-    if (time.phase !== 'running' && time.phase !== 'paused') return fail('closed');
-    if (time.computing || after !== time.due) return fail('frozen');
+    if (time.phase !== 'running' && time.phase !== 'paused') return { reply: deny('closed') };
+    if (time.computing || after !== time.due) return { reply: deny('frozen') };
+    if (time.confirmed === after) return this.#decide(state, author, request);
+
+    // Buffer the request, never a speculative order, grant or payment. A
+    // pending acknowledgement promises neither authority nor execution.
+    let id = orderId(state, author, request.requestId);
+    let revision = 1, due: number | null = null;
+    if (cmd.kind === 'edit' || cmd.kind === 'cancel') {
+      const prior = state.orders.find(o => o.id === cmd.id && o.author === author);
+      if (prior && prior.state !== 'open') return { reply: deny('terminal') };
+      const pendingEdit = prior && state.journal.some(j => j.author === author && j.reply.ok &&
+        j.reply.pending && !j.resolution && j.request.command.kind === 'edit' && j.request.command.id === cmd.id);
+      if (prior && !pendingEdit && prior.due !== null && prior.due <= after) return { reply: deny('frozen') };
+      // Keep J1's conservative lock for a previously admitted individual
+      // trigger whose execution window is still being computed.
+      if (prior && !pendingEdit && prior.targets.length === 1 && prior.due === null && prior.after < after) {
+        return { reply: deny('frozen') };
+      }
+      id = cmd.id;
+      revision = cmd.revision + 1;
+    } else if (cmd.kind === 'mandate') {
+      revision = cmd.target.version + 1;
+      due = after;
+    } else {
+      if (cmd.schedule.mode === 'date' && cmd.schedule.day <= after) return { reply: deny('date-closed') };
+      due = deadline('tax', cmd.schedule, after, 0, undefined);
+    }
+    return { reply: { ok: true, id, revision, due, cancelled: false, pending: true } };
+  }
+
+  #decide(state: Session, author: string, request: Request): { reply: Reply; next?: Session } {
+    const fail = (why: Denial) => ({ reply: deny(why) });
+    const { world } = state.economy;
+    const { after, command: cmd } = request;
+    requireThat(after === world.day, 'Admission outside the confirmed boundary');
     const id = orderId(state, author, request.requestId);
     if (cmd.kind === 'mandate') {
-      // A direct handover changes the current boundary. Never backdate it into a backlog.
-      if (time.due !== time.confirmed) return fail('frozen');
       const t = world.territories.find(t => t.id === cmd.target.id);
       if (!t || !world.powers.some(p => p.id === t.power && p.player === author) ||
           (cmd.seat !== author && !state.delegates.includes(cmd.seat))) return fail('unavailable');
@@ -268,7 +317,7 @@ export class EconomicAuthority {
       const original = state.orders.find(o => o.id === cmd.id && o.author === author);
       if (!original) return fail('unavailable');
       if (original.state !== 'open') return fail('terminal');
-      if (original.due === null ? original.after < after && time.confirmed < after : original.due <= after) {
+      if (original.due !== null && original.due <= after) {
         return fail('frozen');
       }
       if (original.revision !== cmd.revision) return fail('conflict');
@@ -285,7 +334,14 @@ export class EconomicAuthority {
     }
     if (cmd.kind !== 'cancel') {
       const canAdmit = rights(world);
-      if (!order.targets.every(t => canAdmit(author, t))) return fail('unavailable');
+      const denied = order.targets.filter(t => order.denied?.includes(t.id) || !canAdmit(author, t)).map(t => t.id);
+      if (denied.length) {
+        if (order.grouping === 'together' || order.targets.length === 1) return fail('unavailable');
+        if (denied.length === order.targets.length) {
+          return { reply: { ok: false, reason: 'unavailable', denied } };
+        }
+        order.denied = denied;
+      }
       if (order.action.kind === 'rate' && order.targets.some(t => world.powers.some(p => p.id === t.id))) {
         return fail('invalid-request');
       }
@@ -298,15 +354,13 @@ export class EconomicAuthority {
         if (plan.mode === 'when' && indicator(state.economy, author) === undefined) {
           return fail('indicator-unavailable');
         }
-        // Receipt is immutable. A null due during catch-up means observation
-        // pending. The authoritative order acquires its due on confirmation.
-        const balance = plan.mode === 'when' && time.confirmed === after
-          ? visibleM(state.economy, author, plan) : undefined;
+        const balance = plan.mode === 'when' ? visibleM(state.economy, author, plan) : undefined;
         order.due = deadline('tax', plan, after, 0, balance);
       }
     }
     const reply = {
       ok: true as const, id: order.id, revision: order.revision, due: order.due, cancelled: order.state === 'cancelled',
+      ...(order.denied ? { denied: order.denied } : {}),
     };
     return { reply, next: { ...state, orders: [...state.orders.filter(o => o.id !== order.id), order] } };
   }

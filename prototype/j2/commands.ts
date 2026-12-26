@@ -30,8 +30,8 @@ export type Denial = 'invalid-request' | 'request-reused' | 'closed' | 'frozen' 
   'date-closed' | 'stale-session' | 'unavailable' | 'conflict' | 'terminal';
 
 export type Reply =
-  | { ok: false; reason: Denial }
-  | { ok: true; id: string; revision: number; due: number | null; cancelled: boolean };
+  | { ok: false; reason: Denial; denied?: string[] }
+  | { ok: true; id: string; revision: number; due: number | null; cancelled: boolean; pending?: true; denied?: string[] };
 
 export interface Outcome {
   key: string;
@@ -43,6 +43,7 @@ export interface Outcome {
 }
 
 export interface Order extends Plan {
+  denied?: string[]; // inadmissible at the logical boundary, even if a future version later matches
   id: string;
   author: string;
   after: number;
