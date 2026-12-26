@@ -1,6 +1,6 @@
 # J2 · Prototype territorial expérimental
 
-[Mission #61](https://github.com/alexeypetrichenko-a11y/heartland/issues/61) · [PR #78 en brouillon](https://github.com/alexeypetrichenko-a11y/heartland/pull/78) · [Qualification et mesures](QUALIFICATION.md)
+[Mission #61](https://github.com/alexeypetrichenko-a11y/heartland/issues/61) · [PR #78 en brouillon](https://github.com/alexeypetrichenko-a11y/heartland/pull/78) · [Phase 1 bis et matrice des anomalies](PHASE-1-BIS.md) · [Revue financière](REVUE-CLAUDE.md) · [Phase 1 initiale](QUALIFICATION.md)
 
 **Périmètre J2-A à J2-E.** Ce banc TypeScript fonctionne dans le terminal, sur données fictives. Il est indépendant du jeu. Tous les ajouts sont dans `prototype/j2/`. La décision de valider J1, les contrats définitifs et toute intégration restent ouverts.
 
@@ -12,11 +12,13 @@ Depuis la racine du dépôt avec Node 24 ou plus récent. La démonstration et l
 node --experimental-strip-types prototype/j2/demo.ts
 node --experimental-strip-types --test "prototype/j2/*.test.ts"
 node node_modules/typescript/bin/tsc -p prototype/j2/tsconfig.json
-node --expose-gc --experimental-strip-types prototype/j2/benchmark.ts
+node --experimental-strip-types prototype/j2/campaigns-bis.ts 1 1000
+node --experimental-strip-types prototype/j2/fraction-study.ts
+node --expose-gc --experimental-strip-types prototype/j2/history-bench.ts 360 52
 npm run build
 ```
 
-Sous Windows, `npm.cmd` convient aussi. Pour mesurer une seule taille, ajouter par exemple `60` après `benchmark.ts`. Les scripts habituels du jeu et le workflow Windows ne sélectionnent pas les tests de ce répertoire. Il faut donc exécuter les contrôles J2 séparément.
+Sous Windows, `npm.cmd` convient aussi. Le dernier banc reçoit un nombre de territoires puis de semaines. Le script historique `benchmark.ts` reste disponible pour la phase initiale. Les scripts habituels du jeu et le workflow Windows ne sélectionnent pas les tests de ce répertoire. Il faut donc exécuter les contrôles J2 séparément.
 
 ### Lire la démonstration
 
@@ -54,8 +56,15 @@ Sous Windows, `npm.cmd` convient aussi. Pour mesurer une seule taille, ajouter p
 - Une demande nomme `requestId`, `after` (dernier jour déjà dû), `command`, puis les cibles et leurs versions. L’identité de l’intention combine campagne, branche, auteur et demande initiale. La clé d’effet ajoute une cible ou la paire ordonnée. Une correction conserve cette clé. Une répétition conforme retrouve son accusé. Un contenu différent sous la même identité reçoit `request-reused`. Les résultats d’exécution figurent sous `outcomes`.
 - Les corrections exigent la révision en vigueur et les droits. L’auteur peut annuler avant l’échéance, même en pause ou après perte du mandat. Les entrées périmées, gelées ou fermées sont refusées. Une remise de mandat est immédiate au dernier point confirmé sans retard. Elle est refusée tant que des jours déjà fermés restent à calculer, pour éviter de modifier leurs droits rétroactivement.
 - Un transfert exige simultanément les deux mandats. Pour les décisions indépendantes, une cible perdue reçoit un refus et les autres restent traitées. Le siège local simule un délégataire IA sur instruction du banc. Il n’élabore aucune stratégie autonome.
-- Seul un taux peut viser une date ou le premier franchissement d’un seuil J1 de trésorerie centrale visible en M. Aucune conversion implicite depuis U. Les autres ordres visent la prochaine clôture. L’échéance d’une obligation est un attribut du contrat, elle n’ordonne jamais un paiement automatique.
+- Seul un taux peut viser une date ou le premier franchissement d’un seuil J1 de trésorerie centrale visible en M. À `after=N`, observer le solde de fin de DN, une fois les écritures confirmées. Un accusé sans échéance pendant le rattrapage attend cette observation. Aucune conversion implicite depuis U. Les autres ordres visent la prochaine clôture. L’échéance d’une obligation est un attribut du contrat, elle n’ordonne jamais un paiement automatique.
 - `start`, `accrue`, `close` et `economicDay` servent au calcul de confiance et aux témoins financiers isolés. Les commandes des sièges passent par l’autorité. Les images d’état sont des copies du banc, sans format de sauvegarde public. L’historique complet est conservé en mémoire.
+
+### Utiliser les corrections de phase 1 bis
+
+- Pour une campagne, appeler `start(world, opening, policy, mode)` puis `session` et `EconomicAuthority`. Le quatrième argument propose `exact` par défaut, `carry` ou `nearest`. Ces choix expérimentaux s’appliquent aussi à `economicDay`. Le témoin historique `fixture()` sans mode marque les appels isolés à `economicDay` comme stricts. Il conserve le rejet des fractions et le retour en arrière d’un transfert en dépassement dans les tests d’origine. La file d’autorité traite toujours ces situations sans bloquer la campagne.
+- Lire `week.taxRefusals`, `week.adjustments` et `book.residues` avec les pièces. Un montant de caisse ou d’impôt contient `amount` unités entières et éventuellement `parts` dix-millièmes. Les colonnes consolidées utilisent un nombre pour les entiers sûrs et une chaîne décimale exacte pour les autres valeurs.
+- Interroger `authority.recent(n)` pour les dernières semaines et `authority.statement(membres)` pour le rapport incrémental. `authority.snapshot()` restitue une copie exhaustive indépendante. Capturer ensemble `clock.checkpoint()` et `authority.checkpoint()` à une frontière stable. La reprise en mémoire nécessite le curseur J1 correspondant.
+- Pour une revue hors ligne, `auditFiscal` reçoit le monde initial, les politiques, le mode, les observations et changements datés et les décisions acceptées, conservés indépendamment. Le contrat historique de `openBook` déclare la liste des catégories disponibles. Le contrat de campagne impose les trois.
 
 ## Lecture des comptes
 
@@ -79,6 +88,6 @@ Sous Windows, `npm.cmd` convient aussi. Pour mesurer une seule taille, ajouter p
 
 **Propriétaire.** Confirmer le traitement d’un ordre couvrant un territoire partiellement contesté, les pouvoirs précis du délégataire, les priorités entre décisions simultanées et le cycle des enveloppes ministérielles. Le banc exige le contrôle civil de toutes les provinces pour un ordre territorial global. Il maintient le barème territorial en vigueur lorsqu’un bénéficiaire provisoire encaisse le produit d’une province. Les enveloppes sont additives, reportées sans échéance implicite, avec règlement intégral sur ordre explicite.
 
-**Claude.** Vérifier les calculs indépendants, la définition de la valeur ajoutée, les périmètres, la symétrie des éliminations, le classement des titres et engagements, les payeurs, le rattachement temporel et les règles de précision. Les assiettes sont fournies par les tests. Le calcul expérimental multiplie une base entière par un taux entier en points de base puis divise par 10 000. Tout résultat fractionnaire ou dépassement d’entier exact bloque le calcul. Aucune décision définitive sur les arrondis, l’assiette réelle ou les effets macroéconomiques.
+**Claude.** Vérifier les calculs indépendants, la définition de la valeur ajoutée, les périmètres, la symétrie des éliminations, le classement des titres et engagements, les payeurs, le rattachement temporel et les règles de précision. Les assiettes sont fournies par les tests. Le calcul expérimental multiplie une base entière par un taux entier en points de base puis divise par 10 000. Les produits et les cumuls utilisent des entiers de précision arbitraire. Les écritures impossibles donnent des refus explicites. Aucune décision définitive sur les arrondis, l’assiette réelle ou les effets macroéconomiques.
 
 **Hors phase 1.** Banque centrale, intérêts et défaut, émissions, remboursement ou change, succession G2 complète, investissement, commerce, recherche, contrat de stocks J3 et lots ultérieurs. Pas de connexion au jeu, Atlas, réseau, stockage durable, migration, publication jouable ou modification du workflow. Ces limites ne ferment aucune mission.

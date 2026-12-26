@@ -1,0 +1,99 @@
+HEARTLAND J2-A à J2-E, phase 1 bis
+Extraits des sorties de Node v26.15.1 sous Windows x64, hors chemins locaux et durées.
+Les libellés before regroupent les exécutions distinctes, sans mélange de révisions.
+A et B indiquent dans l’ordre le cas, la vitesse, le résultat à jour puis le résultat avec retard à D21.
+
+before1    e61b9d7fe109df1078b462504ee35b24bbf00cfe    conditional.test.ts
+before2    f22f0f5ab1db29f792f6bf8efb3c974970d94a29    numeric.test.ts
+before3    a88d526f75943e2434188da90e96d0c8024caf3c    integrity.test.ts
+before4    a9fc6e51f3616ada449ee2d5285c891ce59df983    tiny.test.ts
+before6    a1d48882e4e19bb07db53a03d15dfc970b78c888    campaigns-bis.ts 1 1000
+beforeDirect    183eb70984f744cd4b85a5d955576bdd6e1c0bd0    direct.test.ts
+
+before1
+A 1 {"due":null,"state":"open","income":0} {"due":14,"state":"complete","income":210}
+B 1 {"due":14,"state":"complete","income":210} {"due":21,"state":"complete","income":0}
+A 2 {"due":null,"state":"open","income":0} {"due":14,"state":"complete","income":210}
+B 2 {"due":14,"state":"complete","income":210} {"due":21,"state":"complete","income":0}
+A 3 {"due":null,"state":"open","income":0} {"due":14,"state":"complete","income":210}
+B 3 {"due":14,"state":"complete","income":210} {"due":21,"state":"complete","income":0}
+A 4 {"due":null,"state":"open","income":0} {"due":14,"state":"complete","income":210}
+B 4 {"due":14,"state":"complete","income":210} {"due":21,"state":"complete","income":0}
+A 5 {"due":null,"state":"open","income":0} {"due":14,"state":"complete","income":210}
+B 5 {"due":14,"state":"complete","income":210} {"due":21,"state":"complete","income":0}
+ℹ tests 10
+ℹ pass 0
+ℹ fail 10
+before2
+before budget 6 [
+  'Error: Amount exceeds exact integer range',
+  'Error: Amount exceeds exact integer range'
+] { ok: false, reason: 'frozen' }
+ℹ tests 4
+ℹ pass 0
+ℹ fail 4
+  Error: Amount exceeds exact integer range
+  Error: Amount exceeds exact integer range
+  Error: Amount exceeds exact integer range
+before3
+before income → corporate at equal total 195 15 210
+before missing zero lines 210 0 210
+before empty observation 210 0 210
+before replacement payer 210 0 210
+before rate and base, same levy 210 0 210
+before unassessed base 210 0 210
+before rate on empty base 210 0 210
+before currency of exempt production 210 0 210
+before dates exchanged 210 0 210
+before new product ID 210 0 210
+before equal GDP reallocation 210 0 210
+ℹ tests 13
+ℹ pass 2
+ℹ fail 11
+before4
+before fractions 7 applied
+ℹ tests 1
+ℹ pass 0
+ℹ fail 1
+  Error: Fractional test amount Nord/income
+beforeDirect
+ℹ tests 3
+ℹ pass 0
+ℹ fail 3
+  Error: Invalid quantity -1
+  Error: Transfer exceeds exact integer range
+  Error: Fractional test amount in strict batch
+
+before6
+{"seed":9,"failure":"V1 Got unwanted exception.","keep":[]}
+  Actual message: "Tax adjustment mismatch W1"
+
+Après correction, ensemble des tests spécifiques J2
+Sources de calcul et tests à 43e06edef949888c647021b3af53775dd0471a8a
+
+A 1 {"due":null,"state":"open","income":0} {"due":null,"state":"open","income":0}
+B 1 {"due":14,"state":"complete","income":210} {"due":14,"state":"complete","income":210}
+A 2 {"due":null,"state":"open","income":0} {"due":null,"state":"open","income":0}
+B 2 {"due":14,"state":"complete","income":210} {"due":14,"state":"complete","income":210}
+A 3 {"due":null,"state":"open","income":0} {"due":null,"state":"open","income":0}
+B 3 {"due":14,"state":"complete","income":210} {"due":14,"state":"complete","income":210}
+A 4 {"due":null,"state":"open","income":0} {"due":null,"state":"open","income":0}
+B 4 {"due":14,"state":"complete","income":210} {"due":14,"state":"complete","income":210}
+A 5 {"due":null,"state":"open","income":0} {"due":null,"state":"open","income":0}
+B 5 {"due":14,"state":"complete","income":210} {"due":14,"state":"complete","income":210}
+✔ direct API · explicit business refusals for malformed allocations and commitments
+✔ direct API · batch overflow is a receipt and independent action still executes
+✔ direct API · 15% after D7 has an exact default without any queue
+✔ fiscal integrity · income → corporate at equal total
+✔ fiscal integrity · missing zero lines
+✔ budget MAX + 1 · one refusal, D7 released, independent B and M survive
+✔ both payment legs and the commitment survive a full recipient
+✔ tax product above MAX but exact quotient, and atomic excess collection by account and currency
+✔ wide per-currency consolidation · exact assets, claims, debt and net with no netting between currencies
+✔ seed 9 · zero orders · W1 adjustment catches a payer omitted from an attempted coordinated edit
+✔ 15% on 1 U after D7 · advance D8, collect exactly 2.1 U on D14
+ℹ tests 102
+ℹ pass 102
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0

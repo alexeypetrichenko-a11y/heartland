@@ -1,5 +1,7 @@
 # Qualification contradictoire · J2-A à J2-E
 
+> Archive de la phase 1 au commit `c8e6eb7`. Les limites, règles expérimentales et chiffres de cette page décrivent cette révision. Voir [phase 1 bis](PHASE-1-BIS.md) pour les corrections et les mesures actuelles.
+
 [Mode d’emploi et arbitrages](README.md) · [Mission #61](https://github.com/alexeypetrichenko-a11y/heartland/issues/61) · [PR #78](https://github.com/alexeypetrichenko-a11y/heartland/pull/78)
 
 Le banc vérifie une proposition technique. Claude conserve la revue financière indépendante. La PR contient le SHA final, les résultats du build et les quatre journaux Windows correspondant à cette tête. La validation de J1 et l’intégration ne font pas partie du mandat.
