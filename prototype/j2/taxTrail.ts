@@ -1,3 +1,4 @@
+import { scaled } from './units.ts';
 import { taxes } from './ledger.ts';
 import type { Fact, Policy, Source, Tax, TaxContract, Week } from './ledger.ts';
 import { natural, requireThat, unique } from './territory.ts';
@@ -45,7 +46,7 @@ export class TaxTrail {
         const kind = taxes[k], line = f.taxes[k], base = source[5 + 2 * k] as number;
         requireThat(line.kind === kind && line.payer === source[4 + 2 * k] &&
           line.basisPoints === rates[kind] && line.base === base &&
-          BigInt(natural(base)) * BigInt(rates[kind]) === 10000n * BigInt(natural(line.amount)),
+          BigInt(natural(base)) * BigInt(rates[kind]) === scaled(line),
           'Fiscal line mismatch ' + f.id + '/' + kind);
       }
     }

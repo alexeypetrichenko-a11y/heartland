@@ -2,8 +2,11 @@ import type { CalendarDay } from '../../src/game/campaignClock.ts';
 import { identifier } from '../../src/game/orderSchedule.ts';
 import { Budgets } from './budgets.ts';
 import type { BudgetFailure } from './budgets.ts';
-import { Cashbook, centralPair, checkWeek, openBook, settleTaxes, taxes } from './ledger.ts';
+import { Cashbook, centralPair, checkWeek, openBook, taxes } from './ledger.ts';
 import type { Allocation, Book, Commitment, Entry, Fact, Opening, Policy, Source, Tax, Transfer, Week } from './ledger.ts';
+import { method, settleTaxes } from './fractions.ts';
+import type { Mode } from './fractions.ts';
+import { quantity } from './units.ts';
 import { natural, openDay, parties, requireThat, unique } from './territory.ts';
 import type { Change, World } from './territory.ts';
 
@@ -44,7 +47,7 @@ export interface Economy {
   receipts: Receipt[];
 }
 
-export function start(world: World, opening: Opening, policy: Policy[]): Economy {
+export function start(world: World, opening: Opening, policy: Policy[], mode?: Mode): Economy {
   const territories = unique(policy.map(p => p.territory), 'policy');
   requireThat(world.day === 0 && territories.size === world.territories.length &&
     world.territories.every(t => territories.has(t.id)), 'Missing initial policy');
@@ -52,7 +55,8 @@ export function start(world: World, opening: Opening, policy: Policy[]): Economy
     requireThat(natural(p.rates[kind]) <= 10000, 'Invalid initial rate');
   }
   const book = openBook(world, opening);
-  book.taxContract = { kind: 'campaign', initial: structuredClone(policy) };
+  book.taxContract = { kind: 'campaign', initial: structuredClone(policy), ...(mode ? { mode } : {}) };
+  method(book.taxContract);
   return {
     world: structuredClone(world), book, policy: policy.map(p => ({ territory: p.territory, rates: { ...p.rates } })),
     pending: [], inputs: [], receipts: [],
@@ -86,8 +90,7 @@ export function accrue(previous: Economy, day: CalendarDay, data: readonly Produ
         const basisPoints = rates[kind];
         requireThat(identifier(payer) && !members.has(payer), 'Invalid taxpayer ' + p.id);
         const scaled = BigInt(natural(base)) * BigInt(basisPoints);
-        requireThat(scaled % 10000n === 0n, 'Fractional test amount ' + p.id + '/' + kind);
-        return { kind, payer, base, basisPoints, amount: Number(scaled / 10000n) };
+        return { kind, payer, base, basisPoints, ...quantity(scaled) };
       }),
     });
   }
@@ -118,7 +121,8 @@ export function close(accrued: Economy, instructions: readonly Instruction[]): E
   const members = new Set(parties(world));
   const budgets = Budgets.from(members, book);
   const cash = new Cashbook(book.cash, members);
-  const refusals = settleTaxes(cash, pending);
+  const { refusals, adjustments, residues } = settleTaxes(cash, pending, method(book.taxContract), book.residues);
+  if (adjustments.length) week.adjustments = adjustments;
   if (refusals.length) week.taxRefusals = refusals;
   // A scenario can reuse one template for several territories. Copy each
   // schedule separately, even if an incoming snapshot preserved aliases.
@@ -173,7 +177,7 @@ export function close(accrued: Economy, instructions: readonly Instruction[]): E
   }
   return {
     world, pending: [], inputs: [], policy, receipts,
-    book: { ...book, weeks: [...book.weeks, week], cash: cash.balances() },
+    book: { ...book, ...(residues.length || book.residues ? { residues } : {}), weeks: [...book.weeks, week], cash: cash.balances() },
   };
 }
 
@@ -181,12 +185,16 @@ export function economicDay(previous: Economy, day: CalendarDay, data: readonly 
                             instructions: readonly Instruction[] = [], changes: readonly Change[] = []): Economy {
   requireThat(day.weekEnd || !instructions.length, 'Economic instructions require a weekly boundary');
   const candidate = accrue(previous, day, data, changes);
+  const contract = previous.book.taxContract;
+  const legacy = contract.kind === 'campaign' && !contract.mode;
+  if (legacy) requireThat(!candidate.pending.slice(previous.pending.length)
+    .some(f => f.taxes.some(t => t.parts)), 'Fractional test amount in strict batch');
   if (!day.weekEnd) return candidate;
   const result = close(candidate, instructions);
   // Preserve the original low-level, strict batch witness. It has no frozen
   // command queue. EconomicAuthority uses close() and keeps business refusals.
   for (const r of result.receipts.slice(previous.receipts.length)) {
-    if (r.instruction.kind === 'transfer' && r.result === 'numeric-limit') {
+    if (legacy && r.instruction.kind === 'transfer' && r.result === 'numeric-limit') {
       throw new Error('Transfer exceeds exact integer range');
     }
   }

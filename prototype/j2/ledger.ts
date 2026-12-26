@@ -1,3 +1,5 @@
+import { limit, quantity, scaled, whole } from './units.ts';
+import type { Adjustment, Mode, Residues } from './fractions.ts';
 import { identifier } from '../../src/game/orderSchedule.ts';
 import { natural, parties, requireThat, unique, validateWorld } from './territory.ts';
 import type { Province, World } from './territory.ts';
@@ -10,7 +12,7 @@ export const ministries = [
 export type Ministry = typeof ministries[number];
 
 export interface Money { currency: string; amount: number }
-export interface Cash extends Money { party: string }
+export interface Cash extends Money { party: string; parts?: number }
 export interface Instrument extends Money {
   id: string;
   type: 'loan' | 'bond';
@@ -37,6 +39,7 @@ export interface Opening {
 }
 
 export interface Levy {
+  parts?: number;
   kind: Tax;
   payer: string;
   base: number;
@@ -106,13 +109,14 @@ export interface Decision {
 export interface Policy { territory: string; rates: Record<Tax, number> }
 export type TaxContract =
   | { kind: 'historical'; categories: Tax[] }
-  | { kind: 'campaign'; initial: Policy[] };
+  | { kind: 'campaign'; initial: Policy[]; mode?: Mode };
 
 export interface TaxRefusal { party: string; currency: string; reason: 'numeric-limit'; amount: string }
 export interface Week {
   sources?: Source[];
   decisions?: Decision[];
   taxRefusals?: TaxRefusal[];
+  adjustments?: Adjustment[];
   number: number;
   closeDay: number;
   facts: Fact[];
@@ -121,6 +125,7 @@ export interface Week {
 
 export interface Book {
   taxContract: TaxContract;
+  residues?: Residues;
   opening: Opening;
   origins: Pick<Province, 'id' | 'territory' | 'administrative' | 'economic' | 'version'>[];
   weeks: Week[];
@@ -145,6 +150,7 @@ export class Cashbook {
   constructor(cash: Cash[], members: Set<string>) {
     for (const row of cash) {
       checkMoney(row);
+      scaled(row);
       const key = accountKey(row.party, row.currency);
       requireThat(members.has(row.party) && !this.#rows.has(key), 'Invalid cash account ' + key);
       this.#rows.set(key, { ...row });
@@ -155,17 +161,21 @@ export class Cashbook {
     return this.#rows.get(accountKey(party, currency))?.amount ?? 0;
   }
 
-  credit(party: string, currency: string, value: number) {
+  balance(party: string, currency: string) {
+    const row = this.#rows.get(accountKey(party, currency));
+    return row ? scaled(row) : 0n;
+  }
+
+  credit(party: string, currency: string, value: bigint) {
     if (!value) return;
-    const key = accountKey(party, currency);
-    const amount = natural(this.amount(party, currency) + value);
-    this.#rows.set(key, { party, currency, amount });
+    const updated = quantity(this.balance(party, currency) + value);
+    this.#rows.set(accountKey(party, currency), { party, currency, ...updated });
   }
 
   paymentFailure(entry: Expense | Transfer, members: Set<string>) {
     const { from, to, currency, amount } = entry;
     if (this.amount(from, currency) < amount) return 'insufficient-funds' as const;
-    if (members.has(to) && amount > Number.MAX_SAFE_INTEGER - this.amount(to, currency)) {
+    if (members.has(to) && whole(amount) + this.balance(to, currency) > limit) {
       return 'numeric-limit' as const;
     }
     return null;
@@ -179,8 +189,8 @@ export class Cashbook {
     requireThat(amount > 0 && members.has(from) && identifier(to) && to !== from &&
       (entry.kind === 'expense' || members.has(to)), 'Invalid payment ' + entry.id);
     if (this.paymentFailure(entry, members)) return false;
-    this.credit(from, currency, -amount);
-    if (members.has(to)) this.credit(to, currency, amount);
+    this.credit(from, currency, -whole(amount));
+    if (members.has(to)) this.credit(to, currency, whole(amount));
     return true;
   }
 
@@ -234,27 +244,8 @@ export function checkWeek(world: World, number: number, week: Week) {
     unique(f.taxes.map(t => t.kind), 'tax');
     for (const t of f.taxes) {
       requireThat(taxes.includes(t.kind) && identifier(t.payer) && !members.has(t.payer) &&
-        natural(t.basisPoints) <= 10000 && BigInt(natural(t.amount)) * 10000n === BigInt(natural(t.base)) * BigInt(t.basisPoints),
+        natural(t.basisPoints) <= 10000 && scaled(t) === BigInt(natural(t.base)) * BigInt(t.basisPoints),
         'Inconsistent tax ' + f.id);
     }
   }
-}
-
-// One collection batch per beneficiary and currency. Refuse the whole batch
-// if cash cannot absorb it, without suppressing the original assessments.
-export function settleTaxes(cash: Cashbook, facts: Fact[]) {
-  const batches = new Map<string, { party: string; currency: string; total: bigint }>();
-  for (const f of facts) {
-    const key = accountKey(f.beneficiary, f.currency);
-    const batch = batches.get(key) ?? { party: f.beneficiary, currency: f.currency, total: 0n };
-    for (const t of f.taxes) batch.total += BigInt(t.amount);
-    batches.set(key, batch);
-  }
-  const refusals: TaxRefusal[] = [];
-  for (const { party, currency, total } of batches.values()) {
-    if (total > BigInt(Number.MAX_SAFE_INTEGER - cash.amount(party, currency))) {
-      refusals.push({ party, currency, reason: 'numeric-limit', amount: total.toString() });
-    } else cash.credit(party, currency, Number(total));
-  }
-  return refusals;
 }

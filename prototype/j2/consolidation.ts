@@ -2,9 +2,12 @@ import { identifier } from '../../src/game/orderSchedule.ts';
 import { checkAuthorities, parties, requireThat, unique } from './territory.ts';
 import type { World } from './territory.ts';
 import {
-  Cashbook, accountKey, centralPair, checkMoney, checkWeek, openBook, settleTaxes,
+  Cashbook, accountKey, centralPair, checkMoney, checkWeek, openBook,
 } from './ledger.ts';
 import type { Book, Cash, Fact, Money } from './ledger.ts';
+import { method, settleTaxes } from './fractions.ts';
+import type { Residues } from './fractions.ts';
+import { decimal, display, scaled, whole } from './units.ts';
 import { TaxTrail } from './taxTrail.ts';
 import { Budgets } from './budgets.ts';
 
@@ -29,8 +32,8 @@ function present(value: bigint) {
   return value >= BigInt(Number.MIN_SAFE_INTEGER) && value <= BigInt(Number.MAX_SAFE_INTEGER)
     ? Number(value) : value.toString();
 }
-function amounts<T extends Record<string, bigint>>(row: T) {
-  return Object.fromEntries(Object.entries(row).map(([k, v]) => [k, present(v)])) as
+function amounts<T extends Record<string, bigint>>(row: T, format = display) {
+  return Object.fromEntries(Object.entries(row).map(([k, v]) => [k, format(v)])) as
     { [K in keyof T]: number | string };
 }
 
@@ -39,9 +42,9 @@ function checkCash(expected: Cash[], observed: Cash[], members: Set<string>) {
   const keys = new Set(observed.map(r => accountKey(r.party, r.currency)));
   for (const row of expected) {
     const key = accountKey(row.party, row.currency);
-    const value = actual.amount(row.party, row.currency);
-    requireThat(keys.delete(key) && value === row.amount,
-      'Cash mismatch ' + key + ' expected ' + row.amount + ' observed ' + value);
+    const value = actual.balance(row.party, row.currency);
+    requireThat(keys.delete(key) && value === scaled(row),
+      'Cash mismatch ' + key + ' expected ' + decimal(scaled(row)) + ' observed ' + decimal(value));
   }
   requireThat(!keys.size, 'Unexpected cash account ' + keys.values().next().value);
 }
@@ -98,14 +101,14 @@ export function reconcile(world: World, book: Book, perimeter: readonly string[]
   const eliminated: { kind: string; id: string; currency: string; amount: number }[] = [];
   function eliminate(kind: keyof ReturnType<typeof column>['eliminated'], row: Money & { id: string }) {
     const sums = get(row).eliminated;
-    sums[kind] += BigInt(row.amount);
+    sums[kind] += whole(row.amount);
     eliminated.push({ kind, id: row.id, currency: row.currency, amount: row.amount });
   }
   function openingCash(rows: Cash[]) {
     for (const row of rows) {
       if (!inside.has(row.party)) continue;
       const s = get(row).stocks;
-      s.openingCash += BigInt(row.amount);
+      s.openingCash += scaled(row);
     }
   }
   if (firstWeek === 1) openingCash(current.cash);
@@ -120,26 +123,33 @@ export function reconcile(world: World, book: Book, perimeter: readonly string[]
   const inventory = book.opening.physical.filter(a => inside.has(a.owner));
   for (const asset of inventory) {
     const s = get(asset).stocks;
-    s.physical += BigInt(asset.quantity) * BigInt(asset.unitValue);
+    s.physical += BigInt(asset.quantity) * whole(asset.unitValue);
   }
   const instruments = book.opening.instruments.filter(i => inside.has(i.debtor) || inside.has(i.creditor));
   for (const i of instruments) {
     const s = get(i).stocks;
     if (inside.has(i.creditor) && inside.has(i.debtor)) eliminate('principal', i);
-    else if (inside.has(i.creditor)) s.claims += BigInt(i.amount);
-    else s.debt += BigInt(i.amount);
+    else if (inside.has(i.creditor)) s.claims += whole(i.amount);
+    else s.debt += whole(i.amount);
   }
 
   const seen = new Set<string>();
   const budgets = new Budgets(actors);
   const trail = new TaxTrail(world, book.taxContract);
+  const mode = method(book.taxContract);
+  let balance: Residues = [];
   function claim(id: string) {
     requireThat(identifier(id) && !seen.has(id), 'Duplicate or invalid receipt ' + id);
     seen.add(id);
   }
   for (const [index, week] of book.weeks.entries()) {
     checkWeek(world, index + 1, week);
-    const refusals = settleTaxes(cash, week.facts);
+    const { refusals, adjustments, residues } = settleTaxes(cash, week.facts, mode, balance);
+    balance = residues;
+    const observed = week.adjustments ?? [];
+    requireThat(adjustments.length === observed.length && adjustments.every((a, i) =>
+      Object.entries(a).every(([k, v]) => observed[i][k as keyof typeof a] === v)),
+      'Tax adjustment mismatch W' + week.number);
     const rejected = new Set(refusals.map(r => accountKey(r.party, r.currency)));
     const recorded = week.taxRefusals ?? [];
     requireThat(recorded.length === refusals.length && refusals.every((r, i) => {
@@ -154,14 +164,22 @@ export function reconcile(world: World, book: Book, perimeter: readonly string[]
       if (!inPeriod) continue;
       const sums = get(f).flows;
       // Location and control are two views of the SAME output.
-      if (inside.has(f.territory)) sums.gdp += BigInt(f.amount);
+      if (inside.has(f.territory)) sums.gdp += whole(f.amount);
       if (!inside.has(f.beneficiary)) continue;
-      sums.controlledProduct += BigInt(f.amount);
+      sums.controlledProduct += whole(f.amount);
       if (rejected.size && rejected.has(accountKey(f.beneficiary, f.currency))) continue;
       for (const t of f.taxes) {
-        sums[t.kind] += BigInt(t.amount);
-        sums.taxes += BigInt(t.amount);
+        const value = scaled(t);
+        sums[t.kind] += value;
+        sums.taxes += value;
       }
+    }
+    if (inPeriod) for (const a of adjustments) {
+      if (!inside.has(a.party)) continue;
+      const delta = BigInt(a.before - a.after + a.rounding);
+      const sums = get(a).flows;
+      sums[a.tax] += delta;
+      sums.taxes += delta;
     }
     trail.week(week, claim);
     for (const e of week.entries) {
@@ -177,28 +195,29 @@ export function reconcile(world: World, book: Book, perimeter: readonly string[]
       const sums = get(e).flows;
       if (from && to) eliminate(e.kind === 'transfer' ? 'transfers' : 'purchases', e);
       else if (e.kind === 'transfer') {
-        if (from) sums.transfersOut += BigInt(e.amount);
-        if (to) sums.transfersIn += BigInt(e.amount);
+        if (from) sums.transfersOut += whole(e.amount);
+        if (to) sums.transfersIn += whole(e.amount);
       } else {
-        if (from) sums.expenses += BigInt(e.amount);
-        if (to) sums.supplierReceipts += BigInt(e.amount);
+        if (from) sums.expenses += whole(e.amount);
+        if (to) sums.supplierReceipts += whole(e.amount);
       }
     }
     if (week.number + 1 === firstWeek) openingCash(cash.balances());
   }
+  requireThat(JSON.stringify(balance) === JSON.stringify(book.residues ?? []), 'Tax residue mismatch');
   checkCash(cash.balances(), book.cash, actors);
   for (const c of budgets.outstanding()) {
     if (!inside.has(c.party)) continue;
     if (inside.has(c.payee)) eliminate('commitments', c);
     else {
       const s = get(c).stocks;
-      s.commitments += BigInt(c.amount);
+      s.commitments += whole(c.amount);
     }
   }
   for (const row of book.cash) {
     if (!inside.has(row.party)) continue;
     const s = get(row).stocks;
-    s.cash += BigInt(row.amount);
+    s.cash += scaled(row);
   }
   for (const { currency, stocks: s, flows: f } of columns.values()) {
     f.budgetBalance = f.taxes + f.supplierReceipts - f.expenses;
@@ -209,7 +228,7 @@ export function reconcile(world: World, book: Book, perimeter: readonly string[]
     s.net = s.assets - s.debt;
   }
   return structuredClone({
-    firstWeek, lastWeek: book.weeks.length, perimeter, population: present(population), capacity: amounts(Object.fromEntries(capacity)),
+    firstWeek, lastWeek: book.weeks.length, perimeter, population: present(population), capacity: amounts(Object.fromEntries(capacity), present),
     inventory, instruments, outstanding: budgets.outstanding().filter(c => inside.has(c.party)),
     budgets: budgets.lines().filter(line => inside.has(line.party)),
     eliminated, columns: [...columns.values()].map(c => ({

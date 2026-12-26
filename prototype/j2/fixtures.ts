@@ -1,4 +1,5 @@
 // Entirely synthetic data. Coefficients and quantities here are test inputs.
+import type { Mode } from './fractions.ts';
 import { start } from './fiscal.ts';
 import type { Policy, Production } from './fiscal.ts';
 import type { Cash, Tax } from './ledger.ts';
@@ -11,11 +12,11 @@ export function fixture(world = synthetic(), rates: Record<string, Record<Tax, n
   { party: 'P', currency: 'U', amount: 100 },
   { party: 'A', currency: 'U', amount: 20 },
   { party: 'B', currency: 'U', amount: 30 },
-]) {
+], mode?: Mode) {
   const policy: Policy[] = world.territories.map(t => ({
     territory: t.id, rates: { ...(Object.hasOwn(rates, t.id) ? rates[t.id] : zero) },
   }));
-  return start(world, { cash, physical: [], instruments: [] }, policy);
+  return start(world, { cash, physical: [], instruments: [] }, policy, mode);
 }
 
 export function production(world: World, valueAdded = 0, income = 0, corporate = 0, consumption = 0): Production[] {

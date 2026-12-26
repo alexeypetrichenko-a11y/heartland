@@ -56,9 +56,13 @@ function indicator(e: Economy, seat: string) {
     ? power.id : undefined;
 }
 
-function visibleM(e: Economy, seat: string) {
+function visibleM(e: Economy, seat: string, schedule: Order['schedule']) {
   const id = indicator(e, seat);
-  return id === undefined ? undefined : e.book.cash.find(c => c.party === id && c.currency === 'M')?.amount;
+  const cash = id === undefined ? undefined : e.book.cash.find(c => c.party === id && c.currency === 'M');
+  if (!cash) return undefined;
+  // J1 thresholds are whole M. For x <= n use ceil(x), for x >= n use
+  // floor(x). Both comparisons stay exact, even close to the safe limit.
+  return cash.amount + Number(Boolean(cash.parts) && schedule.mode === 'when' && schedule.comparison === '<=');
 }
 
 function prepare(previous: Session, day: CalendarDay, data: readonly Production[], changes: readonly Change[]): Session {
@@ -99,7 +103,7 @@ function prepare(previous: Session, day: CalendarDay, data: readonly Production[
   // Never run the decision on N. The first true sample fixes the next term.
   for (const [i, order] of orders.entries()) {
     if (order.state !== 'open' || order.after > day.number || order.due !== null) continue;
-    const due = deadline('tax', order.schedule, day.number, 0, visibleM(economy, order.author));
+    const due = deadline('tax', order.schedule, day.number, 0, visibleM(economy, order.author, order.schedule));
     if (due !== null) orders[i] = { ...order, due };
   }
   return { ...previous, economy, orders };
@@ -246,7 +250,7 @@ export class EconomicAuthority {
         // Receipt is immutable. A null due during catch-up means observation
         // pending. The authoritative order acquires its due on confirmation.
         const balance = plan.mode === 'when' && time.confirmed === after
-          ? visibleM(state.economy, author) : undefined;
+          ? visibleM(state.economy, author, plan) : undefined;
         order.due = deadline('tax', plan, after, 0, balance);
       }
     }

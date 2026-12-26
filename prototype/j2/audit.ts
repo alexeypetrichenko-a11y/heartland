@@ -1,6 +1,7 @@
 // Offline review, supplied with data kept outside the book by the caller.
 // This does not certify the provenance of those data or make a save authentic.
 import { isDeepStrictEqual as same } from 'node:util';
+import type { Mode } from './fractions.ts';
 import { reconcile } from './consolidation.ts';
 import type { Economy, Production } from './fiscal.ts';
 import type { Decision, Policy } from './ledger.ts';
@@ -8,6 +9,7 @@ import { parties, requireThat } from './territory.ts';
 import type { Change, World } from './territory.ts';
 
 export interface FiscalReference {
+  mode?: Mode;
   world: World;
   policy: Policy[];
   days: readonly { production: readonly Production[]; changes: readonly Change[] }[];
@@ -19,7 +21,8 @@ export function auditFiscal(e: Economy, ref: FiscalReference) {
   const report = reconcile(world, book, parties(world));
   const tail = world.day % 7 * world.provinces.length;
   requireThat(ref.world.day === 0 && ref.days.length === world.day &&
-    book.taxContract.kind === 'campaign' && same(book.taxContract.initial, ref.policy) &&
+    book.taxContract.kind === 'campaign' && (book.taxContract.mode ?? 'exact') === (ref.mode ?? 'exact') &&
+    same(book.taxContract.initial, ref.policy) &&
     pending.length === tail && e.inputs.length === tail, 'Reference boundary or policy mismatch');
   const sites = new Map(ref.world.provinces.map(p => [p.id, { ...p }]));
   const origins = ref.world.provinces.map(({ id, territory, administrative, economic, version }) =>
@@ -68,7 +71,7 @@ export function auditFiscal(e: Economy, ref: FiscalReference) {
         const { base, payer } = expected.bases[tax], t = f.taxes[k];
         requireThat(t.kind === tax && t.base === base && t.payer === payer && t.basisPoints === row[tax] &&
           s[4 + 2 * k] === payer && s[5 + 2 * k] === base &&
-          BigInt(base) * BigInt(row[tax]) === BigInt(t.amount) * 10000n,
+          BigInt(base) * BigInt(row[tax]) === BigInt(t.amount) * 10000n + BigInt(t.parts ?? 0),
           'External tax mismatch D' + day + '/' + p.id + '/' + tax);
         k++;
       }
