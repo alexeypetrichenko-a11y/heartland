@@ -1,5 +1,6 @@
+import { immutable } from './immutable.ts';
 import { identifier } from '../../src/game/orderSchedule.ts';
-import { checkAuthorities, parties, requireThat, unique } from './territory.ts';
+import { checkAuthorities, parties, requireThat, unique, validateWorld } from './territory.ts';
 import type { World } from './territory.ts';
 import {
   Cashbook, accountKey, centralPair, checkMoney, checkWeek, openBook,
@@ -84,6 +85,21 @@ function controlCheck(world: World, book: Book) {
 // Reconstruct *all* cash accounts even when a party is outside the perimeter.
 // firstWeek affects flows and opening cash only. Stocks are observed once at close.
 export function reconcile(world: World, book: Book, perimeter: readonly string[], firstWeek = 1) {
+  return replay(world, book, perimeter, firstWeek)(world, book).report;
+}
+
+// One append-only reader for a fixed perimeter. A detached snapshot must go
+// through reconcile() and cannot masquerade as an already checked prefix.
+export function incremental(world: World, book: Book, members: readonly string[]) {
+  return replay(world, book, [...members], 1, true);
+}
+
+function geography(w: World) {
+  return JSON.stringify([w.powers, w.provisional, w.territories.map(t => [t.id, t.power]),
+    w.provinces.map(p => [p.id, p.territory, p.population, p.capacity])]);
+}
+
+function replay(world: World, book: Book, perimeter: readonly string[], firstWeek: number, shared = false) {
   const actors = new Set(parties(world));
   const inside = unique(perimeter, 'perimeter');
   requireThat(inside.size && perimeter.every(id => actors.has(id)), 'Invalid perimeter');
@@ -91,14 +107,13 @@ export function reconcile(world: World, book: Book, perimeter: readonly string[]
     'Invalid reporting period');
   requireThat(book.weeks.length === Math.floor(world.day / 7), 'Missing settlement or excess week at D' + world.day);
   const current = openBook(world, book.opening);
-  const checkControl = controlCheck(world, book);
   const cash = new Cashbook(current.cash, actors);
-  const columns = new Map<string, ReturnType<typeof column>>();
+  let columns = new Map<string, ReturnType<typeof column>>();
   const get = ({ currency }: { currency: string }) => {
     if (!columns.has(currency)) columns.set(currency, column(currency));
     return columns.get(currency)!;
   };
-  const eliminated: { kind: string; id: string; currency: string; amount: number }[] = [];
+  let eliminated: { kind: string; id: string; currency: string; amount: number }[] = [];
   function eliminate(kind: keyof ReturnType<typeof column>['eliminated'], row: Money & { id: string }) {
     const sums = get(row).eliminated;
     sums[kind] += whole(row.amount);
@@ -142,97 +157,134 @@ export function reconcile(world: World, book: Book, perimeter: readonly string[]
     requireThat(identifier(id) && !seen.has(id), 'Duplicate or invalid receipt ' + id);
     seen.add(id);
   }
-  for (const [index, week] of book.weeks.entries()) {
-    checkWeek(world, index + 1, week);
-    const { refusals, adjustments, residues } = settleTaxes(cash, week.facts, mode, balance);
-    balance = residues;
-    const observed = week.adjustments ?? [];
-    requireThat(adjustments.length === observed.length && adjustments.every((a, i) =>
-      Object.entries(a).every(([k, v]) => observed[i][k as keyof typeof a] === v)),
-      'Tax adjustment mismatch W' + week.number);
-    const rejected = new Set(refusals.map(r => accountKey(r.party, r.currency)));
-    const recorded = week.taxRefusals ?? [];
-    requireThat(recorded.length === refusals.length && refusals.every((r, i) => {
-      const row = recorded[i];
-      return row.party === r.party && row.currency === r.currency &&
-        row.reason === r.reason && row.amount === r.amount;
-    }), 'Tax refusal mismatch W' + week.number);
-    const inPeriod = week.number >= firstWeek;
-    for (const f of week.facts) {
-      checkControl(f);
-      claim(f.id);
-      if (!inPeriod) continue;
-      const sums = get(f).flows;
-      // Location and control are two views of the SAME output.
-      if (inside.has(f.territory)) sums.gdp += whole(f.amount);
-      if (!inside.has(f.beneficiary)) continue;
-      sums.controlledProduct += whole(f.amount);
-      if (rejected.size && rejected.has(accountKey(f.beneficiary, f.currency))) continue;
-      for (const t of f.taxes) {
-        const value = scaled(t);
-        sums[t.kind] += value;
-        sums.taxes += value;
+  const location = shared ? geography(world) : '';
+  const header = [book.opening, book.origins, book.taxContract];
+  const prefix: Book['weeks'] = [];
+  let previousChanges = '[]', changeCount = 0, through = 0;
+  let valid = true;
+
+  return (world: World, book: Book) => {
+    requireThat(valid, 'Discard failed reader');
+    valid = false;
+    const start = through;
+    if (shared) {
+      validateWorld(world);
+      const roots = [book.opening, book.origins, book.taxContract];
+      requireThat(geography(world) === location && roots.every((r, i) => r === header[i] && immutable(r)) &&
+        prefix.every((w, i) => w === book.weeks[i]) && book.weeks.length === Math.floor(world.day / 7) &&
+        previousChanges === JSON.stringify(world.changes.slice(0, changeCount)) &&
+        world.changes.slice(changeCount).every(c => c.day > through * 7), 'History is not an immutable extension');
+      changeCount = world.changes.length;
+      previousChanges = JSON.stringify(world.changes);
+    }
+    const checkControl = controlCheck(world, book);
+    for (let index = through; index < book.weeks.length; index++) {
+      const week = book.weeks[index];
+      if (shared) {
+        requireThat(immutable(week), 'Unsealed week');
+        prefix.push(week);
+      }
+      checkWeek(world, index + 1, week);
+      const { refusals, adjustments, residues } = settleTaxes(cash, week.facts, mode, balance);
+      balance = residues;
+      const observed = week.adjustments ?? [];
+      requireThat(adjustments.length === observed.length && adjustments.every((a, i) =>
+        Object.entries(a).every(([k, v]) => observed[i][k as keyof typeof a] === v)),
+        'Tax adjustment mismatch W' + week.number);
+      const rejected = new Set(refusals.map(r => accountKey(r.party, r.currency)));
+      const recorded = week.taxRefusals ?? [];
+      requireThat(recorded.length === refusals.length && refusals.every((r, i) => {
+        const row = recorded[i];
+        return row.party === r.party && row.currency === r.currency &&
+          row.reason === r.reason && row.amount === r.amount;
+      }), 'Tax refusal mismatch W' + week.number);
+      const inPeriod = week.number >= firstWeek;
+      for (const f of week.facts) {
+        checkControl(f);
+        claim(f.id);
+        if (!inPeriod) continue;
+        const sums = get(f).flows;
+        // Location and control are two views of the SAME output.
+        if (inside.has(f.territory)) sums.gdp += whole(f.amount);
+        if (!inside.has(f.beneficiary)) continue;
+        sums.controlledProduct += whole(f.amount);
+        if (rejected.size && rejected.has(accountKey(f.beneficiary, f.currency))) continue;
+        for (const t of f.taxes) {
+          const value = scaled(t);
+          sums[t.kind] += value;
+          sums.taxes += value;
+        }
+      }
+      if (inPeriod) for (const a of adjustments) {
+        if (!inside.has(a.party)) continue;
+        const delta = BigInt(a.before - a.after + a.rounding);
+        const sums = get(a).flows;
+        sums[a.tax] += delta;
+        sums.taxes += delta;
+      }
+      trail.week(week, claim);
+      for (const e of week.entries) {
+        claim(e.id);
+        checkMoney(e);
+        budgets.record(e, week.closeDay);
+        if (e.kind === 'authorize' || e.kind === 'commit') continue;
+        requireThat(e.kind === 'transfer' || e.kind === 'expense', 'Unknown posting');
+        requireThat(e.kind !== 'transfer' || centralPair(world, e.from, e.to), 'Invalid transfer pair');
+        requireThat(cash.pay(e, actors), 'Overdraft ' + e.id);
+        if (!inPeriod) continue;
+        const from = inside.has(e.from), to = inside.has(e.to);
+        const sums = get(e).flows;
+        if (from && to) eliminate(e.kind === 'transfer' ? 'transfers' : 'purchases', e);
+        else if (e.kind === 'transfer') {
+          if (from) sums.transfersOut += whole(e.amount);
+          if (to) sums.transfersIn += whole(e.amount);
+        } else {
+          if (from) sums.expenses += whole(e.amount);
+          if (to) sums.supplierReceipts += whole(e.amount);
+        }
+      }
+      if (week.number + 1 === firstWeek) openingCash(cash.balances());
+    }
+    requireThat(JSON.stringify(balance) === JSON.stringify(book.residues ?? []), 'Tax residue mismatch');
+    checkCash(cash.balances(), book.cash, actors);
+    through = book.weeks.length;
+    // End-of-window stocks and open obligations must not be accumulated
+    // twice. Materialise them on private columns, outside the running sums.
+    const accumulated = columns, settled = eliminated;
+    columns = structuredClone(accumulated);
+    eliminated = [...settled];
+    for (const c of budgets.outstanding()) {
+      if (!inside.has(c.party)) continue;
+      if (inside.has(c.payee)) eliminate('commitments', c);
+      else {
+        const s = get(c).stocks;
+        s.commitments += whole(c.amount);
       }
     }
-    if (inPeriod) for (const a of adjustments) {
-      if (!inside.has(a.party)) continue;
-      const delta = BigInt(a.before - a.after + a.rounding);
-      const sums = get(a).flows;
-      sums[a.tax] += delta;
-      sums.taxes += delta;
+    for (const row of book.cash) {
+      if (!inside.has(row.party)) continue;
+      const s = get(row).stocks;
+      s.cash += scaled(row);
     }
-    trail.week(week, claim);
-    for (const e of week.entries) {
-      claim(e.id);
-      checkMoney(e);
-      budgets.record(e, week.closeDay);
-      if (e.kind === 'authorize' || e.kind === 'commit') continue;
-      requireThat(e.kind === 'transfer' || e.kind === 'expense', 'Unknown posting');
-      requireThat(e.kind !== 'transfer' || centralPair(world, e.from, e.to), 'Invalid transfer pair');
-      requireThat(cash.pay(e, actors), 'Overdraft ' + e.id);
-      if (!inPeriod) continue;
-      const from = inside.has(e.from), to = inside.has(e.to);
-      const sums = get(e).flows;
-      if (from && to) eliminate(e.kind === 'transfer' ? 'transfers' : 'purchases', e);
-      else if (e.kind === 'transfer') {
-        if (from) sums.transfersOut += whole(e.amount);
-        if (to) sums.transfersIn += whole(e.amount);
-      } else {
-        if (from) sums.expenses += whole(e.amount);
-        if (to) sums.supplierReceipts += whole(e.amount);
-      }
+    for (const { currency, stocks: s, flows: f } of columns.values()) {
+      f.budgetBalance = f.taxes + f.supplierReceipts - f.expenses;
+      const total = s.openingCash + f.budgetBalance + f.transfersIn - f.transfersOut;
+      requireThat(total === s.cash, 'Unreconciled ' + currency);
+      s.financial = s.cash + s.claims;
+      s.assets = s.financial + s.physical;
+      s.net = s.assets - s.debt;
     }
-    if (week.number + 1 === firstWeek) openingCash(cash.balances());
-  }
-  requireThat(JSON.stringify(balance) === JSON.stringify(book.residues ?? []), 'Tax residue mismatch');
-  checkCash(cash.balances(), book.cash, actors);
-  for (const c of budgets.outstanding()) {
-    if (!inside.has(c.party)) continue;
-    if (inside.has(c.payee)) eliminate('commitments', c);
-    else {
-      const s = get(c).stocks;
-      s.commitments += whole(c.amount);
-    }
-  }
-  for (const row of book.cash) {
-    if (!inside.has(row.party)) continue;
-    const s = get(row).stocks;
-    s.cash += scaled(row);
-  }
-  for (const { currency, stocks: s, flows: f } of columns.values()) {
-    f.budgetBalance = f.taxes + f.supplierReceipts - f.expenses;
-    const total = s.openingCash + f.budgetBalance + f.transfersIn - f.transfersOut;
-    requireThat(total === s.cash, 'Unreconciled ' + currency);
-    s.financial = s.cash + s.claims;
-    s.assets = s.financial + s.physical;
-    s.net = s.assets - s.debt;
-  }
-  return structuredClone({
-    firstWeek, lastWeek: book.weeks.length, perimeter, population: present(population), capacity: amounts(Object.fromEntries(capacity), present),
-    inventory, instruments, outstanding: budgets.outstanding().filter(c => inside.has(c.party)),
-    budgets: budgets.lines().filter(line => inside.has(line.party)),
-    eliminated, columns: [...columns.values()].map(c => ({
-      currency: c.currency, stocks: amounts(c.stocks), flows: amounts(c.flows), eliminated: amounts(c.eliminated),
-    })),
-  });
+    const report = structuredClone({
+      firstWeek, lastWeek: book.weeks.length, perimeter, population: present(population), capacity: amounts(Object.fromEntries(capacity), present),
+      inventory, instruments, outstanding: budgets.outstanding().filter(c => inside.has(c.party)),
+      budgets: budgets.lines().filter(line => inside.has(line.party)),
+      eliminated, columns: [...columns.values()].map(c => ({
+        currency: c.currency, stocks: amounts(c.stocks), flows: amounts(c.flows), eliminated: amounts(c.eliminated),
+      })),
+    });
+    columns = accumulated;
+    eliminated = settled;
+    valid = true;
+    return { report, scanned: through - start };
+  };
 }

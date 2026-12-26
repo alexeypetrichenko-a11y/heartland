@@ -3,6 +3,8 @@ import { deadline, identifier } from '../../src/game/orderSchedule.ts';
 import type { Target } from '../../src/game/orderSchedule.ts';
 import { fingerprint, instruction, valid } from './commands.ts';
 import type { Denial, Order, Outcome, Reply, Request } from './commands.ts';
+import { incremental } from './consolidation.ts';
+import { seal } from './immutable.ts';
 import { accrue, close } from './fiscal.ts';
 import type { Economy, Instruction, Production } from './fiscal.ts';
 import { centralPair } from './ledger.ts';
@@ -106,8 +108,13 @@ function prepare(previous: Session, day: CalendarDay, data: readonly Production[
     const due = deadline('tax', order.schedule, day.number, 0, visibleM(economy, order.author, order.schedule));
     if (due !== null) orders[i] = { ...order, due };
   }
+  if (day.weekEnd) seal(economy.book.weeks.at(-1)!);
   return { ...previous, economy, orders };
 }
+
+// This capability is never exported. Only checkpoint.resume can pass a
+// reference to an existing private root instead of cloning caller data.
+const privateRoot = Symbol('in-memory branch');
 
 // One trusted driver injects J1 days and binds the seats. Only the handles
 // returned by connect go to participants. No route accepts a caller's author.
@@ -115,17 +122,61 @@ export class EconomicAuthority {
   readonly #port: DayPort;
   readonly #tokens = new Map<string, symbol>();
   #state: Session;
+  #reader?: { key: string; read: ReturnType<typeof incremental> };
 
-  constructor(port: DayPort, initial: Session) {
+  constructor(port: DayPort, initial: Session, key?: typeof privateRoot) {
     const { campaign, branch, economy, delegates } = initial;
     requireThat(identifier(campaign) && identifier(branch) && port.status.confirmed === economy.world.day &&
       !port.status.computing, 'Wrong campaign boundary');
     unique([...delegates, ...economy.world.powers.map(p => p.player)], 'seat');
     this.#port = port;
-    this.#state = structuredClone(initial);
+    this.#state = key === privateRoot ? initial : structuredClone(initial);
+    if (key !== privateRoot) {
+      const { book } = this.#state.economy;
+      seal(book.opening);
+      seal(book.taxContract);
+      seal(book.origins);
+      for (const w of book.weeks) seal(w);
+    }
   }
 
   snapshot() { return structuredClone(this.#state); }
+
+  // Capture an immutable-by-ownership root. All updates replace records,
+  // closed blocks are deeply frozen and no handle exposes a state reference.
+  // J1 time belongs to the caller, including any outstanding backlog.
+  checkpoint() {
+    const root = this.#state;
+    requireThat(!this.#port.status.computing && this.#port.status.confirmed === root.economy.world.day,
+      'Unstable checkpoint');
+    return Object.freeze({
+      day: root.economy.world.day,
+      resume: (port: DayPort) => new EconomicAuthority(port, root, privateRoot),
+      export: () => structuredClone(root),
+    });
+  }
+
+  recent(count = 1) {
+    requireThat(Number.isSafeInteger(count) && count >= 0, 'Invalid recent window');
+    const { world, book, pending, receipts } = this.#state.economy;
+    const start = Math.max(0, book.weeks.length - count);
+    let i = receipts.length;
+    while (i && receipts[i - 1].day > start * 7) i--;
+    return structuredClone({ day: world.day, cash: book.cash, weeks: book.weeks.slice(start),
+      receipts: receipts.slice(i), pending });
+  }
+
+  statement(members: readonly string[]) {
+    const { world, book } = this.#state.economy;
+    const key = JSON.stringify(members);
+    if (this.#reader?.key !== key) this.#reader = { key, read: incremental(world, book, members) };
+    try {
+      return this.#reader.read(world, book);
+    } catch (error) {
+      this.#reader = undefined;
+      throw error;
+    }
+  }
 
   step(data: readonly Production[], changes: readonly Change[] = []) {
     const next = nextDay(this.#port, day => prepare(this.#state, day, data, changes));
