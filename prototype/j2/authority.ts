@@ -48,10 +48,17 @@ function rights(w: World) {
 }
 
 // J1-B's optional treasury test is denominated in M. Never relabel U as M.
-// Only the player's own central balance is visible. AI mandates confer no access.
-function visibleM(e: Economy, seat: string) {
+// Access is a scenario right, fixed by the central M account at D0. Creating
+// a balance later cannot give a seat access to an otherwise hidden indicator.
+function indicator(e: Economy, seat: string) {
   const power = e.world.powers.find(p => p.player === seat);
-  return e.book.cash.find(c => c.party === power?.id && c.currency === 'M')?.amount;
+  return power && e.book.opening.cash.some(c => c.party === power.id && c.currency === 'M')
+    ? power.id : undefined;
+}
+
+function visibleM(e: Economy, seat: string) {
+  const id = indicator(e, seat);
+  return id === undefined ? undefined : e.book.cash.find(c => c.party === id && c.currency === 'M')?.amount;
 }
 
 function prepare(previous: Session, day: CalendarDay, data: readonly Production[], changes: readonly Change[]): Session {
@@ -87,9 +94,11 @@ function prepare(previous: Session, day: CalendarDay, data: readonly Production[
     awaiting.delete(key);
   }
   requireThat(!awaiting.size, 'Missing economic receipt');
-  // A first true observation after settlement at D7 can arm D14 only.
+  // after=N describes the post-DN state. A backlogged admission must
+  // observe *that* candidate, even when N immediately precedes a close.
+  // Never run the decision on N. The first true sample fixes the next term.
   for (const [i, order] of orders.entries()) {
-    if (order.state !== 'open' || order.after >= day.number || order.due !== null) continue;
+    if (order.state !== 'open' || order.after > day.number || order.due !== null) continue;
     const due = deadline('tax', order.schedule, day.number, 0, visibleM(economy, order.author));
     if (due !== null) orders[i] = { ...order, due };
   }
@@ -230,9 +239,14 @@ export class EconomicAuthority {
       }
       if (cmd.kind === 'create' || cmd.schedule) {
         const plan = order.schedule;
-        const balance = visibleM(state.economy, author);
         if (plan.mode === 'date' && plan.day <= after) return fail('date-closed');
-        if (plan.mode === 'when' && balance === undefined) return fail('indicator-unavailable');
+        if (plan.mode === 'when' && indicator(state.economy, author) === undefined) {
+          return fail('indicator-unavailable');
+        }
+        // Receipt is immutable. A null due during catch-up means observation
+        // pending. The authoritative order acquires its due on confirmation.
+        const balance = plan.mode === 'when' && time.confirmed === after
+          ? visibleM(state.economy, author) : undefined;
         order.due = deadline('tax', plan, after, 0, balance);
       }
     }

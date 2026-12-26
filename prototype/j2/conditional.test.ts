@@ -88,3 +88,87 @@ for (const speed of [1, 2, 3, 4, 5] as const) {
     });
   }
 }
+
+test('falling threshold · switch speed, pause, edit, retry the same packet and restore before D13', () => {
+  const s = scenario(51, 1);
+  ok(s.send('down', move(false)));
+  s.advance(6); s.drain(); s.speed(5);
+  s.advance(13); s.pause();
+  const cmd = tax('<=', 50);
+  const a = ok(s.send('low', cmd));
+  assert.equal(a.due, null);
+  const changed: Command = { kind: 'edit', id: a.id, revision: 1, action: { ...rate, basisPoints: 1000 } };
+  const b = ok(s.send('correct', changed));
+  s.restore();
+  assert.deepEqual(s.send('correct', changed), b);
+  s.resume(); s.drain();
+  assert.equal(s.player.orders()[1].due, 14);
+  assert.deepEqual(s.send('low', cmd), a);
+  s.speed(2); s.advance(21); s.drain();
+  assert.deepEqual(result(s), { due: 14, state: 'complete', income: 140 });
+  assert.equal(s.player.orders()[1].outcomes[0].revision, 2);
+});
+
+test('same boundary · reschedule and cancel before observing, no stale triggers', () => {
+  const s = scenario(50, 2);
+  ok(s.send('down', move(false)));
+  s.advance(7);
+  const pending = ok(s.send('condition', tax()));
+  assert.equal(pending.due, null);
+  ok(s.send('change', { kind: 'edit', id: pending.id, revision: 1, schedule: threshold('<=', 49) }));
+  const second = ok(s.send('second', tax('<=', 49)));
+  ok(s.send('cancel', { kind: 'cancel', revision: 1, id: second.id }));
+  s.restore(); s.resume(); s.advance(21); s.drain();
+  assert.deepEqual(result(s), { due: 14, state: 'complete', income: 210 });
+  assert.equal(s.state().orders[2].state, 'cancelled');
+  assert.equal(s.state().economy.receipts.length, 2);
+});
+
+test('multi-close backlog · ignore transient peaks before admission, latch one on the boundary', () => {
+  for (const after of [7, 14, 20, 27] as const) {
+    const s = scenario(49, 3);
+    ok(s.send('up', move(true)));
+    // A second, pre-admitted payment lowers P on D14.
+    const line = { ministry: 'health', currency: 'M', amount: 1 } as const;
+    function post(id: string, action: Extract<Command, { kind: 'create' }>['action']) {
+      return ok(s.send(id, { kind: 'create', targets: [target('P')], action, grouping: 'independent',
+        schedule: { mode: 'next' } }));
+    }
+    post('fund', { kind: 'authorize', ...line });
+    const c = post('debt', { kind: 'commit', ...line, payee: 'hospital', due: 14 });
+    s.advance(7);
+    post('out', { kind: 'pay', commitment: JSON.stringify([c.id, ['P']]) });
+    s.advance(after);
+    ok(s.send('future', tax()));
+    s.restore(); s.resume(); s.speed(4); s.advance(35); s.drain();
+    assert.deepEqual(result(s), after === 7 ? { due: 14, state: 'complete', income: 630 }
+      : { due: null, state: 'open', income: 0 });
+  }
+});
+
+test('conditional order cannot regain its mandate after a delayed admission and hand-back', () => {
+  const s = scenario(49, 4);
+  ok(s.send('up', move(true)));
+  s.advance(13);
+  ok(s.send('future', tax()));
+  s.drain();
+  assert.equal(s.player.orders()[1].due, 14);
+  ok(s.send('give', { kind: 'mandate', target: target('A'), seat: 'ai' }));
+  ok(s.send('back', { kind: 'mandate', target: target('A', 2), seat: 'player' }));
+  s.restore(); s.resume(); s.advance(28); s.drain();
+  const order = s.player.orders()[1];
+  assert.deepEqual(order.outcomes.map(o => [o.day, o.result]), [[14, 'mandate-lost']]);
+  assert.equal(result(s).income, 0);
+});
+
+test('no arming by temporary intraday balance, no editing an already frozen condition', () => {
+  const s = scenario(49, 1);
+  const original = ok(s.send('watch', tax()));
+  ok(s.send('up', move(true)));
+  ok(s.send('down', move(false)));
+  s.advance(13);
+  assert.deepEqual(s.send('late', { kind: 'cancel', id: original.id, revision: 1 }),
+    { ok: false, reason: 'frozen' });
+  s.drain(); s.advance(21); s.drain();
+  assert.deepEqual(result(s), { due: null, state: 'open', income: 0 });
+});
