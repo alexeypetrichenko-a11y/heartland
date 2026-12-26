@@ -87,6 +87,25 @@ export function digest(run: Run) {
   return createHash('sha256').update(JSON.stringify([run.state.economy, run.state.orders, run.report])).digest('hex');
 }
 
+// A coordinated identity substitution must include every retained copy.
+// In particular an adjustment row and a carried remainder are also evidence.
+function substitute(e: Run['state']['economy'], payer: string) {
+  const other = 'coordinated';
+  for (const w of e.book.weeks) {
+    for (const [i, f] of w.facts.entries()) {
+      if (f.taxes[0].payer === payer) f.taxes[0].payer = w.sources![i][4] = other;
+    }
+    for (const a of w.adjustments ?? []) if (a.payer === payer) a.payer = other;
+  }
+  for (const residue of e.book.residues ?? []) {
+    const key = JSON.parse(residue[0]);
+    if (key[4] === payer) {
+      key[4] = other;
+      residue[0] = JSON.stringify(key);
+    }
+  }
+}
+
 export function challenge(s: Script, run: Run, expected: Prediction) {
   const reference = { world: run.initial.world, policy: s.policy, days: s.days, accepted: expected.decisions, mode: s.mode };
   assert.deepEqual(auditFiscal(run.state.economy, reference), run.report, 'full vs incremental');
@@ -103,7 +122,7 @@ export function challenge(s: Script, run: Run, expected: Prediction) {
     case 6: w.facts[0].beneficiary = 'P'; break;
     case 7: w.entries.push(structuredClone(w.entries[0])); break;
     case 8: f.amount++; w.sources![0][3]++; break;
-    case 9: f.taxes[0].payer = w.sources![0][4] = 'coordinated'; break;
+    case 9: substitute(e, f.taxes[0].payer); break;
   }
   if (kind < 8) assert.throws(check, Error, 'mutation ' + kind);
   else {
