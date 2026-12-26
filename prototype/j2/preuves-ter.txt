@@ -1,0 +1,71 @@
+HEARTLAND J2 phase 1 ter · Node v26.15.1, Windows x64
+Extraits du rapport spec (journaux des sondes et compteurs).
+Dans group, le premier résultat correspond à D7 confirmé, le second au retard depuis D6.
+Dans subunits, la restauration est tentée indépendamment du verdict de l’audit.
+Une restauration refusée empêche les deux tentatives. Le témoin intact doit confirmer D7.
+
+Base obligatoire f8f5eb555080899bddd2a3ca4db2fca1b3e85a75
+Sondes avant correction 84c31c1553fe151495bcc2b78a8c7e4dd77b0736
+node --experimental-strip-types --test --test-reporter=spec grouped.test.ts subunits.test.ts
+
+group V1 exit next {"reply":"unavailable","b":30,"outcomes":[]} {"reply":"ok","b":240,"outcomes":[["A","mandate-lost",14],["B","applied",14]]}
+group V1 exit when {"reply":"unavailable","b":30,"outcomes":[]} {"reply":"ok","b":240,"outcomes":[["A","mandate-lost",14],["B","applied",14]]}
+group V1 return next {"reply":"unavailable","b":30,"outcomes":[]} {"reply":"ok","b":240,"outcomes":[["A","mandate-lost",14],["B","applied",14]]}
+group V1 return when {"reply":"unavailable","b":30,"outcomes":[]} {"reply":"ok","b":240,"outcomes":[["A","mandate-lost",14],["B","applied",14]]}
+group V2 exit next {"reply":"unavailable","b":30,"outcomes":[]} {"reply":"ok","b":240,"outcomes":[["A","mandate-lost",14],["B","applied",14]]}
+group V2 exit when {"reply":"unavailable","b":30,"outcomes":[]} {"reply":"ok","b":240,"outcomes":[["A","mandate-lost",14],["B","applied",14]]}
+group V2 return next {"reply":"unavailable","b":30,"outcomes":[]} {"reply":"ok","b":240,"outcomes":[["A","mandate-lost",14],["B","applied",14]]}
+group V2 return when {"reply":"unavailable","b":30,"outcomes":[]} {"reply":"ok","b":240,"outcomes":[["A","mandate-lost",14],["B","applied",14]]}
+group V3 exit next {"reply":"unavailable","b":30,"outcomes":[]} {"reply":"ok","b":240,"outcomes":[["A","mandate-lost",14],["B","applied",14]]}
+group V3 exit when {"reply":"unavailable","b":30,"outcomes":[]} {"reply":"ok","b":240,"outcomes":[["A","mandate-lost",14],["B","applied",14]]}
+group V3 return next {"reply":"unavailable","b":30,"outcomes":[]} {"reply":"ok","b":240,"outcomes":[["A","mandate-lost",14],["B","applied",14]]}
+group V3 return when {"reply":"unavailable","b":30,"outcomes":[]} {"reply":"ok","b":240,"outcomes":[["A","mandate-lost",14],["B","applied",14]]}
+group V4 exit next {"reply":"unavailable","b":30,"outcomes":[]} {"reply":"ok","b":240,"outcomes":[["A","mandate-lost",14],["B","applied",14]]}
+group V4 exit when {"reply":"unavailable","b":30,"outcomes":[]} {"reply":"ok","b":240,"outcomes":[["A","mandate-lost",14],["B","applied",14]]}
+group V4 return next {"reply":"unavailable","b":30,"outcomes":[]} {"reply":"ok","b":240,"outcomes":[["A","mandate-lost",14],["B","applied",14]]}
+group V4 return when {"reply":"unavailable","b":30,"outcomes":[]} {"reply":"ok","b":240,"outcomes":[["A","mandate-lost",14],["B","applied",14]]}
+group V5 exit next {"reply":"unavailable","b":30,"outcomes":[]} {"reply":"ok","b":240,"outcomes":[["A","mandate-lost",14],["B","applied",14]]}
+group V5 exit when {"reply":"unavailable","b":30,"outcomes":[]} {"reply":"ok","b":240,"outcomes":[["A","mandate-lost",14],["B","applied",14]]}
+group V5 return next {"reply":"unavailable","b":30,"outcomes":[]} {"reply":"ok","b":240,"outcomes":[["A","mandate-lost",14],["B","applied",14]]}
+group V5 return when {"reply":"unavailable","b":30,"outcomes":[]} {"reply":"ok","b":240,"outcomes":[["A","mandate-lost",14],["B","applied",14]]}
+subunits 1 {"audit":"accepted","restore":"accepted","errors":["Error: Invalid subunits","Error: Invalid subunits"],"day":6}
+subunits 2 {"audit":"accepted","restore":"accepted","errors":["Error: Invalid subunits","Error: Invalid subunits"],"day":6}
+subunits 3 {"audit":"accepted","restore":"accepted","errors":["Error: Invalid subunits","Error: Invalid subunits"],"day":6}
+subunits 4 {"audit":"accepted","restore":"accepted","errors":["Error: Invalid subunits","Error: Invalid subunits"],"day":6}
+subunits 5 {"audit":"accepted","restore":"accepted","errors":["Error: Invalid subunits","Error: Invalid subunits"],"day":6}
+ℹ tests 25
+ℹ pass 0
+ℹ fail 25
+
+Première correction des ordres 97c0f5bc3d07be73a45f61f27e8632769c79b51a
+Correction de la validation des états ba76a6c882cd8e15814b7935ccf36abb753271e2
+Mêmes fichiers de test et mêmes attentes après correction
+
+group V1 exit next {"reply":"ok","b":240,"outcomes":[["A","mandate-lost",14],["B","applied",14]]} {"reply":"ok","b":240,"outcomes":[["A","mandate-lost",14],["B","applied",14]]}
+group V1 exit when {"reply":"ok","b":240,"outcomes":[["A","mandate-lost",14],["B","applied",14]]} {"reply":"ok","b":240,"outcomes":[["A","mandate-lost",14],["B","applied",14]]}
+group V1 return next {"reply":"ok","b":240,"outcomes":[["A","mandate-lost",14],["B","applied",14]]} {"reply":"ok","b":240,"outcomes":[["A","mandate-lost",14],["B","applied",14]]}
+group V1 return when {"reply":"ok","b":240,"outcomes":[["A","mandate-lost",14],["B","applied",14]]} {"reply":"ok","b":240,"outcomes":[["A","mandate-lost",14],["B","applied",14]]}
+group V2 exit next {"reply":"ok","b":240,"outcomes":[["A","mandate-lost",14],["B","applied",14]]} {"reply":"ok","b":240,"outcomes":[["A","mandate-lost",14],["B","applied",14]]}
+group V2 exit when {"reply":"ok","b":240,"outcomes":[["A","mandate-lost",14],["B","applied",14]]} {"reply":"ok","b":240,"outcomes":[["A","mandate-lost",14],["B","applied",14]]}
+group V2 return next {"reply":"ok","b":240,"outcomes":[["A","mandate-lost",14],["B","applied",14]]} {"reply":"ok","b":240,"outcomes":[["A","mandate-lost",14],["B","applied",14]]}
+group V2 return when {"reply":"ok","b":240,"outcomes":[["A","mandate-lost",14],["B","applied",14]]} {"reply":"ok","b":240,"outcomes":[["A","mandate-lost",14],["B","applied",14]]}
+group V3 exit next {"reply":"ok","b":240,"outcomes":[["A","mandate-lost",14],["B","applied",14]]} {"reply":"ok","b":240,"outcomes":[["A","mandate-lost",14],["B","applied",14]]}
+group V3 exit when {"reply":"ok","b":240,"outcomes":[["A","mandate-lost",14],["B","applied",14]]} {"reply":"ok","b":240,"outcomes":[["A","mandate-lost",14],["B","applied",14]]}
+group V3 return next {"reply":"ok","b":240,"outcomes":[["A","mandate-lost",14],["B","applied",14]]} {"reply":"ok","b":240,"outcomes":[["A","mandate-lost",14],["B","applied",14]]}
+group V3 return when {"reply":"ok","b":240,"outcomes":[["A","mandate-lost",14],["B","applied",14]]} {"reply":"ok","b":240,"outcomes":[["A","mandate-lost",14],["B","applied",14]]}
+group V4 exit next {"reply":"ok","b":240,"outcomes":[["A","mandate-lost",14],["B","applied",14]]} {"reply":"ok","b":240,"outcomes":[["A","mandate-lost",14],["B","applied",14]]}
+group V4 exit when {"reply":"ok","b":240,"outcomes":[["A","mandate-lost",14],["B","applied",14]]} {"reply":"ok","b":240,"outcomes":[["A","mandate-lost",14],["B","applied",14]]}
+group V4 return next {"reply":"ok","b":240,"outcomes":[["A","mandate-lost",14],["B","applied",14]]} {"reply":"ok","b":240,"outcomes":[["A","mandate-lost",14],["B","applied",14]]}
+group V4 return when {"reply":"ok","b":240,"outcomes":[["A","mandate-lost",14],["B","applied",14]]} {"reply":"ok","b":240,"outcomes":[["A","mandate-lost",14],["B","applied",14]]}
+group V5 exit next {"reply":"ok","b":240,"outcomes":[["A","mandate-lost",14],["B","applied",14]]} {"reply":"ok","b":240,"outcomes":[["A","mandate-lost",14],["B","applied",14]]}
+group V5 exit when {"reply":"ok","b":240,"outcomes":[["A","mandate-lost",14],["B","applied",14]]} {"reply":"ok","b":240,"outcomes":[["A","mandate-lost",14],["B","applied",14]]}
+group V5 return next {"reply":"ok","b":240,"outcomes":[["A","mandate-lost",14],["B","applied",14]]} {"reply":"ok","b":240,"outcomes":[["A","mandate-lost",14],["B","applied",14]]}
+group V5 return when {"reply":"ok","b":240,"outcomes":[["A","mandate-lost",14],["B","applied",14]]} {"reply":"ok","b":240,"outcomes":[["A","mandate-lost",14],["B","applied",14]]}
+subunits 1 {"audit":"Error: Invalid subunits","restore":"Error: Invalid subunits","errors":[],"day":6}
+subunits 2 {"audit":"Error: Invalid subunits","restore":"Error: Invalid subunits","errors":[],"day":6}
+subunits 3 {"audit":"Error: Invalid subunits","restore":"Error: Invalid subunits","errors":[],"day":6}
+subunits 4 {"audit":"Error: Invalid subunits","restore":"Error: Invalid subunits","errors":[],"day":6}
+subunits 5 {"audit":"Error: Invalid subunits","restore":"Error: Invalid subunits","errors":[],"day":6}
+ℹ tests 25
+ℹ pass 25
+ℹ fail 0
