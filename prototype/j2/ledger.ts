@@ -90,7 +90,9 @@ export function centralPair(world: World, from: string, to: string) {
 }
 
 export type Entry = Allocation | Commitment | Expense | Transfer;
+export interface TaxRefusal { party: string; currency: string; reason: 'numeric-limit'; amount: string }
 export interface Week {
+  taxRefusals?: TaxRefusal[];
   number: number;
   closeDay: number;
   facts: Fact[];
@@ -139,6 +141,15 @@ export class Cashbook {
     this.#rows.set(key, { party, currency, amount });
   }
 
+  paymentFailure(entry: Expense | Transfer, members: Set<string>) {
+    const { from, to, currency, amount } = entry;
+    if (this.amount(from, currency) < amount) return 'insufficient-funds' as const;
+    if (members.has(to) && amount > Number.MAX_SAFE_INTEGER - this.amount(to, currency)) {
+      return 'numeric-limit' as const;
+    }
+    return null;
+  }
+
   // Check both legs before writing either one. An outside supplier is the only
   // cash payment leaving this book, recorded by its counterparty on the expense.
   pay(entry: Expense | Transfer, members: Set<string>) {
@@ -146,8 +157,7 @@ export class Cashbook {
     checkMoney(entry);
     requireThat(amount > 0 && members.has(from) && identifier(to) && to !== from &&
       (entry.kind === 'expense' || members.has(to)), 'Invalid payment ' + entry.id);
-    if (this.amount(from, currency) < amount) return false;
-    if (members.has(to)) exact(this.amount(to, currency) + amount);
+    if (this.paymentFailure(entry, members)) return false;
     this.credit(from, currency, -amount);
     if (members.has(to)) this.credit(to, currency, amount);
     return true;
@@ -177,7 +187,7 @@ export function openBook(world: World, opening: Opening): Book {
     requireThat(identifier(asset.currency) && identifier(asset.unit) && identifier(asset.kind) &&
       members.has(asset.owner) && sites.has(asset.province) && natural(asset.quantity) > 0,
       'Invalid physical asset ' + asset.id);
-    exact(asset.quantity * natural(asset.unitValue));
+    natural(asset.unitValue); // multiply only in the wide report
   }
   const origins = world.provinces.map(({ id, territory, administrative, economic, version }) =>
     ({ id, territory, administrative, economic, version }));
@@ -200,15 +210,27 @@ export function checkWeek(world: World, number: number, week: Week) {
     unique(f.taxes.map(t => t.kind), 'tax');
     for (const t of f.taxes) {
       requireThat(taxes.includes(t.kind) && identifier(t.payer) && !members.has(t.payer) &&
-        natural(t.basisPoints) <= 10000 && exact(natural(t.amount) * 10000) === exact(natural(t.base) * t.basisPoints),
+        natural(t.basisPoints) <= 10000 && BigInt(natural(t.amount)) * 10000n === BigInt(natural(t.base)) * BigInt(t.basisPoints),
         'Inconsistent tax ' + f.id);
     }
   }
 }
 
+// One collection batch per beneficiary and currency. Refuse the whole batch
+// if cash cannot absorb it, without suppressing the original assessments.
 export function settleTaxes(cash: Cashbook, facts: Fact[]) {
+  const batches = new Map<string, { party: string; currency: string; total: bigint }>();
   for (const f of facts) {
-    const total = f.taxes.reduce((sum, t) => exact(sum + t.amount), 0);
-    cash.credit(f.beneficiary, f.currency, total);
+    const key = accountKey(f.beneficiary, f.currency);
+    const batch = batches.get(key) ?? { party: f.beneficiary, currency: f.currency, total: 0n };
+    for (const t of f.taxes) batch.total += BigInt(t.amount);
+    batches.set(key, batch);
   }
+  const refusals: TaxRefusal[] = [];
+  for (const { party, currency, total } of batches.values()) {
+    if (total > BigInt(Number.MAX_SAFE_INTEGER - cash.amount(party, currency))) {
+      refusals.push({ party, currency, reason: 'numeric-limit', amount: total.toString() });
+    } else cash.credit(party, currency, Number(total));
+  }
+  return refusals;
 }

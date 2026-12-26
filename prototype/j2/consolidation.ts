@@ -2,7 +2,7 @@ import { identifier } from '../../src/game/orderSchedule.ts';
 import { checkAuthorities, parties, requireThat, unique } from './territory.ts';
 import type { World } from './territory.ts';
 import {
-  Cashbook, accountKey, centralPair, checkMoney, checkWeek, exact, openBook, settleTaxes,
+  Cashbook, accountKey, centralPair, checkMoney, checkWeek, openBook, settleTaxes,
 } from './ledger.ts';
 import type { Book, Cash, Fact, Money } from './ledger.ts';
 import { Budgets } from './budgets.ts';
@@ -11,15 +11,26 @@ function column(currency: string) {
   return {
     currency,
     flows: {
-      gdp: 0, controlledProduct: 0, income: 0, corporate: 0, consumption: 0, taxes: 0,
-      supplierReceipts: 0, expenses: 0, transfersIn: 0, transfersOut: 0, budgetBalance: 0,
+      gdp: 0n, controlledProduct: 0n, income: 0n, corporate: 0n, consumption: 0n, taxes: 0n,
+      supplierReceipts: 0n, expenses: 0n, transfersIn: 0n, transfersOut: 0n, budgetBalance: 0n,
     },
     stocks: {
-      openingCash: 0, cash: 0, physical: 0, claims: 0, financial: 0,
-      assets: 0, debt: 0, net: 0, commitments: 0,
+      openingCash: 0n, cash: 0n, physical: 0n, claims: 0n, financial: 0n,
+      assets: 0n, debt: 0n, net: 0n, commitments: 0n,
     },
-    eliminated: { principal: 0, transfers: 0, purchases: 0, commitments: 0 },
+    eliminated: { principal: 0n, transfers: 0n, purchases: 0n, commitments: 0n },
   };
+}
+
+// Keep JSON-safe numbers in the normal range and use a decimal string
+// beyond it. Every valuation and intermediate sum below is exact.
+function present(value: bigint) {
+  return value >= BigInt(Number.MIN_SAFE_INTEGER) && value <= BigInt(Number.MAX_SAFE_INTEGER)
+    ? Number(value) : value.toString();
+}
+function amounts<T extends Record<string, bigint>>(row: T) {
+  return Object.fromEntries(Object.entries(row).map(([k, v]) => [k, present(v)])) as
+    { [K in keyof T]: number | string };
 }
 
 function checkCash(expected: Cash[], observed: Cash[], members: Set<string>) {
@@ -86,36 +97,36 @@ export function reconcile(world: World, book: Book, perimeter: readonly string[]
   const eliminated: { kind: string; id: string; currency: string; amount: number }[] = [];
   function eliminate(kind: keyof ReturnType<typeof column>['eliminated'], row: Money & { id: string }) {
     const sums = get(row).eliminated;
-    sums[kind] = exact(sums[kind] + row.amount);
+    sums[kind] += BigInt(row.amount);
     eliminated.push({ kind, id: row.id, currency: row.currency, amount: row.amount });
   }
   function openingCash(rows: Cash[]) {
     for (const row of rows) {
       if (!inside.has(row.party)) continue;
       const s = get(row).stocks;
-      s.openingCash = exact(s.openingCash + row.amount);
+      s.openingCash += BigInt(row.amount);
     }
   }
   if (firstWeek === 1) openingCash(current.cash);
   const sites = world.provinces.filter(p => inside.has(p.territory));
-  let population = 0;
-  const capacity = new Map<string, number>();
+  let population = 0n;
+  const capacity = new Map<string, bigint>();
   for (const p of sites) {
-    population = exact(population + p.population);
+    population += BigInt(p.population);
     const { unit, quantity } = p.capacity;
-    capacity.set(unit, exact((capacity.get(unit) ?? 0) + quantity));
+    capacity.set(unit, (capacity.get(unit) ?? 0n) + BigInt(quantity));
   }
   const inventory = book.opening.physical.filter(a => inside.has(a.owner));
   for (const asset of inventory) {
     const s = get(asset).stocks;
-    s.physical = exact(s.physical + asset.quantity * asset.unitValue);
+    s.physical += BigInt(asset.quantity) * BigInt(asset.unitValue);
   }
   const instruments = book.opening.instruments.filter(i => inside.has(i.debtor) || inside.has(i.creditor));
   for (const i of instruments) {
     const s = get(i).stocks;
     if (inside.has(i.creditor) && inside.has(i.debtor)) eliminate('principal', i);
-    else if (inside.has(i.creditor)) s.claims = exact(s.claims + i.amount);
-    else s.debt = exact(s.debt + i.amount);
+    else if (inside.has(i.creditor)) s.claims += BigInt(i.amount);
+    else s.debt += BigInt(i.amount);
   }
 
   const seen = new Set<string>();
@@ -126,6 +137,14 @@ export function reconcile(world: World, book: Book, perimeter: readonly string[]
   }
   for (const [index, week] of book.weeks.entries()) {
     checkWeek(world, index + 1, week);
+    const refusals = settleTaxes(cash, week.facts);
+    const rejected = new Set(refusals.map(r => accountKey(r.party, r.currency)));
+    const recorded = week.taxRefusals ?? [];
+    requireThat(recorded.length === refusals.length && refusals.every((r, i) => {
+      const row = recorded[i];
+      return row.party === r.party && row.currency === r.currency &&
+        row.reason === r.reason && row.amount === r.amount;
+    }), 'Tax refusal mismatch W' + week.number);
     const inPeriod = week.number >= firstWeek;
     for (const f of week.facts) {
       checkControl(f);
@@ -133,15 +152,15 @@ export function reconcile(world: World, book: Book, perimeter: readonly string[]
       if (!inPeriod) continue;
       const sums = get(f).flows;
       // Location and control are two views of the SAME output.
-      if (inside.has(f.territory)) sums.gdp = exact(sums.gdp + f.amount);
+      if (inside.has(f.territory)) sums.gdp += BigInt(f.amount);
       if (!inside.has(f.beneficiary)) continue;
-      sums.controlledProduct = exact(sums.controlledProduct + f.amount);
+      sums.controlledProduct += BigInt(f.amount);
+      if (rejected.size && rejected.has(accountKey(f.beneficiary, f.currency))) continue;
       for (const t of f.taxes) {
-        sums[t.kind] = exact(sums[t.kind] + t.amount);
-        sums.taxes = exact(sums.taxes + t.amount);
+        sums[t.kind] += BigInt(t.amount);
+        sums.taxes += BigInt(t.amount);
       }
     }
-    settleTaxes(cash, week.facts);
     for (const e of week.entries) {
       claim(e.id);
       checkMoney(e);
@@ -155,11 +174,11 @@ export function reconcile(world: World, book: Book, perimeter: readonly string[]
       const sums = get(e).flows;
       if (from && to) eliminate(e.kind === 'transfer' ? 'transfers' : 'purchases', e);
       else if (e.kind === 'transfer') {
-        if (from) sums.transfersOut = exact(sums.transfersOut + e.amount);
-        if (to) sums.transfersIn = exact(sums.transfersIn + e.amount);
+        if (from) sums.transfersOut += BigInt(e.amount);
+        if (to) sums.transfersIn += BigInt(e.amount);
       } else {
-        if (from) sums.expenses = exact(sums.expenses + e.amount);
-        if (to) sums.supplierReceipts = exact(sums.supplierReceipts + e.amount);
+        if (from) sums.expenses += BigInt(e.amount);
+        if (to) sums.supplierReceipts += BigInt(e.amount);
       }
     }
     if (week.number + 1 === firstWeek) openingCash(cash.balances());
@@ -170,26 +189,28 @@ export function reconcile(world: World, book: Book, perimeter: readonly string[]
     if (inside.has(c.payee)) eliminate('commitments', c);
     else {
       const s = get(c).stocks;
-      s.commitments = exact(s.commitments + c.amount);
+      s.commitments += BigInt(c.amount);
     }
   }
   for (const row of book.cash) {
     if (!inside.has(row.party)) continue;
     const s = get(row).stocks;
-    s.cash = exact(s.cash + row.amount);
+    s.cash += BigInt(row.amount);
   }
   for (const { currency, stocks: s, flows: f } of columns.values()) {
-    f.budgetBalance = exact(exact(f.taxes + f.supplierReceipts) - f.expenses);
-    const total = BigInt(s.openingCash) + BigInt(f.budgetBalance) + BigInt(f.transfersIn) - BigInt(f.transfersOut);
-    requireThat(total === BigInt(s.cash), 'Unreconciled ' + currency);
-    s.financial = exact(s.cash + s.claims);
-    s.assets = exact(s.financial + s.physical);
-    s.net = exact(s.assets - s.debt);
+    f.budgetBalance = f.taxes + f.supplierReceipts - f.expenses;
+    const total = s.openingCash + f.budgetBalance + f.transfersIn - f.transfersOut;
+    requireThat(total === s.cash, 'Unreconciled ' + currency);
+    s.financial = s.cash + s.claims;
+    s.assets = s.financial + s.physical;
+    s.net = s.assets - s.debt;
   }
   return structuredClone({
-    firstWeek, lastWeek: book.weeks.length, perimeter, population, capacity: Object.fromEntries(capacity),
+    firstWeek, lastWeek: book.weeks.length, perimeter, population: present(population), capacity: amounts(Object.fromEntries(capacity)),
     inventory, instruments, outstanding: budgets.outstanding().filter(c => inside.has(c.party)),
     budgets: budgets.lines().filter(line => inside.has(line.party)),
-    eliminated, columns: [...columns.values()],
+    eliminated, columns: [...columns.values()].map(c => ({
+      currency: c.currency, stocks: amounts(c.stocks), flows: amounts(c.flows), eliminated: amounts(c.eliminated),
+    })),
   });
 }

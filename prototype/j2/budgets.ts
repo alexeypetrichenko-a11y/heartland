@@ -12,7 +12,7 @@ interface BudgetLine {
   spent: number;
 }
 
-export type BudgetFailure = 'invalid-budget' | 'over-budget' | 'unknown-commitment' |
+export type BudgetFailure = 'numeric-limit' | 'invalid-budget' | 'over-budget' | 'unknown-commitment' |
   'already-paid' | 'not-due' | 'mismatched-expense';
 
 const key = (row: Allocation | Commitment) => JSON.stringify([row.party, row.ministry, row.currency]);
@@ -40,7 +40,10 @@ export class Budgets {
       return null;
     }
     if (!this.#parties.has(row.party) || !ministries.includes(row.ministry)) return 'invalid-budget';
-    if (row.kind === 'authorize') return null;
+    if (row.kind === 'authorize') {
+      const current = this.#lines.get(key(row))?.authorized ?? 0;
+      return row.amount > Number.MAX_SAFE_INTEGER - current ? 'numeric-limit' : null;
+    }
     if (row.kind !== 'commit' || !identifier(row.payee) || row.payee === row.party ||
         !Number.isSafeInteger(row.due) || row.due < day || this.#contracts.has(row.id)) return 'invalid-budget';
     const line = this.#lines.get(key(row));
