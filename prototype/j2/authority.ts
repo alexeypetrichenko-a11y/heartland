@@ -6,16 +6,17 @@ import type { Denial, Order, Outcome, Reply, Request } from './commands.ts';
 import { incremental } from './consolidation.ts';
 import { validateEconomy } from './validation.ts';
 import { seal } from './immutable.ts';
-import { accrue, close, sameInstruction } from './fiscal.ts';
+import { accrue, close } from './fiscal.ts';
+import { verifyDetached } from './restoration.ts';
+import type { AdmissionTime } from './restoration.ts';
 import type { Economy, Instruction, Production } from './fiscal.ts';
 import { centralPair } from './ledger.ts';
 import { localControl, nextDay, requireThat, underLocalMandate, unique } from './territory.ts';
 import type { Change, DayPort, World } from './territory.ts';
 
-interface Admission {
+interface Admission extends AdmissionTime {
   sequence: number;
   author: string;
-  admittedAt: number;
   request: Request;
   reply: Reply; // immutable transport acknowledgement
   resolution?: Reply; // settled only after the requested day is available
@@ -25,13 +26,16 @@ export interface Session {
   campaign: string;
   branch: string;
   delegates: string[];
+  origin: { campaign: string; branch: string; delegates: string[]; world: World };
+  admissions: number;
   economy: Economy;
   orders: Order[];
   journal: Admission[];
 }
 
 export function session(economy: Economy, campaign: string, branch: string, delegates: string[]): Session {
-  return { campaign, branch, delegates, economy, orders: [], journal: [] };
+  const origin = structuredClone({ campaign, branch, delegates, world: economy.world });
+  return { campaign, branch, delegates, origin, admissions: 0, economy, orders: [], journal: [] };
 }
 
 const deny = (reason: Denial): Reply => ({ ok: false, reason });
@@ -70,7 +74,13 @@ function visibleM(e: Economy, seat: string, schedule: Order['schedule']) {
 }
 
 function prepare(previous: Session, day: CalendarDay, data: readonly Production[], changes: readonly Change[]): Session {
-  const accrued = accrue(previous.economy, day, data, changes);
+  const next = finish(previous, accrue(previous.economy, day, data, changes), day);
+  if (day.weekEnd) seal(next.economy.book.weeks.at(-1)!);
+  return next;
+}
+
+// Shared by the live candidate and the read-only verification of past boundaries.
+function finish(previous: Session, accrued: Economy, day: Pick<CalendarDay, 'number' | 'weekEnd'>): Session {
   const instructions: Instruction[] = [];
   const awaiting = new Map<string, Outcome>();
   const canExecute = day.weekEnd ? rights(accrued.world) : null;
@@ -110,58 +120,135 @@ function prepare(previous: Session, day: CalendarDay, data: readonly Production[
     const due = deadline('tax', order.schedule, day.number, 0, visibleM(economy, order.author, order.schedule));
     if (due !== null) orders[i] = { ...order, due };
   }
-  if (day.weekEnd) seal(economy.book.weeks.at(-1)!);
   return { ...previous, economy, orders };
 }
 
-// A detached image also contains monetary instructions outside the ledger.
-// Validate their form and bind the winning revision to the matching journal
-// records. No unconfirmed request can silently become an effective order.
-function checkInstructions(s: Session, due: number) {
-  const active = new Map<string, { action: Order['action']; targets: Target[]; version: number; author: string;
-    cancelled: boolean; denied?: string[] }>();
-  for (const [i, row] of s.journal.entries()) {
-    const { request, reply, resolution, author } = row;
-    requireThat(row.sequence === i + 1 && valid(request), 'Invalid journal instruction');
-    const pending = reply.ok && reply.pending;
-    if (pending) {
-      requireThat(request.after <= due && (request.after > s.economy.world.day) === !resolution,
-        'Invalid pending admission');
-      if (!resolution) continue;
-    } else requireThat(!resolution, 'Unexpected admission resolution');
-    const result = resolution ?? reply, cmd = request.command;
-    if (!result.ok || cmd.kind === 'mandate') continue;
-    if (cmd.kind === 'create') {
-      requireThat(result.id === orderId(s, author, request.requestId), 'Order identity mismatch');
-      active.set(result.id, { action: cmd.action, targets: cmd.targets, version: 1, author,
-        cancelled: false, denied: result.denied });
-    } else {
-      const current = active.get(cmd.id);
-      requireThat(current && current.author === author && !current.cancelled &&
-        current.version === cmd.revision, 'Invalid journal revision');
-      current.version++;
-      current.denied = result.denied;
-      if (cmd.kind === 'cancel') current.cancelled = true;
-      else if (cmd.action) current.action = cmd.action;
+function resolveDeferred(state: Session, day: number): Session {
+  let journal: Admission[] | undefined;
+  for (const [i, row] of state.journal.entries()) {
+    if (row.request.after !== day || !row.reply.ok || !row.reply.pending || row.resolution) continue;
+    const decision = decide(state, row.author, structuredClone(row.request));
+    state = decision.next ?? state;
+    journal ??= state.journal.slice();
+    journal[i] = { ...row, resolution: decision.reply };
+  }
+  return journal ? { ...state, journal } : state;
+}
+
+function route(state: Session, author: string, request: Request, time: AdmissionTime): { reply: Reply; next?: Session } {
+  const { after, command: cmd } = request;
+  if (time.gate === 'closed') return { reply: deny('closed') };
+  if (time.gate === 'computing' || after !== time.observedDue) return { reply: deny('frozen') };
+  if (time.admittedAt === after) return decide(state, author, request);
+
+  // Buffer the request, never a speculative order, grant or payment. A
+  // pending acknowledgement promises neither authority nor execution.
+  let id = orderId(state, author, request.requestId);
+  let revision = 1, due: number | null = null;
+  if (cmd.kind === 'edit' || cmd.kind === 'cancel') {
+    const prior = state.orders.find(o => o.id === cmd.id && o.author === author);
+    if (prior && prior.state !== 'open') return { reply: deny('terminal') };
+    const pendingEdit = prior && state.journal.some(j => j.author === author && j.reply.ok &&
+      j.reply.pending && !j.resolution && j.request.command.kind === 'edit' && j.request.command.id === cmd.id);
+    if (prior && !pendingEdit && prior.due !== null && prior.due <= after) return { reply: deny('frozen') };
+    // Keep J1's conservative lock for a previously admitted individual
+    // trigger whose execution window is still being computed.
+    if (prior && !pendingEdit && prior.targets.length === 1 && prior.due === null && prior.after < after) {
+      return { reply: deny('frozen') };
+    }
+    id = cmd.id;
+    revision = cmd.revision + 1;
+  } else if (cmd.kind === 'mandate') {
+    revision = cmd.target.version + 1;
+    due = after;
+  } else {
+    if (cmd.schedule.mode === 'date' && cmd.schedule.day <= after) return { reply: deny('date-closed') };
+    due = deadline('tax', cmd.schedule, after, 0, undefined);
+  }
+  return { reply: { ok: true, id, revision, due, cancelled: false, pending: true } };
+}
+
+function decide(state: Session, author: string, request: Request): { reply: Reply; next?: Session } {
+  const fail = (why: Denial) => ({ reply: deny(why) });
+  const { world } = state.economy;
+  const { after, command: cmd } = request;
+  requireThat(after === world.day, 'Admission outside the confirmed boundary');
+  const id = orderId(state, author, request.requestId);
+  if (cmd.kind === 'mandate') {
+    const t = world.territories.find(t => t.id === cmd.target.id);
+    if (!t || !world.powers.some(p => p.id === t.power && p.player === author) ||
+        (cmd.seat !== author && !state.delegates.includes(cmd.seat))) return fail('unavailable');
+    if (t.mandate.version !== cmd.target.version || t.mandate.seat === cmd.seat) return fail('conflict');
+    if (cmd.seat !== author && !localControl(world, t)) return fail('unavailable');
+    const revision = t.mandate.version + 1;
+    const mandate = { seat: cmd.seat, version: revision, since: after };
+    const territories = world.territories.map(row => row === t ? { ...row, mandate } : row);
+    return {
+      reply: { ok: true, id, revision, due: after, cancelled: false },
+      next: { ...state, economy: { ...state.economy, world: { ...world, territories } } },
+    };
+  }
+
+  let order: Order;
+  if (cmd.kind === 'create') {
+    order = {
+      id, after, author, state: 'open', revision: 1, outcomes: [], due: null,
+      schedule: cmd.schedule, grouping: cmd.grouping, action: cmd.action, targets: cmd.targets,
+    };
+  } else {
+    const original = state.orders.find(o => o.id === cmd.id && o.author === author);
+    if (!original) return fail('unavailable');
+    if (original.state !== 'open') return fail('terminal');
+    if (original.due !== null && original.due <= after) {
+      return fail('frozen');
+    }
+    if (original.revision !== cmd.revision) return fail('conflict');
+    order = { ...original, after, revision: original.revision + 1 };
+    if (cmd.kind === 'cancel') order.state = 'cancelled'; // even after losing the mandate
+    else {
+      if (cmd.action && cmd.action.kind !== order.action.kind) return fail('invalid-request');
+      if (cmd.action) order.action = cmd.action;
+      if (cmd.schedule) {
+        if (order.action.kind !== 'rate' && cmd.schedule.mode !== 'next') return fail('invalid-request');
+        order.schedule = cmd.schedule;
+      }
     }
   }
-  const receipts = new Map(s.economy.receipts.map(r => [r.instruction.id, r]));
-  for (const o of s.orders) {
-    const expected = active.get(o.id);
-    requireThat(expected && expected.author === o.author && expected.version === o.revision &&
-      expected.cancelled === (o.state === 'cancelled') && fingerprint(expected.action) === fingerprint(o.action) &&
-      fingerprint(expected.targets) === fingerprint(o.targets) && fingerprint(expected.denied) === fingerprint(o.denied) &&
-      valid({ requestId: 'image', after: o.after, command: { kind: 'create', targets: o.targets,
-        action: o.action, schedule: o.schedule, grouping: o.grouping } }), 'Invalid restored order');
-    active.delete(o.id);
-    for (const outcome of o.outcomes) {
-      const r = receipts.get(outcome.key);
-      requireThat(outcome.result === 'mandate-lost' ? !r :
-        r && r.day === outcome.day && r.result === outcome.result &&
-        sameInstruction(r.instruction, instruction(o, outcome.targets, outcome.key)), 'Order receipt mismatch');
+  if (cmd.kind !== 'cancel') {
+    const canAdmit = rights(world);
+    const denied = order.targets.filter(t => order.denied?.includes(t.id) || !canAdmit(author, t)).map(t => t.id);
+    if (denied.length) {
+      if (order.grouping === 'together' || order.targets.length === 1) return fail('unavailable');
+      if (denied.length === order.targets.length) {
+        return { reply: { ok: false, reason: 'unavailable', denied } };
+      }
+      order.denied = denied;
+    }
+    if (order.action.kind === 'rate' && order.targets.some(t => world.powers.some(p => p.id === t.id))) {
+      return fail('invalid-request');
+    }
+    if (order.action.kind === 'transfer' && !centralPair(world, order.targets[0].id, order.targets[1].id)) {
+      return fail('invalid-request');
+    }
+    if (cmd.kind === 'create' || cmd.schedule) {
+      const plan = order.schedule;
+      if (plan.mode === 'date' && plan.day <= after) return fail('date-closed');
+      if (plan.mode === 'when' && indicator(state.economy, author) === undefined) {
+        return fail('indicator-unavailable');
+      }
+      const balance = plan.mode === 'when' ? visibleM(state.economy, author, plan) : undefined;
+      order.due = deadline('tax', plan, after, 0, balance);
     }
   }
-  requireThat(!active.size, 'Missing restored order');
+  const reply = {
+    ok: true as const, id: order.id, revision: order.revision, due: order.due, cancelled: order.state === 'cancelled',
+    ...(order.denied ? { denied: [...order.denied] } : {}),
+  };
+  return { reply, next: { ...state, orders: [...state.orders.filter(o => o.id !== order.id), order] } };
+}
+
+export function verifyOrders(image: Session, due: number) {
+  verifyDetached(image, due, { route, resolveDeferred, finish });
 }
 
 // This capability is never exported. Only checkpoint.resume can pass a
@@ -185,7 +272,7 @@ export class EconomicAuthority {
     this.#state = key === privateRoot ? initial : structuredClone(initial);
     if (key !== privateRoot) {
       validateEconomy(this.#state.economy);
-      checkInstructions(this.#state, port.status.due);
+      verifyOrders(this.#state, port.status.due);
       const { book } = this.#state.economy;
       seal(book.opening);
       seal(book.taxContract);
@@ -236,16 +323,7 @@ export class EconomicAuthority {
     const next = nextDay(this.#port, day => {
       // Only the post-day candidate has the correct control versions. Replay
       // admissions in their original sequence, before publishing that candidate.
-      let state = prepare(this.#state, day, data, changes);
-      let journal: Admission[] | undefined;
-      for (const [i, row] of state.journal.entries()) {
-        if (row.request.after !== day.number || !row.reply.ok || !row.reply.pending || row.resolution) continue;
-        const decision = this.#decide(state, row.author, structuredClone(row.request));
-        state = decision.next ?? state;
-        journal ??= state.journal.slice();
-        journal[i] = { ...row, resolution: decision.reply };
-      }
-      return journal ? { ...state, journal } : state;
+      return resolveDeferred(prepare(this.#state, day, data, changes), day.number);
     });
     if (!next) return false;
     this.#state = next;
@@ -292,129 +370,20 @@ export class EconomicAuthority {
     if (known) {
       return fingerprint(known.request) === fingerprint(request) ? structuredClone(known.reply) : deny('request-reused');
     }
-    const decision = this.#route(author, request);
+    const { confirmed, due, phase, computing } = this.#port.status;
+    const time: AdmissionTime = {
+      admittedAt: confirmed, observedDue: due,
+      gate: phase !== 'running' && phase !== 'paused' ? 'closed' : computing ? 'computing' : 'ready',
+    };
+    const decision = route(this.#state, author, request, time);
     const { reply } = decision;
     if (!preview) {
       const state = decision.next ?? this.#state;
       const row = {
-        request: structuredClone(request), reply, author, sequence: state.journal.length + 1, admittedAt: this.#port.status.confirmed,
+        request: structuredClone(request), reply, author, sequence: state.admissions + 1, ...time,
       };
-      this.#state = { ...state, journal: [...state.journal, row] };
+      this.#state = { ...state, admissions: row.sequence, journal: [...state.journal, row] };
     }
     return structuredClone(reply);
-  }
-
-  #route(author: string, request: Request): { reply: Reply; next?: Session } {
-    const state = this.#state;
-    const { after, command: cmd } = request;
-    const time = this.#port.status;
-    if (time.phase !== 'running' && time.phase !== 'paused') return { reply: deny('closed') };
-    if (time.computing || after !== time.due) return { reply: deny('frozen') };
-    if (time.confirmed === after) return this.#decide(state, author, request);
-
-    // Buffer the request, never a speculative order, grant or payment. A
-    // pending acknowledgement promises neither authority nor execution.
-    let id = orderId(state, author, request.requestId);
-    let revision = 1, due: number | null = null;
-    if (cmd.kind === 'edit' || cmd.kind === 'cancel') {
-      const prior = state.orders.find(o => o.id === cmd.id && o.author === author);
-      if (prior && prior.state !== 'open') return { reply: deny('terminal') };
-      const pendingEdit = prior && state.journal.some(j => j.author === author && j.reply.ok &&
-        j.reply.pending && !j.resolution && j.request.command.kind === 'edit' && j.request.command.id === cmd.id);
-      if (prior && !pendingEdit && prior.due !== null && prior.due <= after) return { reply: deny('frozen') };
-      // Keep J1's conservative lock for a previously admitted individual
-      // trigger whose execution window is still being computed.
-      if (prior && !pendingEdit && prior.targets.length === 1 && prior.due === null && prior.after < after) {
-        return { reply: deny('frozen') };
-      }
-      id = cmd.id;
-      revision = cmd.revision + 1;
-    } else if (cmd.kind === 'mandate') {
-      revision = cmd.target.version + 1;
-      due = after;
-    } else {
-      if (cmd.schedule.mode === 'date' && cmd.schedule.day <= after) return { reply: deny('date-closed') };
-      due = deadline('tax', cmd.schedule, after, 0, undefined);
-    }
-    return { reply: { ok: true, id, revision, due, cancelled: false, pending: true } };
-  }
-
-  #decide(state: Session, author: string, request: Request): { reply: Reply; next?: Session } {
-    const fail = (why: Denial) => ({ reply: deny(why) });
-    const { world } = state.economy;
-    const { after, command: cmd } = request;
-    requireThat(after === world.day, 'Admission outside the confirmed boundary');
-    const id = orderId(state, author, request.requestId);
-    if (cmd.kind === 'mandate') {
-      const t = world.territories.find(t => t.id === cmd.target.id);
-      if (!t || !world.powers.some(p => p.id === t.power && p.player === author) ||
-          (cmd.seat !== author && !state.delegates.includes(cmd.seat))) return fail('unavailable');
-      if (t.mandate.version !== cmd.target.version || t.mandate.seat === cmd.seat) return fail('conflict');
-      if (cmd.seat !== author && !localControl(world, t)) return fail('unavailable');
-      const revision = t.mandate.version + 1;
-      const mandate = { seat: cmd.seat, version: revision, since: after };
-      const territories = world.territories.map(row => row === t ? { ...row, mandate } : row);
-      return {
-        reply: { ok: true, id, revision, due: after, cancelled: false },
-        next: { ...state, economy: { ...state.economy, world: { ...world, territories } } },
-      };
-    }
-
-    let order: Order;
-    if (cmd.kind === 'create') {
-      order = {
-        id, after, author, state: 'open', revision: 1, outcomes: [], due: null,
-        schedule: cmd.schedule, grouping: cmd.grouping, action: cmd.action, targets: cmd.targets,
-      };
-    } else {
-      const original = state.orders.find(o => o.id === cmd.id && o.author === author);
-      if (!original) return fail('unavailable');
-      if (original.state !== 'open') return fail('terminal');
-      if (original.due !== null && original.due <= after) {
-        return fail('frozen');
-      }
-      if (original.revision !== cmd.revision) return fail('conflict');
-      order = { ...original, after, revision: original.revision + 1 };
-      if (cmd.kind === 'cancel') order.state = 'cancelled'; // even after losing the mandate
-      else {
-        if (cmd.action && cmd.action.kind !== order.action.kind) return fail('invalid-request');
-        if (cmd.action) order.action = cmd.action;
-        if (cmd.schedule) {
-          if (order.action.kind !== 'rate' && cmd.schedule.mode !== 'next') return fail('invalid-request');
-          order.schedule = cmd.schedule;
-        }
-      }
-    }
-    if (cmd.kind !== 'cancel') {
-      const canAdmit = rights(world);
-      const denied = order.targets.filter(t => order.denied?.includes(t.id) || !canAdmit(author, t)).map(t => t.id);
-      if (denied.length) {
-        if (order.grouping === 'together' || order.targets.length === 1) return fail('unavailable');
-        if (denied.length === order.targets.length) {
-          return { reply: { ok: false, reason: 'unavailable', denied } };
-        }
-        order.denied = denied;
-      }
-      if (order.action.kind === 'rate' && order.targets.some(t => world.powers.some(p => p.id === t.id))) {
-        return fail('invalid-request');
-      }
-      if (order.action.kind === 'transfer' && !centralPair(world, order.targets[0].id, order.targets[1].id)) {
-        return fail('invalid-request');
-      }
-      if (cmd.kind === 'create' || cmd.schedule) {
-        const plan = order.schedule;
-        if (plan.mode === 'date' && plan.day <= after) return fail('date-closed');
-        if (plan.mode === 'when' && indicator(state.economy, author) === undefined) {
-          return fail('indicator-unavailable');
-        }
-        const balance = plan.mode === 'when' ? visibleM(state.economy, author, plan) : undefined;
-        order.due = deadline('tax', plan, after, 0, balance);
-      }
-    }
-    const reply = {
-      ok: true as const, id: order.id, revision: order.revision, due: order.due, cancelled: order.state === 'cancelled',
-      ...(order.denied ? { denied: [...order.denied] } : {}),
-    };
-    return { reply, next: { ...state, orders: [...state.orders.filter(o => o.id !== order.id), order] } };
   }
 }

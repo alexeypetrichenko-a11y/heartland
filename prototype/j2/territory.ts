@@ -132,7 +132,8 @@ export function localControl(world: World, t: Territory) {
   return world.provinces.every(p => p.territory !== t.id || underLocalMandate(p, t));
 }
 
-export function openDay(previous: World, day: CalendarDay, changes: readonly Change[] = []): World {
+export function openDay(previous: World, day: Pick<CalendarDay, 'number' | 'weekEnd'>,
+                        changes: readonly Change[] = []): World {
   requireThat(day.number === previous.day + 1 &&
     day.weekEnd === (deadline('tax', { mode: 'next' }, previous.day, 0, undefined) === day.number),
     'Unexpected J1 boundary (fixture starts with a full week)');
