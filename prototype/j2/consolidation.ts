@@ -52,7 +52,7 @@ function checkCash(expected: Cash[], observed: Cash[], members: Set<string>) {
 
 // A cash match alone cannot vouch for a zero-tax fact. Reconstruct the
 // dated provincial versions from D0 and G1, including returns and same-day changes.
-function controlCheck(world: World, book: Book) {
+export function controlCheck(world: World, book: Book) {
   const territories = new Map(world.territories.map(t => [t.id, t]));
   const trace = new Map(book.origins.map(p => [p.id, [{ ...p, day: 0 }]]));
   requireThat(trace.size === world.provinces.length && trace.size === book.origins.length, 'Invalid origins');
@@ -187,15 +187,16 @@ function replay(world: World, book: Book, perimeter: readonly string[], firstWee
       checkWeek(world, index + 1, week);
       const { refusals, adjustments, residues } = settleTaxes(cash, week.facts, mode, balance);
       balance = residues;
-      const observed = week.adjustments ?? [];
-      requireThat(adjustments.length === observed.length && adjustments.every((a, i) =>
-        Object.entries(a).every(([k, v]) => observed[i][k as keyof typeof a] === v)),
+      const observed = week.adjustments === undefined ? [] : week.adjustments;
+      requireThat(Array.isArray(observed) && adjustments.length === observed.length && adjustments.every((a, i) =>
+        Object.keys(a).length === Object.keys(observed[i]).length &&
+        Object.entries(a).every(([k, v]) => Object.is(observed[i][k as keyof typeof a], v))),
         'Tax adjustment mismatch W' + week.number);
       const rejected = new Set(refusals.map(r => accountKey(r.party, r.currency)));
-      const recorded = week.taxRefusals ?? [];
-      requireThat(recorded.length === refusals.length && refusals.every((r, i) => {
+      const recorded = week.taxRefusals === undefined ? [] : week.taxRefusals;
+      requireThat(Array.isArray(recorded) && recorded.length === refusals.length && refusals.every((r, i) => {
         const row = recorded[i];
-        return row.party === r.party && row.currency === r.currency &&
+        return Object.keys(row).length === 4 && row.party === r.party && row.currency === r.currency &&
           row.reason === r.reason && row.amount === r.amount;
       }), 'Tax refusal mismatch W' + week.number);
       const inPeriod = week.number >= firstWeek;
@@ -245,7 +246,10 @@ function replay(world: World, book: Book, perimeter: readonly string[], firstWee
       }
       if (week.number + 1 === firstWeek) openingCash(cash.balances());
     }
-    requireThat(JSON.stringify(balance) === JSON.stringify(book.residues ?? []), 'Tax residue mismatch');
+    const stored = book.residues === undefined ? [] : book.residues;
+    requireThat(Array.isArray(stored) && stored.length === balance.length &&
+      balance.every(([key, n], i) => Array.isArray(stored[i]) && stored[i].length === 2 &&
+        stored[i][0] === key && stored[i][1] === n), 'Tax residue mismatch');
     checkCash(cash.balances(), book.cash, actors);
     through = book.weeks.length;
     // End-of-window stocks and open obligations must not be accumulated

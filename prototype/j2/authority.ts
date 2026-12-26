@@ -4,8 +4,9 @@ import type { Target } from '../../src/game/orderSchedule.ts';
 import { fingerprint, instruction, valid } from './commands.ts';
 import type { Denial, Order, Outcome, Reply, Request } from './commands.ts';
 import { incremental } from './consolidation.ts';
+import { validateEconomy } from './validation.ts';
 import { seal } from './immutable.ts';
-import { accrue, close } from './fiscal.ts';
+import { accrue, close, sameInstruction } from './fiscal.ts';
 import type { Economy, Instruction, Production } from './fiscal.ts';
 import { centralPair } from './ledger.ts';
 import { localControl, nextDay, requireThat, underLocalMandate, unique } from './territory.ts';
@@ -113,6 +114,56 @@ function prepare(previous: Session, day: CalendarDay, data: readonly Production[
   return { ...previous, economy, orders };
 }
 
+// A detached image also contains monetary instructions outside the ledger.
+// Validate their form and bind the winning revision to the matching journal
+// records. No unconfirmed request can silently become an effective order.
+function checkInstructions(s: Session, due: number) {
+  const active = new Map<string, { action: Order['action']; targets: Target[]; version: number; author: string;
+    cancelled: boolean; denied?: string[] }>();
+  for (const [i, row] of s.journal.entries()) {
+    const { request, reply, resolution, author } = row;
+    requireThat(row.sequence === i + 1 && valid(request), 'Invalid journal instruction');
+    const pending = reply.ok && reply.pending;
+    if (pending) {
+      requireThat(request.after <= due && (request.after > s.economy.world.day) === !resolution,
+        'Invalid pending admission');
+      if (!resolution) continue;
+    } else requireThat(!resolution, 'Unexpected admission resolution');
+    const result = resolution ?? reply, cmd = request.command;
+    if (!result.ok || cmd.kind === 'mandate') continue;
+    if (cmd.kind === 'create') {
+      requireThat(result.id === orderId(s, author, request.requestId), 'Order identity mismatch');
+      active.set(result.id, { action: cmd.action, targets: cmd.targets, version: 1, author,
+        cancelled: false, denied: result.denied });
+    } else {
+      const current = active.get(cmd.id);
+      requireThat(current && current.author === author && !current.cancelled &&
+        current.version === cmd.revision, 'Invalid journal revision');
+      current.version++;
+      current.denied = result.denied;
+      if (cmd.kind === 'cancel') current.cancelled = true;
+      else if (cmd.action) current.action = cmd.action;
+    }
+  }
+  const receipts = new Map(s.economy.receipts.map(r => [r.instruction.id, r]));
+  for (const o of s.orders) {
+    const expected = active.get(o.id);
+    requireThat(expected && expected.author === o.author && expected.version === o.revision &&
+      expected.cancelled === (o.state === 'cancelled') && fingerprint(expected.action) === fingerprint(o.action) &&
+      fingerprint(expected.targets) === fingerprint(o.targets) && fingerprint(expected.denied) === fingerprint(o.denied) &&
+      valid({ requestId: 'image', after: o.after, command: { kind: 'create', targets: o.targets,
+        action: o.action, schedule: o.schedule, grouping: o.grouping } }), 'Invalid restored order');
+    active.delete(o.id);
+    for (const outcome of o.outcomes) {
+      const r = receipts.get(outcome.key);
+      requireThat(outcome.result === 'mandate-lost' ? !r :
+        r && r.day === outcome.day && r.result === outcome.result &&
+        sameInstruction(r.instruction, instruction(o, outcome.targets, outcome.key)), 'Order receipt mismatch');
+    }
+  }
+  requireThat(!active.size, 'Missing restored order');
+}
+
 // This capability is never exported. Only checkpoint.resume can pass a
 // reference to an existing private root instead of cloning caller data.
 const privateRoot = Symbol('in-memory branch');
@@ -133,6 +184,8 @@ export class EconomicAuthority {
     this.#port = port;
     this.#state = key === privateRoot ? initial : structuredClone(initial);
     if (key !== privateRoot) {
+      validateEconomy(this.#state.economy);
+      checkInstructions(this.#state, port.status.due);
       const { book } = this.#state.economy;
       seal(book.opening);
       seal(book.taxContract);
@@ -187,7 +240,7 @@ export class EconomicAuthority {
       let journal: Admission[] | undefined;
       for (const [i, row] of state.journal.entries()) {
         if (row.request.after !== day.number || !row.reply.ok || !row.reply.pending || row.resolution) continue;
-        const decision = this.#decide(state, row.author, row.request);
+        const decision = this.#decide(state, row.author, structuredClone(row.request));
         state = decision.next ?? state;
         journal ??= state.journal.slice();
         journal[i] = { ...row, resolution: decision.reply };
@@ -244,7 +297,7 @@ export class EconomicAuthority {
     if (!preview) {
       const state = decision.next ?? this.#state;
       const row = {
-        request, reply, author, sequence: state.journal.length + 1, admittedAt: this.#port.status.confirmed,
+        request: structuredClone(request), reply, author, sequence: state.journal.length + 1, admittedAt: this.#port.status.confirmed,
       };
       this.#state = { ...state, journal: [...state.journal, row] };
     }
@@ -360,7 +413,7 @@ export class EconomicAuthority {
     }
     const reply = {
       ok: true as const, id: order.id, revision: order.revision, due: order.due, cancelled: order.state === 'cancelled',
-      ...(order.denied ? { denied: order.denied } : {}),
+      ...(order.denied ? { denied: [...order.denied] } : {}),
     };
     return { reply, next: { ...state, orders: [...state.orders.filter(o => o.id !== order.id), order] } };
   }

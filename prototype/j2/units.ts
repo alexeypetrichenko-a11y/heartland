@@ -9,9 +9,14 @@ export const whole = (amount: number) => BigInt(amount) * unit;
 export interface Quantity { amount: number; parts?: number }
 
 export function scaled(row: Quantity) {
-  const part = row.parts === undefined ? 0 : natural(row.parts);
+  // Validate the representation before combining the fields. In particular
+  // (0,10000) and (2,-10000) are not valid encodings of one unit.
+  const part = Object.hasOwn(row, 'parts') ? row.parts : 0;
+  requireThat(Object.hasOwn(row, 'amount') && !Object.is(row.amount, -0) &&
+    typeof part === 'number' && Number.isSafeInteger(part) && !Object.is(part, -0) &&
+    part >= 0 && part < 10000, 'Invalid subunits');
   const value = whole(natural(row.amount)) + BigInt(part);
-  requireThat(part < 10000 && value <= limit, 'Invalid subunits');
+  requireThat(value <= limit, 'Invalid subunits');
   return value;
 }
 

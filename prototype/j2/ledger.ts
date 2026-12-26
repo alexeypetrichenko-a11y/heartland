@@ -138,6 +138,7 @@ export function exact(amount: number): number {
 }
 
 export function checkMoney(m: Money) {
+  requireThat(!Object.hasOwn(m, 'parts') && !Object.is(m.amount, -0), 'Unexpected subunits on whole amount');
   requireThat(identifier(m.currency), 'Missing currency');
   natural(m.amount);
 }
@@ -149,7 +150,8 @@ export class Cashbook {
 
   constructor(cash: Cash[], members: Set<string>) {
     for (const row of cash) {
-      checkMoney(row);
+      requireThat(identifier(row.currency) &&
+        Object.keys(row).every(k => ['party', 'currency', 'amount', 'parts'].includes(k)), 'Invalid cash fields');
       scaled(row);
       const key = accountKey(row.party, row.currency);
       requireThat(members.has(row.party) && !this.#rows.has(key), 'Invalid cash account ' + key);
@@ -218,6 +220,7 @@ export function openBook(world: World, opening: Opening, categories: Tax[] = ['i
     requireThat(identifier(asset.currency) && identifier(asset.unit) && identifier(asset.kind) &&
       members.has(asset.owner) && sites.has(asset.province) && natural(asset.quantity) > 0,
       'Invalid physical asset ' + asset.id);
+    requireThat(!Object.hasOwn(asset, 'parts') && !Object.hasOwn(asset, 'amount'), 'Unexpected physical amount');
     natural(asset.unitValue); // multiply only in the wide report
   }
   const origins = world.provinces.map(({ id, territory, administrative, economic, version }) =>
@@ -229,20 +232,27 @@ export function openBook(world: World, opening: Opening, categories: Tax[] = ['i
 }
 
 export function checkWeek(world: World, number: number, week: Week) {
+  requireThat(week.number === number && week.closeDay === number * 7 &&
+    week.facts.length === 7 * world.provinces.length && week.closeDay <= world.day, 'Incomplete week ' + number);
+  checkFacts(world, week.facts, week.closeDay - 7, week.closeDay);
+}
+
+export function checkFacts(world: World, facts: Fact[], after: number, through: number) {
   const members = new Set(parties(world));
   const sites = new Map(world.provinces.map(p => [p.id, p.territory]));
-  requireThat(week.number === number && week.closeDay === number * 7 &&
-    week.facts.length === 7 * sites.size && week.closeDay <= world.day, 'Incomplete week ' + number);
+  requireThat(facts.length === (through - after) * sites.size, 'Incomplete daily facts');
   const seen = new Set<string>();
-  for (const f of week.facts) {
+  for (const f of facts) {
     const key = JSON.stringify([f.day, f.province]);
     checkMoney(f);
-    requireThat(identifier(f.id) && natural(f.day) > week.closeDay - 7 && f.day <= week.closeDay &&
+    requireThat(identifier(f.id) && natural(f.day) > after && f.day <= through &&
       sites.has(f.province) && sites.get(f.province) === f.territory && natural(f.version) > 0 &&
       members.has(f.beneficiary) && !seen.has(key), 'Missing or duplicate product ' + key);
     seen.add(key);
     unique(f.taxes.map(t => t.kind), 'tax');
     for (const t of f.taxes) {
+      requireThat(Object.keys(t).every(k => ['kind', 'payer', 'base', 'basisPoints', 'amount', 'parts'].includes(k)),
+        'Invalid levy fields ' + f.id);
       requireThat(taxes.includes(t.kind) && identifier(t.payer) && !members.has(t.payer) &&
         natural(t.basisPoints) <= 10000 && scaled(t) === BigInt(natural(t.base)) * BigInt(t.basisPoints),
         'Inconsistent tax ' + f.id);

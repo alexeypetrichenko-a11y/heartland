@@ -5,6 +5,8 @@ import type { Mode } from './fractions.ts';
 import { reconcile } from './consolidation.ts';
 import type { Economy, Production } from './fiscal.ts';
 import type { Decision, Policy } from './ledger.ts';
+import { scaled } from './units.ts';
+import { checkRemainder } from './validation.ts';
 import { parties, requireThat } from './territory.ts';
 import type { Change, World } from './territory.ts';
 
@@ -71,7 +73,7 @@ export function auditFiscal(e: Economy, ref: FiscalReference) {
         const { base, payer } = expected.bases[tax], t = f.taxes[k];
         requireThat(t.kind === tax && t.base === base && t.payer === payer && t.basisPoints === row[tax] &&
           s[4 + 2 * k] === payer && s[5 + 2 * k] === base &&
-          BigInt(base) * BigInt(row[tax]) === BigInt(t.amount) * 10000n + BigInt(t.parts ?? 0),
+          BigInt(base) * BigInt(row[tax]) === scaled(t),
           'External tax mismatch D' + day + '/' + p.id + '/' + tax);
         k++;
       }
@@ -82,5 +84,6 @@ export function auditFiscal(e: Economy, ref: FiscalReference) {
     }
   }
   requireThat(cursor === ref.accepted.length && same(e.policy, policy), 'Current policy mismatch');
+  checkRemainder(e);
   return report;
 }

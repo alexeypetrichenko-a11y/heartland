@@ -156,7 +156,7 @@ export function close(accrued: Economy, instructions: readonly Instruction[]): E
       requireThat(cash.pay(e, members), 'Payment check changed');
     }
     budgets.record(e, world.day);
-    week.entries.push(e);
+    week.entries.push({ ...e }); // posting and receipt must survive separate review
     return 'applied';
   }
 
